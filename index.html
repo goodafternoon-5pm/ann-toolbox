@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ann的百寶箱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E3EEFB;--star-gold:#F7D56A;--star-white:#FFFFFF;--star-pink:#F9C6D4;--ink:#5A4234;--ink-soft:#8A7260;
+--pick-blue:#C9DDF7;--pick-cream:#FBE49A;--pick-mint:#CDEFD9;--pick-peach:#FDD5BE;--pick-aqua:#C4E8EE;--accent-pink:#F08CA8;--highlight:#F9D86B}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:var(--bg);color:var(--ink);font-family:"jf-openhuninn","Zen Maru Gothic","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:700;font-size:20px;line-height:1.5;padding:40px 20px 48px}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:clamp(40px,8vw,60px);font-weight:900;line-height:1.2;text-align:center}
+h1 b{color:var(--accent-pink);font-weight:900;background:linear-gradient(transparent 60%,var(--highlight) 60%)}
+.lead{text-align:center;font-size:22px;color:var(--ink-soft);margin:8px 0 36px}
+#tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),400px));justify-content:center;gap:28px}
+.tool{display:flex;flex-direction:column;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);overflow:hidden;color:inherit;text-decoration:none}
+.tool:active{transform:translateY(6px);box-shadow:none}
+.tool:focus-visible{outline:4px solid var(--accent-pink);outline-offset:3px}
+.pic{height:150px;display:grid;place-items:center;font-size:72px;line-height:1;border-bottom:3px solid var(--ink)}
+.txt{padding:16px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+h2{font-size:28px;font-weight:900;line-height:1.3}
+.txt p{flex:1}
+.go{align-self:flex-start;min-height:48px;display:grid;place-items:center;padding:6px 22px;margin-top:6px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);background:var(--pick-mint)}
+</style>
+</head>
+<body>
+<svg id="stars" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 800"><defs><path id="st" d="M0-10 2.9-3.2 10-2.6 4.6 2.2 6.2 9.4 0 5.6-6.2 9.4-4.6 2.2-10-2.6-2.9-3.2Z"/></defs></svg>
+<main>
+  <h1>Ann的<b>百寶箱</b></h1>
+  <p class="lead">上課用的小工具，點一下就能開始</p>
+  <div id="tools"></div>
+</main>
+<script>
+/* ===== 要新增工具，複製一行 {…}, 改掉內容就好 =====
+   name 名稱、desc 說明、icon 圖示、color 底色（blue cream mint peach aqua）、
+   url 網址：放在這個專案裡的寫「資料夾名稱/」，放在別處的貼完整網址 */
+const TOOLS=[
+  {name:'一字千金',desc:'部件全部拆散了，猜出原本的詞！分組搶答，也能加入自己的題庫。',icon:'🧩',color:'cream',url:'word-game/'},
+];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+TOOLS.forEach(t=>{
+  const a=el('a','tool');a.href=t.url;
+  if(/^https?:/.test(t.url)){a.target='_blank';a.rel='noopener'}   // 別處的網站開新分頁
+  const p=el('div','pic',t.icon);p.style.background=`var(--pick-${t.color})`;p.setAttribute('aria-hidden','true');
+  const x=el('div','txt');x.append(el('h2','',t.name),el('p','',t.desc),el('span','go','打開 ➡'));
+  a.append(p,x);document.querySelector('#tools').append(a);
+});
+(()=>{const P=[[60,120,2.2,'gold'],[210,40,1.2,'white'],[330,700,1.8,'pink'],[90,520,1.4,'white'],[520,30,1.6,'pink'],[700,770,2,'gold'],[860,60,1.3,'white'],[1010,140,2.1,'pink'],[1150,360,1.5,'gold'],[1120,680,1.9,'white'],[940,560,1.2,'gold'],[430,420,1.3,'white'],[25,745,1.7,'gold'],[1170,35,1.4,'gold']];
+P.forEach(([x,y,s,c],i)=>{const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#st');u.setAttribute('transform',`translate(${x} ${y}) scale(${s}) rotate(${i*37%50})`);u.setAttribute('fill',`var(--star-${c})`);document.querySelector('#stars').append(u)})})();
+</script>
+</body>
+</html>

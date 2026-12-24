@@ -5735,7 +5735,7 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a
 
 /* ---------- 設定與資料存在這台裝置 ---------- */
 const KEY='yiziqianjin-v1';
-let S={len:'4',level:'e',sec:60,hint:true,teamN:4,scores:[0,0,0,0,0,0],source:'all',mine:[],music:true,sfx:true,spin:false};
+let S={len:'4',level:'e',sec:60,hint:true,teamN:4,scores:[0,0,0,0,0,0],source:'all',mine:[],music:true,sfx:true,spin:false,book:null};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
@@ -5812,20 +5812,37 @@ let parts=[];        // 部件卡
 let state='idle';    // idle 未開始 / play 作答中 / pause 暫停 / timeup 時間到 / done 已公布
 let left=0,endAt=0,used={},revealed=[],grouped=false,award=[],deck=[],deckKey='';
 
+/* ---------- 課本題庫：放在 bank 資料夾，選到哪一冊才讀哪一冊 ----------
+   新增一冊：把「版本-年級學期.csv」放進 bank，再到 bank/index.json 加一行。
+   S.book＝{file 檔名, name 顯示名稱, les 勾選的課次} */
+let BOOKS=null;const BOOKQ={};
+async function getFile(p){const r=await fetch('bank/'+encodeURIComponent(p),{cache:'no-cache'});if(!r.ok)throw Error(r.status);return (await r.text()).replace(/^\uFEFF/,'')}
+async function loadBooks(){return BOOKS=BOOKS||JSON.parse(await getFile('index.json'))}
+function readCSV(t){ // 支援用引號包住的欄位
+  return t.split(/\r?\n/).filter(l=>l.trim()).map(l=>[...l.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map(m=>(m[1]!=null?m[1].replace(/""/g,'"'):m[2]).trim()));
+}
+async function loadBook(file){
+  if(!BOOKQ[file]){const rows=readCSV(await getFile(file)).slice(1);
+    BOOKQ[file]=rows.filter(c=>[...(c[1]||'')].length>=2).map(c=>({les:c[0],w:c[1],m:c[2]||'',x:hideAns(c[1],c[3]||''),a:''}))}
+  return BOOKQ[file];
+}
+const bookWords=()=>S.book&&BOOKQ[S.book.file]?BOOKQ[S.book.file].filter(q=>S.book.les.includes(q.les)):[];
+const bookName=()=>S.book.name+(new Set((BOOKQ[S.book.file]||[]).map(q=>q.les)).size===S.book.les.length?' 全冊':` 第 ${S.book.les.join('、')} 課`);
+
 function pool(len=S.len){
-  const all=[...(S.source!=='built'?S.mine:[]),...(S.source!=='mine'?BANK:[])]; // 我的詞語排前面，和內建重複時以我的為準
+  const all=S.source==='book'?bookWords():[...(S.source!=='built'?S.mine:[]),...(S.source!=='mine'?BANK:[])]; // 我的詞語排前面，和內建重複時以我的為準
   const seen=new Set();
   return all.filter(q=>{const n=[...q.w].length;if(len!=='0'&&n!=len)return false;if(seen.has(q.w))return false;seen.add(q.w);return true});
 }
 const points=()=>Math.max(1,4-Object.keys(used).length);
 
 function next(){
-  const key=S.len+S.source+S.mine.length;
+  const key=S.len+S.source+S.mine.length+JSON.stringify(S.book);
   if(key!==deckKey){deck=[];deckKey=key}
   if(!deck.length){deck=shuffle(pool());if(Q&&deck.length>1&&deck[deck.length-1].w===Q.w)deck.unshift(deck.pop())}
   if(!deck.length){ // 沒題目時直接給一個能繼續的按鈕
     if(pool('0').length)cover('題庫裡沒有這個字數的詞。','','改出全部字數',()=>{S.len='0';save();drawSet();next()});
-    else cover('「我的詞語」還是空的。','','改用內建題庫',()=>{S.source='built';save();next()});
+    else cover(S.source==='book'?'這幾課沒有題目。':'「我的詞語」還是空的。','','改用內建題庫',()=>{S.source='built';save();next()});
     return}
   Q=deck.pop();begin();
 }
@@ -6216,10 +6233,11 @@ function teacher(note){
 
   // 1. 題庫來源
   const src=el('div','row');src.append(el('span','','出題來源'));
-  [['all','全部'],['built','只用內建'],['mine','只用我的']].forEach(([v,t])=>{const b=el('button','btn '+(S.source===v?'blue':''),t);b.onclick=()=>{S.source=v;fresh=true;save();teacher()};src.append(b)});
+  [['all','內建＋我的'],['built','只用內建'],['mine','只用我的'],...(S.book&&BOOKQ[S.book.file]?[['book','課本']]:[])].forEach(([v,t])=>{const b=el('button','btn '+(S.source===v?'blue':''),t);b.onclick=()=>{S.source=v;fresh=true;save();teacher()};src.append(b)});
   const cnt=pool().length;
   const hr=el('div','row');hr.append(el('span','','學生提示'));
   [[true,'開'],[false,'關']].forEach(([v,t])=>{const b=el('button','btn '+(S.hint===v?'cream':''),t);b.setAttribute('aria-pressed',S.hint===v);b.onclick=()=>{S.hint=v;save();drawSet();refresh();teacher()};hr.append(b)});
+  const tb=el('span','tag','課本題庫');tb.style.alignSelf='flex-start';w.append(tb,bookBox());
   w.append(src,hr,el('p',cnt?'':'err',`現在會出 ${S.len==='0'?'全部字數':NUM[S.len]+'字詞'}，共 ${cnt} 題。`));
 
   // 2. 請 AI 出題，再一次貼很多詞
@@ -6277,6 +6295,33 @@ function teacher(note){
       deckKey='';save();teacher(n?`匯入 ${n} 個詞。按「完成」就會開始出這些題。`:'這個檔案裡沒有可以用的詞語。')}catch(e){teacher('這個檔案讀不出來，請選「匯出我的詞語」產生的檔案。')}};
   const r5=el('div','row');r5.append(ex,im,fi);w.append(t5,r5,el('p','soft','部件資料與字形：數位發展部 CNS11643 全字庫 www.cns11643.gov.tw'));
 }
+/* 選課本：年級 → 版本 → 學期 → 勾課次 */
+let pick=null;
+function bookBox(){
+  const box=el('div','word');box.append(el('p','soft','讀取中…'));
+  loadBooks().then(list=>{
+    const last=S.book&&list.find(b=>b.file===S.book.file);
+    pick=pick||(last?{grade:last.grade,pub:last.pub,term:last.term,les:new Set(S.book.les)}:{...list[0],les:new Set()});
+    const uniq=a=>[...new Set(a)];
+    const draw=async()=>{
+      // 只列出真的有檔案的選項；換上層時，下層自動跳到第一個可用的
+      const g=list.filter(b=>b.grade===pick.grade),pubs=uniq(g.map(b=>b.pub));if(!pubs.includes(pick.pub))pick.pub=pubs[0];
+      const p=g.filter(b=>b.pub===pick.pub),terms=uniq(p.map(b=>b.term));if(!terms.includes(pick.term))pick.term=terms[0];
+      const book=p.find(b=>b.term===pick.term),NG=['','一','二','三','四','五','六'];
+      const row=(t,opts,key,c)=>{const d=el('div','row');d.append(el('span','',t));opts.forEach(([v,x])=>{const on=pick[key]===v,b=el('button','btn '+(on?c:''),x);b.setAttribute('aria-pressed',on);b.onclick=()=>{if(on)return;pick[key]=v;pick.les=new Set();draw()};d.append(b)});return d};
+      let words;try{words=await loadBook(book.file)}catch(e){box.replaceChildren(el('p','err','這一冊讀不出來，請檢查網路後再試。'));return}
+      const les=uniq(words.map(q=>q.les));
+      const lr=el('div','row');lr.append(el('span','','課次'));
+      const all=les.every(l=>pick.les.has(l)),ab=el('button','btn dash',all?'全部取消':'全選');ab.onclick=()=>{pick.les=new Set(all?[]:les);draw()};
+      les.forEach(l=>{const on=pick.les.has(l),b=el('button','btn '+(on?'cream':''),`第 ${l} 課`);b.setAttribute('aria-pressed',on);b.onclick=()=>{on?pick.les.delete(l):pick.les.add(l);draw()};lr.append(b)});lr.append(ab);
+      const n=words.filter(q=>pick.les.has(q.les)).length,go=el('button','btn mint',n?`用這 ${n} 題出題`:'先選課次');go.disabled=!n;
+      go.onclick=()=>{S.book={file:book.file,name:`${book.pub}${NG[book.grade]}${book.term}`,les:les.filter(l=>pick.les.has(l))};S.source='book';S.len='0';S.hint=true;deckKey='';fresh=true;save();drawSet();closeWin()};
+      box.replaceChildren(row('年級',uniq(list.map(b=>b.grade)).sort().map(v=>[v,NG[v]+'年級']),'grade','peach'),row('版本',pubs.map(v=>[v,v]),'pub','blue'),row('學期',terms.map(v=>[v,v+'學期']),'term','aqua'),lr,go,el('p','soft',`${book.year} 學年度版本${book.note?'，'+book.note:''}`));
+    };
+    return draw();
+  }).catch(()=>box.replaceChildren(el('p','soft','課本題庫要從網址打開遊戲才能使用。')));
+  return box;
+}
 /* 編輯一個詞：部件之間用空格隔開 */
 function editor(q){
   const box=el('div');box.style.cssText='display:flex;flex-direction:column;gap:10px';
@@ -6296,8 +6341,12 @@ function editor(q){
 (()=>{const P=[[60,120,2.2,'gold'],[210,40,1.2,'white'],[330,700,1.8,'pink'],[90,520,1.4,'white'],[520,30,1.6,'pink'],[700,770,2,'gold'],[860,60,1.3,'white'],[1010,140,2.1,'pink'],[1150,360,1.5,'gold'],[1120,680,1.9,'white'],[940,560,1.2,'gold'],[430,420,1.3,'white'],[25,745,1.7,'gold'],[1170,35,1.4,'gold']];
 P.forEach(([x,y,s,c],i)=>{const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#st');u.setAttribute('transform',`translate(${x} ${y}) scale(${s}) rotate(${i*37%50})`);u.setAttribute('fill',`var(--star-${c})`);$('#stars').append(u)})})();
 
-function start(){cover('把拆散的部件拼回去，','猜出原本的詞！','▶ 開始');if(S.source==='mine')$('#cover small').before(el('p','',`題庫：我的詞語 ${pool().length} 題`))}
-drawSet();start();
+function start(){cover('把拆散的部件拼回去，','猜出原本的詞！','▶ 開始');
+  const t=S.source==='mine'?'我的詞語':S.source==='book'?bookName():'';if(t)$('#cover small').before(el('p','',`題庫：${t}，${pool().length} 題`))}
+drawSet();
+/* 上次選的是課本題庫，先讀進來再開始；讀不到就改用內建題庫 */
+if(S.source==='book')loadBook(S.book.file).catch(()=>{S.source='built'}).then(()=>{if(state==='idle')start()});
+else start();
 </script>
 </body>
 </html>
