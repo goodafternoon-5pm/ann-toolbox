@@ -5814,7 +5814,7 @@ let left=0,endAt=0,used={},revealed=[],grouped=false,award=[],deck=[],deckKey=''
 
 /* ---------- 課本題庫：放在 bank 資料夾，選到哪一冊才讀哪一冊 ----------
    新增一冊：把「版本-年級學期.csv」放進 bank，再到 bank/index.json 加一行。
-   S.book＝{file 檔名, name 顯示名稱, les 勾選的課次} */
+   S.book＝{file 檔名, name 顯示名稱, les 勾選的課次, kinds 課本／補充} */
 let BOOKS=null;const BOOKQ={};
 async function getFile(p){const r=await fetch('bank/'+encodeURIComponent(p),{cache:'no-cache'});if(!r.ok)throw Error(r.status);return (await r.text()).replace(/^\uFEFF/,'')}
 async function loadBooks(){return BOOKS=BOOKS||JSON.parse(await getFile('index.json'))}
@@ -5823,10 +5823,10 @@ function readCSV(t){ // 支援用引號包住的欄位
 }
 async function loadBook(file){
   if(!BOOKQ[file]){const rows=readCSV(await getFile(file)).slice(1);
-    BOOKQ[file]=rows.filter(c=>[...(c[1]||'')].length>=2).map(c=>({les:c[0],w:c[1],m:c[2]||'',x:hideAns(c[1],c[3]||''),a:''}))}
+    BOOKQ[file]=rows.filter(c=>[...(c[1]||'')].length>=2).map(c=>({les:c[0],w:c[1],m:c[2]||'',x:hideAns(c[1],c[3]||''),a:'',k:c[4]==='補充'?'補充':'課本'}))} // 第 5 欄「類別」：課本或補充，空白當課本
   return BOOKQ[file];
 }
-const bookWords=()=>S.book&&BOOKQ[S.book.file]?BOOKQ[S.book.file].filter(q=>S.book.les.includes(q.les)):[];
+const bookWords=()=>S.book&&BOOKQ[S.book.file]?BOOKQ[S.book.file].filter(q=>S.book.les.includes(q.les)&&(!S.book.kinds||S.book.kinds.includes(q.k))):[];
 const bookName=()=>S.book.name+(new Set((BOOKQ[S.book.file]||[]).map(q=>q.les)).size===S.book.les.length?' 全冊':` 第 ${S.book.les.join('、')} 課`);
 
 function pool(len=S.len){
@@ -6301,7 +6301,7 @@ function bookBox(){
   const box=el('div','word');box.append(el('p','soft','讀取中…'));
   loadBooks().then(list=>{
     const last=S.book&&list.find(b=>b.file===S.book.file);
-    pick=pick||(last?{grade:last.grade,pub:last.pub,term:last.term,les:new Set(S.book.les)}:{...list[0],les:new Set()});
+    pick=pick||(last?{grade:last.grade,pub:last.pub,term:last.term,les:new Set(S.book.les),kinds:new Set(S.book.kinds||['課本'])}:{...list[0],les:new Set(),kinds:new Set(['課本'])});
     const uniq=a=>[...new Set(a)];
     const draw=async()=>{
       // 只列出真的有檔案的選項；換上層時，下層自動跳到第一個可用的
@@ -6314,9 +6314,14 @@ function bookBox(){
       const lr=el('div','row');lr.append(el('span','','課次'));
       const all=les.every(l=>pick.les.has(l)),ab=el('button','btn dash',all?'全部取消':'全選');ab.onclick=()=>{pick.les=new Set(all?[]:les);draw()};
       les.forEach(l=>{const on=pick.les.has(l),b=el('button','btn '+(on?'cream':''),`第 ${l} 課`);b.setAttribute('aria-pressed',on);b.onclick=()=>{on?pick.les.delete(l):pick.les.add(l);draw()};lr.append(b)});lr.append(ab);
-      const n=words.filter(q=>pick.les.has(q.les)).length,go=el('button','btn mint',n?`用這 ${n} 題出題`:'先選課次');go.disabled=!n;
-      go.onclick=()=>{S.book={file:book.file,name:`${book.pub}${NG[book.grade]}${book.term}`,les:les.filter(l=>pick.les.has(l))};S.source='book';S.len='0';S.hint=true;deckKey='';fresh=true;save();drawSet();closeWin()};
-      box.replaceChildren(row('年級',uniq(list.map(b=>b.grade)).sort().map(v=>[v,NG[v]+'年級']),'grade','peach'),row('版本',pubs.map(v=>[v,v]),'pub','blue'),row('學期',terms.map(v=>[v,v+'學期']),'term','aqua'),lr,go,el('p','soft',`${book.year} 學年度版本${book.note?'，'+book.note:''}`));
+      // 同一冊有課本和補充兩種詞時，讓老師自己勾，可以只選一種或兩種都選
+      const has=['課本','補充'].filter(k=>words.some(q=>q.k===k)),kr=el('div','row');kr.append(el('span','','詞語'));
+      if(!has.some(k=>pick.kinds.has(k)))pick.kinds=new Set([has[0]]);
+      has.forEach(k=>{const on=pick.kinds.has(k),c=words.filter(q=>q.k===k&&pick.les.has(q.les)).length,b=el('button','btn '+(on?'mint':''),`${on?'✓ ':''}${k==='課本'?'課本語詞':'補充詞語'}${pick.les.size?' '+c:''}`);b.setAttribute('aria-pressed',on);
+        b.onclick=()=>{on?pick.kinds.delete(k):pick.kinds.add(k);if(!pick.kinds.size)pick.kinds.add(k);draw()};kr.append(b)});
+      const n=words.filter(q=>pick.les.has(q.les)&&pick.kinds.has(q.k)).length,go=el('button','btn mint',n?`用這 ${n} 題出題`:'先選課次');go.disabled=!n;
+      go.onclick=()=>{S.book={file:book.file,name:`${book.pub}${NG[book.grade]}${book.term}`,les:les.filter(l=>pick.les.has(l)),kinds:has.filter(k=>pick.kinds.has(k))};S.source='book';S.len='0';S.hint=true;deckKey='';fresh=true;save();drawSet();closeWin()};
+      box.replaceChildren(row('年級',uniq(list.map(b=>b.grade)).sort().map(v=>[v,NG[v]+'年級']),'grade','peach'),row('版本',pubs.map(v=>[v,v]),'pub','blue'),row('學期',terms.map(v=>[v,v+'學期']),'term','aqua'),lr,...(has.length>1?[kr]:[]),go,el('p','soft',`${book.year} 學年度版本${book.note?'，'+book.note:''}`));
     };
     return draw();
   }).catch(()=>box.replaceChildren(el('p','soft','課本題庫要從網址打開遊戲才能使用。')));
