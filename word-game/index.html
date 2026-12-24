@@ -76,7 +76,8 @@ h1 small{font-size:.5em;margin-left:.3em}
 #stage.jolt{animation:jolt .45s}
 @keyframes jolt{15%{transform:translateX(-14px) rotate(-1deg)}35%{transform:translateX(14px) rotate(1deg)}55%{transform:translateX(-10px)}75%{transform:translateX(8px)}}
 .part.small{box-shadow:0 3px 0 var(--ink)}
-#cover{position:absolute;inset:0;z-index:12;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:14px}
+#cover{position:absolute;inset:0;z-index:12;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(8px,2vh,18px);overflow:auto;text-align:center;padding:14px}
+#cover>*{flex:none}
 #cover p{font-size:clamp(20px,3.6vh,28px);line-height:1.5;max-width:24em}
 #cover .btn{font-size:28px;min-height:64px;padding:8px 40px}
 #cover small{font-size:16px;color:var(--ink-soft)}
@@ -123,40 +124,51 @@ h1 small{font-size:.5em;margin-left:.3em}
 .edit input{font-family:var(--kai);font-size:26px;font-weight:400;padding:4px 10px}
 .edit .k{font-family:var(--kai);font-size:32px;font-weight:400}
 
-/* ===== 手機直式 ===== */
-@media (max-width:760px),(max-height:500px){
-  header .btn{padding:6px 12px;font-size:18px}
-  h1{font-size:40px}h1 small{display:none}
-  .team{flex-direction:column;gap:0;font-size:18px}
-  .team b{font-size:28px}
-  #teams{gap:6px}
-}
 @media (max-width:900px){#sum,h1 small{display:none}header .btn{padding:6px 14px}}
-@media (max-width:1100px) and (min-height:501px){
+@media (min-width:761px) and (max-width:1100px) and (min-height:501px){
   #ctrl{flex-wrap:wrap}
   #hints{width:100%}#hints .btn{flex:1;padding:6px 4px;font-size:18px}
   #form{flex:1 0 100%}
   #ctrl>.btn{flex:1}
 }
-@media (max-width:760px) and (min-height:501px){#clock{height:52px;min-width:68px;font-size:32px}}
-@media (max-width:390px){h1{font-size:34px}}
-@media (max-width:760px),(max-height:500px){#hints span{display:none}}
-@media (max-width:760px) and (min-height:501px){#ctrl>.btn{padding:6px 2px;font-size:18px}#next span{display:none}}
 @media (min-width:900px) and (max-width:1100px) and (min-height:501px){#hints{width:auto;flex:4}#form{order:2}}
-/* ===== 手機橫式：左邊舞台、右邊操作 ===== */
-@media (max-height:500px){
-  #app{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px 10px;padding-top:6px;padding-bottom:8px}
-  header{grid-column:2;grid-row:1}h1{font-size:26px}
-  header .btn{font-size:0;padding:4px 10px}header .btn::first-letter{font-size:22px}
-  header .btn span{font-size:22px}
-  #stage{grid-column:1;grid-row:1/5}
-  #msg{grid-column:2;grid-row:2;min-height:0;overflow:auto;font-size:20px;align-content:safe center;gap:4px 12px}
-  #ctrl{grid-column:2;grid-row:3;flex-wrap:wrap;gap:6px}
-  #hints{width:100%;gap:5px}#hints .btn{flex:1;padding:2px 2px;font-size:18px}
-  #form{flex:1 0 100%}#ans{height:48px;font-size:22px}
-  #ctrl>.btn{flex:1;padding:4px 2px;font-size:18px}#next span{display:none}
-  #teams{grid-column:2;grid-row:4}.team{min-height:48px}.team i{font-size:16px}.team b{font-size:22px}
-  #clock{height:46px;min-width:62px;font-size:28px;top:22px}
+#drawer{display:contents}
+#bar,#dClose{display:none}
+/* ===== 手機：部件占滿畫面，其他收在畫面外 ===== */
+@media (max-width:760px),(max-height:500px){
+  #app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto auto auto;gap:6px 0;padding-top:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  #stage{grid-row:1;grid-column:1}
+  #msg{grid-row:2;grid-column:1;min-height:0;font-size:20px;gap:4px 12px}
+  #app>#msg.quiet{display:none}
+  #drawer{grid-row:3;grid-column:1/3;display:flex;flex-direction:column;gap:10px}
+  #drawer>*{flex:none}
+  #bar{grid-row:4;grid-column:1/3;display:flex;gap:8px;align-items:center}
+  #bar .btn{padding:6px 10px;font-size:18px}
+  #dOpen{flex:1}
+  #clock{position:static;height:48px;min-width:64px;font-size:28px;border-radius:16px}
+  #ctrl{order:1;flex-wrap:wrap;gap:8px}#teams{order:2;gap:6px}header{order:3}#dClose{order:4}
+  #hints{width:100%;gap:6px}#hints .btn{flex:1;padding:6px 2px;font-size:18px}#hints span{display:none}
+  #form{flex:1 0 100%}#ctrl>.btn{flex:1}
+  h1{font-size:32px}h1 small{display:none}header .btn{padding:6px 12px;font-size:18px}
+  .team{flex-direction:column;gap:0;font-size:18px}.team b{font-size:28px}
+  #cover{overflow:auto;gap:12px;justify-content:safe center}
+  /* 作答中：抽屜藏在畫面下方 */
+  #app:not([data-state=idle]):not([data-state=done]) #drawer{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:20;max-height:calc(100dvh - var(--kb,0px));overflow:auto;background:var(--bg);border-top:3px solid var(--ink);border-radius:24px 24px 0 0;padding:14px 14px max(14px,env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .25s,visibility .25s}
+  #app.open:not([data-state=idle]):not([data-state=done]) #drawer{transform:none;visibility:visible}
+  #app:not([data-state=idle]):not([data-state=done]) #dClose{display:block}
+  /* 還沒開始：只留標題、設定、老師 */
+  [data-state=idle] :is(#ctrl,#teams,#bar){display:none}
+  /* 公布答案：只留組別加分和下一題 */
+  [data-state=done] :is(header,#hints,#form,#show,#bar){display:none}
+}
+/* 手機橫放：按鈕排到右邊，部件用滿高度 */
+@media (max-height:500px) and (min-width:600px){
+  #bar{grid-row:1/3;grid-column:2;flex-direction:column;width:112px;margin-left:8px}
+  #dClose{order:0}
+  #bar .btn{width:100%;white-space:normal;padding:4px}
+  #clock{width:100%;height:60px;font-size:34px}#dOpen{flex:1;border-radius:24px;word-break:keep-all}
+  [data-state=done] #drawer{flex-direction:row}[data-state=done] #teams{flex:1}[data-state=done] .team{min-height:48px}
+  .team{flex-direction:row;gap:8px}
 }
 .team i{font-style:normal}
 @media (prefers-reduced-motion:reduce){*:not(.glyph){animation:none!important;transition:none!important}}
@@ -165,15 +177,7 @@ h1 small{font-size:.5em;margin-left:.3em}
 <body>
 <svg id="stars" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 800"><defs><path id="st" d="M0-10 2.9-3.2 10-2.6 4.6 2.2 6.2 9.4 0 5.6-6.2 9.4-4.6 2.2-10-2.6-2.9-3.2Z"/></defs></svg>
 
-<div id="app">
-  <header>
-    <h1>一字<b>千金</b><small>部件猜詞</small></h1>
-    <div class="sp"></div>
-    <span id="sum"></span>
-    <button class="btn cream" id="gear"><span>⚙️</span> 設定</button>
-    <button class="btn blue" id="teacher"><span>🔒</span> 老師</button>
-  </header>
-
+<div id="app" data-state="idle">
   <section id="settings" aria-label="設定">
     <div class="grp" data-set="len"><span>字數</span></div>
     <div class="grp" data-set="level"><span>難度</span></div>
@@ -193,6 +197,15 @@ h1 small{font-size:.5em;margin-left:.3em}
 
   <div id="msg" aria-live="polite"></div>
 
+  <!-- 手機：這一包平常收在畫面外，按「作答・提示」才滑上來；平板與電腦照常顯示 -->
+  <div id="drawer">
+  <header>
+    <h1>一字<b>千金</b><small>部件猜詞</small></h1>
+    <div class="sp"></div>
+    <span id="sum"></span>
+    <button class="btn cream" id="gear"><span>⚙️</span> 設定</button>
+    <button class="btn blue" id="teacher"><span>🔒</span> 老師</button>
+  </header>
   <div id="ctrl">
     <div id="hints">
       <button class="btn cream" data-h="group"><span>💡 </span>歸位</button>
@@ -210,6 +223,9 @@ h1 small{font-size:.5em;margin-left:.3em}
   </div>
 
   <section id="teams" aria-label="各組分數"></section>
+    <button class="btn dash" id="dClose">▼ 收起來</button>
+  </div>
+  <div id="bar"><button class="btn mint" id="dOpen">▲ 作答<wbr>・提示</button></div>
 </div>
 
 <div id="modal" class="mask" hidden></div>
@@ -5817,7 +5833,7 @@ function next(){
 function begin(){
   used={};revealed=[];grouped=false;award=[];state='play';
   $('#cover').hidden=true;$('#ans').value='';
-  build();setTime(S.sec);say();refresh();try{audio()}catch(e){}snd.deal();
+  drawer(false);build();setTime(S.sec);say();refresh();try{audio()}catch(e){}snd.deal();
 }
 function build(){
   $('#stage').querySelectorAll('.part,.slot').forEach(e=>e.remove());
@@ -5835,12 +5851,13 @@ function build(){
 /* ================= 排版：依舞台大小自動放到最大 ================= */
 function bestGrid(n,w,h,max){let b={s:0,c:1};for(let c=1;c<=n;c++){const r=Math.ceil(n/c),s=Math.min(w/c,h/r);if(s>b.s)b={s,c,r}}b.s=Math.min(b.s,max);return b}
 let geo={};
+const phone=matchMedia('(max-width:760px),(max-height:500px)');
 function layout(){
   if(!Q||!Q.slots)return;
   const st=$('#stage'),W=st.clientWidth,H=st.clientHeight,top=26,pad=12,n=Q.slots.length;
-  const clockW=$('#clock').offsetWidth+pad;
+  const small=phone.matches,clockW=small?0:$('#clock').offsetWidth+pad;
   const full=grouped||state==='done';
-  const sh=full?H-top-pad:Math.max(56,(H-top)*.32);
+  const sh=full?H-top-pad:Math.max(56,Math.min((H-top)*.32,small?(W-pad*(n+1))/n*1.5:H));
   const sw=Math.min((W-pad*2-clockW-pad*(n-1))/n,full?sh*1.3:sh*1.7);
   const x0=Math.max(pad,Math.min((W-(sw*n+pad*(n-1)))/2,W-clockW-pad-(sw*n+pad*(n-1))));
   geo.slots=Q.slots.map((s,i)=>{const r={x:x0+i*(sw+pad),y:top,w:sw,h:sh};Object.assign(s.style,{left:r.x+'px',top:r.y+'px',width:r.w+'px',height:r.h+'px'});
@@ -5851,7 +5868,7 @@ function layout(){
   // 散在下方的部件
   const fy=top+sh+pad,fw=W-pad*2,fh=Math.max(40,H-fy-pad);
   const g=bestGrid(parts.length,fw,fh,190);
-  geo.free={x:pad,y:fy,w:fw,h:fh};geo.size=g.s*.84;
+  geo.free={x:pad,y:fy,w:fw,h:fh};geo.size=g.s*(small?.9:.84);
   const cw=Math.min(fw/g.c,g.s*1.5),rh=Math.min(fh/g.r,g.s*1.25),ox=pad+(fw-cw*g.c)/2,oy=fy+(fh-rh*g.r)/2;
   parts.forEach(o=>{
     if(o.slot!=null)return;
@@ -5940,7 +5957,7 @@ const NUM=['零','一','二','三','四','五','六','七','八'];
 let msgTimer;
 /* 訊息列：不給文字時顯示題目資訊與詞義提示 */
 function say(t,shake){
-  clearTimeout(msgTimer);const m=$('#msg');m.replaceChildren();m.classList.remove('shake');
+  clearTimeout(msgTimer);const m=$('#msg');m.classList.toggle('quiet',!t&&state!=='timeup'&&!used.mean&&!used.ex);m.replaceChildren();m.classList.remove('shake');
   if(t)m.append(el('span','',t));
   else if(Q){
     if(used.mean)m.append(el('mark','',Q.m));
@@ -5952,6 +5969,7 @@ function say(t,shake){
 }
 function refresh(){
   const live=state==='play'||state==='pause';
+  $('#app').dataset.state=state;if(state==='idle'||state==='done')drawer(false);
   $('#hints').hidden=!S.hint;
   document.querySelectorAll('#hints .btn').forEach(b=>{const h=b.dataset.h;b.disabled=(state!=='play'&&state!=='timeup')||!!used[h]||(h==='mean'&&!Q.m);if(h==='ex')b.hidden=!Q||!Q.x}); // 有例句的題目才出現「例句」
   $('#ans').disabled=$('#send').disabled=state!=='play';
@@ -5993,7 +6011,7 @@ document.querySelectorAll('#hints .btn').forEach(b=>b.onclick=()=>{
   if(h==='char'){ // 揭曉部件最多的那個字
     const cnt=Q.slots.map((_,i)=>parts.filter(o=>o.ci===i).length),i=cnt.indexOf(Math.max(...cnt));
     revealed[i]=true;parts.forEach(o=>{if(o.ci===i)home(o);else if(o.slot===i)o.slot=null})}
-  layout();say();refresh();
+  layout();say();refresh();drawer(false);
 });
 function reveal(correct){
   state='done';revealed=Q.slots.map(()=>true);grouped=true;parts.forEach(home);$('#ans').blur();
@@ -6062,6 +6080,26 @@ function cover(title,sub,btn,act=next){
   c.append(el('small','','部件資料與字形：數位發展部 CNS11643 全字庫'));
   $('#msg').replaceChildren();refresh();
 }
+
+/* ================= 手機抽屜 ================= */
+function drawer(open){
+  open=open&&phone.matches;$('#app').classList.toggle('open',open);
+  open?$('#drawer').prepend($('#msg')):$('#drawer').before($('#msg'));       // 打開時訊息跟著進抽屜，才看得到
+  if(!open&&document.activeElement===$('#ans'))$('#ans').blur();
+}
+$('#dOpen').onclick=()=>{snd.tap();drawer(true)};
+$('#dClose').onclick=()=>drawer(false);
+$('#stage').addEventListener('pointerdown',()=>drawer(false));
+/* 手機把時鐘和搖一搖放在部件旁邊的小列 */
+function placeBar(){
+  if(phone.matches)$('#bar').prepend($('#shake'),$('#clock'));
+  else{$('#timeBar').after($('#clock'));$('#form').after($('#shake'))}
+  drawer(false);layout();
+}
+phone.addEventListener('change',placeBar);placeBar();
+/* iPhone 鍵盤會蓋住畫面下方，把抽屜往上推 */
+if(window.visualViewport){const kb=()=>document.documentElement.style.setProperty('--kb',Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+'px');
+  visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
 
 /* ================= 視窗 ================= */
 function openWin(small){hold();const m=$('#modal'),w=el('div','card win'+(small?' s':''));m.replaceChildren(w);m.hidden=false;m.onclick=e=>{if(e.target===m)closeWin()};return w}
