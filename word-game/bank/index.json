@@ -1,4 +1,5 @@
 [
   {"pub":"康軒","grade":3,"term":"上","year":115,"file":"康軒-3上.csv"},
-  {"pub":"康軒","grade":6,"term":"上","year":115,"file":"康軒-6上.csv"}
+  {"pub":"康軒","grade":6,"term":"上","year":115,"file":"康軒-6上.csv"},
+  {"pub":"康軒","grade":6,"term":"下","year":115,"file":"康軒-6下.csv"}
 ]
