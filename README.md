@@ -21,6 +21,7 @@
 | ubongo-score | 烏邦果計分板 |
 | no-thanks | No Thanks! 不用了，謝謝 |
 | question-cards | 拉近距離的問題卡 |
+| rubik-coach | 魔術方塊小教練 |
 | diagram-painter | 圖解小畫家 |
 | blog-generator | 課程網誌產生器 |
 
