@@ -16,6 +16,7 @@
 | zhuyin-dash | 注音衝衝衝 |
 | place-value-swap | 位值換換樂 |
 | place-value-blocks | 位值積木闖關 |
+| grab-number | 搶數字大作戰 |
 | paper-cut | 剪紙魔法教室 |
 | paper-cut-pencil | 剪紙魔法教室（鉛筆版） |
 | ubongo-score | 烏邦果計分板 |
