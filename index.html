@@ -17,13 +17,17 @@ main{max-width:1080px;margin:0 auto}
 h1{font-size:clamp(40px,8vw,60px);font-weight:900;line-height:1.2;text-align:center}
 h1 b{color:var(--accent-pink);font-weight:900;background:linear-gradient(transparent 60%,var(--highlight) 60%)}
 .lead{text-align:center;font-size:22px;color:var(--ink-soft);margin:8px 0 36px}
-#tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),400px));justify-content:center;gap:28px}
 .tool{display:flex;flex-direction:column;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);overflow:hidden;color:inherit;text-decoration:none}
 .tool:active{transform:translateY(6px);box-shadow:none}
 .tool:focus-visible{outline:4px solid var(--accent-pink);outline-offset:3px}
-.pic{height:150px;display:grid;place-items:center;font-size:72px;line-height:1;border-bottom:3px solid var(--ink)}
+.pic{aspect-ratio:16/10;display:grid;place-items:center;font-size:72px;line-height:1;border-bottom:3px solid var(--ink);overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.cat{margin:44px 0 18px;display:flex;align-items:center;gap:12px;font-size:30px;font-weight:900}
+.cat::after{content:'';flex:1;border-top:3px dashed var(--ink-soft);opacity:.5}
+.cat:first-child{margin-top:0}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:28px}
 .txt{padding:16px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
-h2{font-size:28px;font-weight:900;line-height:1.3}
+h3{font-size:26px;font-weight:900;line-height:1.3}
 .txt p{flex:1}
 .go{align-self:flex-start;min-height:48px;display:grid;place-items:center;padding:6px 22px;margin-top:6px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);background:var(--pick-mint)}
 </style>
@@ -37,29 +41,52 @@ h2{font-size:28px;font-weight:900;line-height:1.3}
 </main>
 <script>
 /* ===== 要新增工具，複製一行 {…}, 改掉內容就好 =====
-   name 名稱、desc 說明、icon 圖示、color 底色（blue cream mint peach aqua）、
-   url 網址：放在這個專案裡的寫「資料夾名稱/」，放在別處的貼完整網址 */
+   name 名稱、desc 說明、cat 分類（寫新的分類名稱會自動多一區）、
+   icon 圖示（沒有縮圖時顯示）、color 底色（blue cream mint peach aqua）、
+   url 網址：放在這個專案裡的寫「資料夾名稱/」，放在別處的貼完整網址
+   縮圖：在工具的資料夾裡放一張 thumb.jpg，就會自動顯示 */
+const CATS=[  // 分類的順序和圖示
+  {name:'語文',icon:'📖'},
+  {name:'數學',icon:'🔢'},
+  {name:'藝術',icon:'🎨'},
+  {name:'桌遊與班級活動',icon:'🎲'},
+  {name:'實用工具',icon:'🛠️'},
+];
 const TOOLS=[
-  {name:'一字千金',desc:'部件全部拆散了，猜出原本的詞！分組搶答，也能加入自己的題庫。',icon:'🧩',color:'cream',url:'word-game/'},
-  {name:'類別注音抽抽樂',desc:'依類別抽注音，練習拼讀。',icon:'🔤',color:'blue',url:'zhuyin-draw/'},
-  {name:'注音衝衝衝',desc:'注音認讀闖關，分隊比賽。',icon:'🏃',color:'peach',url:'zhuyin-dash/'},
-  {name:'位值換換樂',desc:'位值換算互動練習。',icon:'🔢',color:'mint',url:'place-value-swap/'},
-  {name:'位值積木闖關',desc:'用位值積木練習一萬以內的數與數線，共四關。',icon:'🧱',color:'aqua',url:'place-value-blocks/'},
-  {name:'剪紙魔法教室',desc:'剪紙摺法與圖案練習。',icon:'✂️',color:'peach',url:'paper-cut/'},
-  {name:'剪紙魔法教室（鉛筆版）',desc:'鉛筆描線版本的剪紙練習。',icon:'✏️',color:'cream',url:'paper-cut-pencil/'},
-  {name:'烏邦果計分板',desc:'烏邦果桌遊課堂計分。',icon:'🥝',color:'mint',url:'ubongo-score/'},
-  {name:'No Thanks! 不用了，謝謝',desc:'No Thanks! 桌遊輔助工具。',icon:'🙅',color:'blue',url:'no-thanks/'},
-  {name:'拉近距離的問題卡',desc:'抽卡回答問題，認識彼此。',icon:'💬',color:'aqua',url:'question-cards/'},
-  {name:'圖解小畫家',desc:'畫流程圖、心智圖的小工具。',icon:'🎨',color:'cream',url:'diagram-painter/'},
-  {name:'課程網誌產生器',desc:'選年級與活動，產生給家長看的課程介紹文章。',icon:'📝',color:'peach',url:'blog-generator/'},
+  {cat:'語文',name:'一字千金',desc:'部件全部拆散了，猜出原本的詞！分組搶答，也能加入自己的題庫。',icon:'🧩',color:'cream',url:'word-game/'},
+  {cat:'語文',name:'類別注音抽抽樂',desc:'依類別抽注音，練習拼讀。',icon:'🔤',color:'blue',url:'zhuyin-draw/'},
+  {cat:'語文',name:'注音衝衝衝',desc:'注音認讀闖關，分隊比賽。',icon:'🏃',color:'peach',url:'zhuyin-dash/'},
+  {cat:'數學',name:'位值換換樂',desc:'位值換算互動練習。',icon:'🔢',color:'mint',url:'place-value-swap/'},
+  {cat:'數學',name:'位值積木闖關',desc:'用位值積木練習一萬以內的數與數線，共四關。',icon:'🧱',color:'aqua',url:'place-value-blocks/'},
+  {cat:'藝術',name:'剪紙魔法教室',desc:'剪紙摺法與圖案練習。',icon:'✂️',color:'peach',url:'paper-cut/'},
+  {cat:'藝術',name:'剪紙魔法教室（鉛筆版）',desc:'鉛筆描線版本的剪紙練習。',icon:'✏️',color:'cream',url:'paper-cut-pencil/'},
+  {cat:'桌遊與班級活動',name:'烏邦果計分板',desc:'烏邦果桌遊課堂計分。',icon:'🥝',color:'mint',url:'ubongo-score/'},
+  {cat:'桌遊與班級活動',name:'No Thanks! 不用了，謝謝',desc:'No Thanks! 桌遊輔助工具。',icon:'🙅',color:'blue',url:'no-thanks/'},
+  {cat:'桌遊與班級活動',name:'拉近距離的問題卡',desc:'抽卡回答問題，認識彼此。',icon:'💬',color:'aqua',url:'question-cards/'},
+  {cat:'實用工具',name:'圖解小畫家',desc:'畫流程圖、心智圖的小工具。',icon:'🎨',color:'cream',url:'diagram-painter/'},
+  {cat:'實用工具',name:'課程網誌產生器',desc:'選年級與活動，產生給家長看的課程介紹文章。',icon:'📝',color:'peach',url:'blog-generator/'},
 ];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
-TOOLS.forEach(t=>{
-  const a=el('a','tool');a.href=t.url;
-  if(/^https?:/.test(t.url)){a.target='_blank';a.rel='noopener'}   // 別處的網站開新分頁
-  const p=el('div','pic',t.icon);p.style.background=`var(--pick-${t.color})`;p.setAttribute('aria-hidden','true');
-  const x=el('div','txt');x.append(el('h2','',t.name),el('p','',t.desc),el('span','go','打開 ➡'));
-  a.append(p,x);document.querySelector('#tools').append(a);
+const box=document.querySelector('#tools');
+const order=[...CATS.map(c=>c.name),...new Set(TOOLS.map(t=>t.cat).filter(n=>!CATS.some(c=>c.name===n)))];
+order.forEach(cat=>{
+  const list=TOOLS.filter(t=>t.cat===cat); if(!list.length) return;
+  const info=CATS.find(c=>c.name===cat);
+  box.append(el('h2','cat',(info?info.icon+' ':'')+cat));
+  const grid=el('div','tools'); box.append(grid);
+  list.forEach(t=>{
+    const a=el('a','tool');a.href=t.url;
+    const outside=/^https?:/.test(t.url);
+    if(outside){a.target='_blank';a.rel='noopener'}   // 別處的網站開新分頁
+    const p=el('div','pic');p.style.background=`var(--pick-${t.color})`;
+    const showIcon=()=>{p.textContent=t.icon;p.setAttribute('aria-hidden','true')};
+    if(t.img||!outside){
+      const img=new Image();img.alt='';img.loading='lazy';img.src=t.img||t.url+'thumb.jpg';
+      img.onerror=showIcon;p.append(img);
+    }else showIcon();
+    const x=el('div','txt');x.append(el('h3','',t.name),el('p','',t.desc),el('span','go','打開 ➡'));
+    a.append(p,x);grid.append(a);
+  });
 });
 (()=>{const P=[[60,120,2.2,'gold'],[210,40,1.2,'white'],[330,700,1.8,'pink'],[90,520,1.4,'white'],[520,30,1.6,'pink'],[700,770,2,'gold'],[860,60,1.3,'white'],[1010,140,2.1,'pink'],[1150,360,1.5,'gold'],[1120,680,1.9,'white'],[940,560,1.2,'gold'],[430,420,1.3,'white'],[25,745,1.7,'gold'],[1170,35,1.4,'gold']];
 P.forEach(([x,y,s,c],i)=>{const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#st');u.setAttribute('transform',`translate(${x} ${y}) scale(${s}) rotate(${i*37%50})`);u.setAttribute('fill',`var(--star-${c})`);document.querySelector('#stars').append(u)})})();
