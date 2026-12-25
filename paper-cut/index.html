@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剪紙魔法教室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 溫暖、好玩，給國小學生在美勞課用，字大、按鈕大
+   IDEA: 美勞課桌面：色鉛筆目錄 + 綠色切割墊上的一張摺好的色紙
+   PICTURE: 左板是切割墊上摺好的紙（直接在上面剪），右板是展開的作品
+   COLOUR: 牛皮紙桌面、切割墊綠、色紙紅為主角，鉛筆選單用彩色
+   TYPE: Noto Sans TC 900 標題、500 內文；LAYOUT: 左鉛筆選單，右側工具列 + 兩塊工作板 */
+:root{color-scheme:light dark;--bg:light-dark(#f1e2c4,#221a14);--card:light-dark(#fffaf1,#33291f);--ink:light-dark(#2b1d12,#f6ead8);--soft:light-dark(#6f5a46,#c9b49a);--line:light-dark(#e1cba5,#4b3d31);--mat:#2f6b52;--red:#d62828;--wood:#f0c89a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px max(3vw,16px) 6px}
+h1{font-size:clamp(28px,4vw,42px);font-weight:900;line-height:1.05;margin:0;letter-spacing:.04em}
+h1 span{color:var(--red)}
+.sub{color:var(--soft);margin:0;flex:1 1 260px}
+.btn{min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.btn:hover{border-color:var(--soft)}
+.btn:focus-visible,.pencil:focus-visible,.sw:focus-visible,.stamp:focus-visible{outline:3px solid #1f6fd1;outline-offset:2px}
+.btn.big{background:var(--red);color:#fff;border-color:var(--red);font-size:18px;padding:8px 22px}
+.btn.teach{background:#1f6fd1;color:#fff;border-color:#1f6fd1}
+.btn[disabled]{opacity:.4;cursor:default}
+.app{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;padding:12px max(3vw,16px) 40px;max-width:1500px;margin:0 auto}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-self:start;position:sticky;top:12px}
+.pencil{--c:#e63030;position:relative;aspect-ratio:1;border:0;border-radius:16px;cursor:pointer;padding:6px;display:grid;place-items:center;text-align:center;font-size:18px;font-weight:900;line-height:1.2;letter-spacing:0;white-space:nowrap;color:#fff;
+ text-shadow:-1.5px -1.5px 0 #222,1.5px -1.5px 0 #222,-1.5px 1.5px 0 #222,1.5px 1.5px 0 #222;background:var(--c);
+ box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),inset 0 4px 0 rgba(255,255,255,.3),0 3px 0 rgba(0,0,0,.15);transition:transform .15s}
+.pencil:hover{transform:translateY(-3px)}
+.pencil[aria-pressed=true]{transform:translateY(-3px);outline:4px solid var(--ink);outline-offset:3px}
+.kbox{grid-column:1/-1}
+.kbox{display:none;font-size:15px;padding:6px 4px;align-items:center;gap:6px}
+.kbox.on{display:flex}
+.kbox select{min-height:40px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:0 8px;font-size:16px}
+.tools{background:var(--card);border-radius:18px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;box-shadow:0 2px 0 var(--line)}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>b{font-size:14px;color:var(--soft);margin-right:2px}
+.seg{display:flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{white-space:nowrap;min-height:42px;border:0;background:transparent;padding:6px 12px;cursor:pointer;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.stamps{display:none;gap:4px;flex-wrap:wrap}.stamps.on{display:flex}
+.stamp{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:2px;cursor:pointer}
+.stamp[aria-pressed=true]{border-color:var(--red);background:light-dark(#ffe3df,#5a2a26)}
+.stamp canvas{width:100%;height:100%;display:block}
+input[type=range]{width:110px;accent-color:var(--red);height:32px}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+label.chk{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:40px}
+label.chk input{width:20px;height:20px;accent-color:var(--red)}
+.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:16px}
+.board{background:var(--card);border-radius:18px;padding:12px 14px 14px;box-shadow:0 2px 0 var(--line)}
+.bh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.bh h2{font-size:20px;font-weight:900;margin:0;flex:1}
+.note{font-size:15px;color:var(--soft);margin:8px 2px 0}
+#folded{width:100%;aspect-ratio:1;display:block;border-radius:12px;touch-action:none;cursor:crosshair;
+ background-color:var(--mat);background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:5% 5%}
+.outwrap{position:relative;border-radius:12px;background:light-dark(#fffdf7,#1a1410);background-image:radial-gradient(light-dark(#eadcc2,#3a2e25) 1px,transparent 1.4px);background-size:18px 18px;aspect-ratio:1;display:grid;place-items:center}
+#out{width:100%;height:100%;display:block}
+.ph{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-size:19px;font-weight:700;color:var(--soft)}
+.ph[hidden]{display:none}
+.ph p{margin:0}.ph strong{display:block;font-size:52px;line-height:1.1;color:var(--red);margin-bottom:8px}
+.modal{position:fixed;inset:0;background:rgba(20,10,5,.55);display:none;place-items:center;padding:12px;z-index:9}
+.modal.on{display:grid}
+.sheet{background:var(--card);border-radius:20px;max-width:1080px;width:100%;max-height:96vh;overflow:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+.sheet h2{margin:0 0 8px;font-size:26px;font-weight:900}
+#tut{width:100%;aspect-ratio:16/11;display:block;border-radius:14px;background-color:var(--mat);background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);background-size:20px 20px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:6px}
+.steps li{counter-increment:s;padding:8px 10px 8px 46px;position:relative;border-radius:12px;color:var(--soft);cursor:pointer;font-size:16px}
+.steps li::before{content:counter(s);position:absolute;left:8px;top:8px;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--ink);display:grid;place-items:center;font-weight:900}
+.steps li.cur{background:light-dark(#fff0d6,#4a3a2a);color:var(--ink);font-weight:700;font-size:18px}
+.steps li.cur::before{background:var(--red);color:#fff}
+.nav2{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.close{float:right}
+#saveimg{max-width:100%;max-height:70vh;display:block;margin:10px auto;background:#fff;border-radius:10px}
+.savesheet{display:block;max-width:760px;text-align:center}
+@media(max-width:1050px){.boards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}nav{position:static;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .pencil{font-size:17px}
+ .sheet{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.pencil{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>剪紙<span>魔法</span>教室</h1>
+ <p class="sub">選一種摺法 → 看教學學會怎麼摺 → 在摺好的紙上剪出圖案 → 展開看看作品！</p>
+ <button class="btn teach" id="openTut">摺法教學</button>
+</header>
+<div class="app">
+ <nav id="nav" aria-label="摺疊方法"></nav>
+ <main>
+  <div class="tools">
+   <div class="grp"><b>工具</b>
+    <div class="seg" id="toolSeg">
+     <button data-t="pencil" aria-pressed="true">鉛筆打草稿</button>
+     <button data-t="eraser" aria-pressed="false">橡皮擦</button>
+    </div>
+    <div class="seg" id="toolSeg2">
+     <button data-t="lasso" aria-pressed="false">剪刀（圈起來剪）</button>
+     <button data-t="brush" aria-pressed="false">筆刷剪</button>
+     <button data-t="stamp" aria-pressed="false">打洞印章</button>
+     <button data-t="patch" aria-pressed="false">補回紙</button>
+    </div>
+   </div>
+   <div class="stamps" id="stamps"></div>
+   <div class="grp" id="sizeGrp"><b>大小</b><input type="range" id="size" min="12" max="200" value="70" aria-label="大小"></div>
+   <div class="grp" id="rotGrp" hidden><b>旋轉</b><input type="range" id="rot" min="0" max="360" value="0" aria-label="旋轉"></div>
+   <div class="grp"><button class="btn" id="undo" disabled>復原</button><button class="btn" id="clearPencil">擦掉全部鉛筆線</button><button class="btn" id="clear">整張重來</button></div>
+   <div class="grp"><b>色紙</b><span id="colors" class="grp"></span></div>
+   <div class="grp">
+    <label class="chk"><input type="checkbox" id="live">邊剪邊看</label>
+    <label class="chk"><input type="checkbox" id="creases" checked>顯示摺痕</label>
+   </div>
+  </div>
+  <div class="boards">
+   <section class="board">
+    <div class="bh"><h2 id="foldTitle">摺好的紙：在這裡剪</h2></div>
+    <canvas id="folded"></canvas>
+    <p class="note" id="foldNote"></p>
+   </section>
+   <section class="board">
+    <div class="bh"><h2>展開後的作品</h2><button class="btn big" id="unfoldBtn">展開！</button><button class="btn" id="saveBtn">存成圖片</button></div>
+    <div class="outwrap" id="outwrap">
+     <canvas id="out"></canvas>
+     <div class="ph" id="ph" hidden><p><strong>？</strong>先猜猜看：展開以後會是什麼樣子？<br>猜好了再按「展開！」</p></div>
+    </div>
+    <p class="note">藍色虛線是摺線。圖案碰到摺線會左右對稱連在一起；把摺線整條剪斷，紙就會散開。</p>
+   </section>
+  </div>
+ </main>
+</div>
+
+<div class="modal" id="tutModal" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+ <div class="sheet">
+  <div>
+   <canvas id="tut"></canvas>
+   <div class="nav2">
+    <button class="btn" id="tPrev">上一步</button>
+    <button class="btn big" id="tNext">下一步</button>
+    <button class="btn" id="tReplay">從頭再看一次</button>
+   </div>
+  </div>
+  <div>
+   <button class="btn close" id="tClose">關閉</button>
+   <h2 id="tutTitle">摺法教學</h2>
+   <ol class="steps" id="tSteps"></ol>
+   <div class="nav2"><button class="btn teach" id="tGo">我學會了，開始剪紙！</button></div>
+  </div>
+ </div>
+</div>
+
+<div class="modal" id="saveModal" role="dialog" aria-modal="true">
+ <div class="sheet savesheet">
+  <button class="btn close" id="sClose">關閉</button>
+  <h2>我的剪紙作品</h2>
+  <p>在圖片上按滑鼠右鍵，選「另存圖片」就能存下來（平板請用手指長按圖片）。</p>
+  <img id="saveimg" alt="展開後的剪紙作品">
+ </div>
+</div>
+
+<script>
+{
+const S=800, TAU=Math.PI*2;
+const MODES=[
+ {id:'half',label:'對　摺',name:'對摺',type:'half',c:'#f2c21b'},
+ {id:'r3',label:'三摺疊',type:'radial',n:3,c:'#f28c28'},
+ {id:'r4',label:'四摺疊',type:'radial',n:4,c:'#e63030'},
+ {id:'r5',label:'五摺疊',type:'radial',n:5,c:'#d23cc0'},
+ {id:'r6',label:'六摺疊',type:'radial',n:6,c:'#7a4fc4'},
+ {id:'r7',label:'七摺疊',type:'radial',n:7,c:'#2f4fe0'},
+ {id:'r8',label:'八摺疊',type:'radial',n:8,c:'#1e9bb0'},
+ {id:'strip',label:'水平摺疊',type:'strip',c:'#36a536'}];
+const COLORS=[['紅','#d62828'],['橘','#f07b1e'],['黃','#e9b81a'],['綠','#2f9e44'],['藍','#1f6fd1'],['紫','#7b3fbf'],['粉','#ef5c9a'],['黑','#2a2a2a']];
+const STAMPS=[['heart','愛心'],['circle','圓形'],['star','星星'],['drop','水滴'],['leaf','葉子'],['moon','月亮'],['diamond','菱形'],['tri','三角形']];
+const $=id=>document.getElementById(id);
+const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const hexA=(h,a)=>{const [r,g,b]=rgb(h);return `rgba(${r},${g},${b},${a})`};
+
+let mode=MODES[2], stripK=4, paper='#d62828', tool='pencil', stamp='heart', live=false, revealed=false;
+const mask=document.createElement('canvas');mask.width=mask.height=S;
+const mctx=mask.getContext('2d',{willReadFrequently:true});
+const sk=document.createElement('canvas');sk.width=sk.height=S;const skctx=sk.getContext('2d',{willReadFrequently:true});
+const pc=document.createElement('canvas');pc.width=pc.height=S;const pctx=pc.getContext('2d');
+const fc=$('folded'),fctx=fc.getContext('2d');fc.width=fc.height=S;
+const oc=$('out'),octx=oc.getContext('2d');
+const tmp=document.createElement('canvas'),tctx=tmp.getContext('2d');
+let maskData=null,geom=null,undo=[],revealTimer=0,FX=0,FY=0,FK=0;
+
+/* ---------- 每種摺法的幾何 ---------- */
+function makeGeom(){
+ if(mode.type==='radial'){
+  const n=mode.n,th=Math.PI/n,a0=-Math.PI/2-th/2,Ax=S/2,Ay=S*.95,R=S*.9,total=2*n;
+  const end=a=>[Ax+R*Math.cos(a),Ay+R*Math.sin(a)];
+  return {total,cx:Ax,cy:Ay-R*.62,
+   path(c){c.beginPath();c.moveTo(Ax,Ay);c.arc(Ax,Ay,R,a0,a0+th);c.closePath()},
+   folds:[[Ax,Ay,...end(a0)],[Ax,Ay,...end(a0+th)]],
+   bounds:{x:-R,y:-R,w:2*R,h:2*R},
+   creases(){const L=[];for(let k=0;k<total;k++){const a=a0+k*th;L.push([0,0,R*Math.cos(a),R*Math.sin(a)])}return L},
+   fold(x,y){const r=Math.hypot(x,y);if(r>R)return false;let p=(Math.atan2(y,x)-a0)%TAU;if(p<0)p+=TAU;let k=Math.floor(p/th);if(k>=total)k=total-1;let l=p-k*th;if(k&1)l=th-l;const a=a0+l;FX=Ax+r*Math.cos(a);FY=Ay+r*Math.sin(a);FK=k;return true},
+   note:`尖角是紙的中心，兩條直邊都是摺線（每份 ${fmt(180/n)}°）。展開後會有 ${n} 組一樣的花瓣。`};
+ }
+ if(mode.type==='half'){
+  const x0=S*.3,x1=S*.75,y0=S*.05,y1=S*.95,x2=2*x1-x0;
+  return {total:2,cx:(x0+x1)/2,cy:S/2,
+   path(c){c.beginPath();c.rect(x0,y0,x1-x0,y1-y0)},folds:[[x1,y0,x1,y1]],
+   bounds:{x:x0,y:y0,w:x2-x0,h:y1-y0},creases:()=>[[x1,y0,x1,y1]],
+   fold(x,y){if(x<x0||x>x2||y<y0||y>y1)return false;FK=x>x1?1:0;FX=FK?2*x1-x:x;FY=y;return true},
+   note:'右邊是摺線。在摺線這一邊畫「半個」圖案，展開後左右會一模一樣。'};
+ }
+ const K=stripK,pw=S*.46,ph=S*.84,x0=(S-pw)/2,y0=S*.08,cr=[];
+ for(let i=1;i<K;i++)cr.push([i*pw,y0,i*pw,y0+ph]);
+ return {total:K,cx:x0+pw/2,cy:y0+ph/2,
+  path(c){c.beginPath();c.rect(x0,y0,pw,ph)},folds:[[x0,y0,x0,y0+ph],[x0+pw,y0,x0+pw,y0+ph]],
+  bounds:{x:0,y:y0,w:K*pw,h:ph},creases:()=>cr,
+  fold(x,y){if(x<0||x>=K*pw||y<y0||y>y0+ph)return false;const i=Math.floor(x/pw);let l=x-i*pw;if(i&1)l=pw-l;FX=x0+l;FY=y;FK=i;return true},
+  note:`左右兩邊都是摺線。圖案的左右兩邊（例如手、腳）要碰到摺線，展開後才會連成 ${K} 個一串。`};
+}
+
+/* ---------- 印章形狀 ---------- */
+function stampPath(c,kind,s){
+ const h=s/2;c.beginPath();
+ if(kind==='circle')c.arc(0,0,h,0,TAU);
+ else if(kind==='heart'){c.moveTo(0,h*.9);c.bezierCurveTo(-h*1.45,-h*.15,-h*.6,-h*1.15,0,-h*.45);c.bezierCurveTo(h*.6,-h*1.15,h*1.45,-h*.15,0,h*.9)}
+ else if(kind==='star'){for(let i=0;i<10;i++){const r=i&1?h*.45:h,a=-Math.PI/2+i*Math.PI/5;c.lineTo(r*Math.cos(a),r*Math.sin(a))}c.closePath()}
+ else if(kind==='drop'){c.moveTo(0,-h);c.bezierCurveTo(h*.95,h*.1,h*.7,h,0,h);c.bezierCurveTo(-h*.7,h,-h*.95,h*.1,0,-h)}
+ else if(kind==='leaf'){c.moveTo(0,-h);c.quadraticCurveTo(h*.95,0,0,h);c.quadraticCurveTo(-h*.95,0,0,-h)}
+ else if(kind==='moon'){const d=h*.5,r=Math.hypot(d,h);c.arc(0,0,h,-Math.PI/2,Math.PI/2,true);c.arc(d,0,r,Math.atan2(h,-d),Math.atan2(-h,-d)+TAU,false);c.closePath()}
+ else if(kind==='diamond'){c.moveTo(0,-h);c.lineTo(h*.62,0);c.lineTo(0,h);c.lineTo(-h*.62,0);c.closePath()}
+ else{c.moveTo(0,-h);c.lineTo(h*.9,h*.6);c.lineTo(-h*.9,h*.6);c.closePath()}
+}
+
+/* ---------- 繪製摺好的紙 ---------- */
+let pts=[],drawing=false,last=null,hover=null;
+function renderFolded(){
+ const c=fctx;c.clearRect(0,0,S,S);
+ c.save();geom.path(c);c.fillStyle='rgba(255,255,255,.13)';c.fill();c.restore();
+ pctx.globalCompositeOperation='source-over';pctx.clearRect(0,0,S,S);pctx.drawImage(mask,0,0);
+ pctx.globalCompositeOperation='source-in';pctx.fillStyle=paper;pctx.fillRect(0,0,S,S);
+ c.save();geom.path(c);c.clip();c.drawImage(pc,0,0);c.globalCompositeOperation='source-atop';c.drawImage(sk,0,0);c.restore();
+ c.save();geom.path(c);c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2;c.stroke();c.restore();
+ c.save();c.lineCap='round';
+ for(const [x1,y1,x2,y2] of geom.folds){
+  c.setLineDash([16,12]);c.lineWidth=5;c.strokeStyle='#8fd3ff';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+  const mx=(x1+x2)/2,my=(y1+y2)/2;let nx=-(y2-y1),ny=x2-x1;const L=Math.hypot(nx,ny);nx/=L;ny/=L;
+  if((geom.cx-mx)*nx+(geom.cy-my)*ny>0){nx=-nx;ny=-ny}
+  c.setLineDash([]);c.font='900 28px "Noto Sans TC",sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const tx=Math.min(S-40,Math.max(40,mx+nx*46)),ty=my+ny*46;
+  c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.roundRect(tx-38,ty-22,76,44,12);c.fill();c.fillStyle='#fff';c.fillText('摺線',tx,ty);
+ }
+ c.restore();
+ if(drawing&&tool==='lasso'&&pts.length>1){c.save();c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));
+  c.closePath();c.fillStyle='rgba(255,255,255,.3)';c.fill();c.setLineDash([10,8]);c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.restore()}
+ if(hover&&!drawing&&tool!=='lasso'){c.save();c.translate(hover[0],hover[1]);c.lineWidth=3;c.strokeStyle='#fff';c.setLineDash([8,6]);
+  if(tool==='pencil'){c.setLineDash([]);c.beginPath();c.arc(0,0,5,0,TAU)}else if(tool==='brush'||tool==='eraser'||tool==='patch'){c.beginPath();c.arc(0,0,size()/4,0,TAU)}else{c.rotate(rot());stampPath(c,stamp,size())}
+  c.stroke();c.restore()}
+}
+const size=()=>+$('size').value, rot=()=>$('rot').value*Math.PI/180;
+
+/* ---------- 展開圖（逐點對應回摺好的紙） ---------- */
+function outSize(){const b=geom.bounds,L=900;let W=L,H=L;if(b.w>=b.h)H=Math.max(160,Math.round(L*b.h/b.w));else W=Math.round(L*b.w/b.h);
+ oc.width=W;oc.height=H;$('outwrap').style.aspectRatio=W+' / '+H}
+function renderOut(ss,reveal){
+ const W=oc.width,H=oc.height,b=geom.bounds,pad=Math.round(Math.min(W,H)*.05);
+ const sc=Math.min((W-2*pad)/b.w,(H-2*pad)/b.h),ox=(W-b.w*sc)/2,oy=(H-b.h*sc)/2;
+ if(tmp.width!==W||tmp.height!==H){tmp.width=W;tmp.height=H}
+ const img=tctx.createImageData(W,H),d=img.data,md=maskData,[r,g,bl]=rgb(paper),inv=1/(ss*ss);
+ for(let py=0;py<H;py++)for(let px=0;px<W;px++){let s=0;
+  for(let j=0;j<ss;j++)for(let i=0;i<ss;i++){
+   if(geom.fold(b.x+(px-ox+(i+.5)/ss)/sc,b.y+(py-oy+(j+.5)/ss)/sc)&&FK<reveal){const mx=FX|0,my=FY|0;if(mx>=0&&my>=0&&mx<S&&my<S)s+=md[(my*S+mx)*4+3]}}
+  if(s){const o=(py*W+px)*4;d[o]=r;d[o+1]=g;d[o+2]=bl;d[o+3]=s*inv}}
+ tctx.putImageData(img,0,0);
+ octx.clearRect(0,0,W,H);octx.save();octx.shadowColor='rgba(60,30,10,.35)';octx.shadowBlur=W*.012;octx.shadowOffsetY=W*.006;octx.drawImage(tmp,0,0);octx.restore();
+ if($('creases').checked){octx.save();octx.globalCompositeOperation='source-atop';octx.setLineDash([7,6]);octx.strokeStyle='rgba(143,211,255,.95)';octx.lineWidth=2;
+  for(const [x1,y1,x2,y2] of geom.creases()){octx.beginPath();octx.moveTo(ox+(x1-b.x)*sc,oy+(y1-b.y)*sc);octx.lineTo(ox+(x2-b.x)*sc,oy+(y2-b.y)*sc);octx.stroke()}octx.restore()}
+}
+function showOut(v){$('ph').hidden=v;oc.style.visibility=v?'visible':'hidden'}
+function unfold(){
+ clearTimeout(revealTimer);revealed=true;showOut(true);const T=geom.total;let r=1;
+ const tick=()=>{if(r<T){renderOut(1,r);r++;revealTimer=setTimeout(tick,Math.max(90,900/T))}else renderOut(2,1e9)};tick();
+}
+
+/* ---------- 剪的動作 ---------- */
+let queued=false;
+function refresh(final){
+ maskData=mctx.getImageData(0,0,S,S).data;renderFolded();
+ if(live){showOut(true);revealed=true;renderOut(final?2:1,1e9)}
+ else if(revealed){revealed=false;showOut(false)}
+}
+function changed(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;refresh(false)})}
+function pushUndo(){undo.push([mctx.getImageData(0,0,S,S),skctx.getImageData(0,0,S,S)]);if(undo.length>25)undo.shift();$('undo').disabled=false}
+function pos(e){const r=fc.getBoundingClientRect();return[(e.clientX-r.left)*S/r.width,(e.clientY-r.top)*S/r.height]}
+function onCtx(c,op,fn){c.save();c.globalCompositeOperation=op;c.fillStyle=c.strokeStyle='#000';fn(c);c.restore()}
+function cutWith(fn){onCtx(mctx,'destination-out',fn);onCtx(skctx,'destination-out',fn)}
+const pencilCol=()=>paper==='#2a2a2a'?'rgba(235,235,235,.9)':'rgba(30,30,30,.85)';
+function lineOn(c,op,a,b,w,col){onCtx(c,op,x=>{if(col)x.strokeStyle=col;x.lineCap=x.lineJoin='round';x.lineWidth=w;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()})}
+function freeSeg(a,b){if(tool==='pencil')lineOn(skctx,'source-over',a,b,4,pencilCol());else if(tool==='eraser')lineOn(skctx,'destination-out',a,b,size()/2);else if(tool==='patch')lineOn(mctx,'source-over',a,b,size()/2,'#fff');else brushSeg(a,b)}
+const sketchTool=()=>tool==='pencil'||tool==='eraser';
+function brushSeg(a,b){cutWith(c=>{c.lineCap=c.lineJoin='round';c.lineWidth=size()/2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()})}
+function cutStamp(p,kind=stamp,s=size(),r=rot()){cutWith(c=>{c.translate(p[0],p[1]);c.rotate(r);stampPath(c,kind,s);c.fill()})}
+fc.addEventListener('pointerdown',e=>{e.preventDefault();fc.setPointerCapture(e.pointerId);const p=pos(e);pushUndo();
+ if(tool==='stamp'){cutStamp(p);refresh(true);return}
+ drawing=true;if(tool==='lasso')pts=[p];else{freeSeg(p,p);last=p;sketchTool()?renderFolded():changed()}});
+fc.addEventListener('pointermove',e=>{const p=pos(e);hover=p;
+ if(!drawing){renderFolded();return}
+ if(tool==='lasso'){pts.push(p);renderFolded()}else{freeSeg(last,p);last=p;sketchTool()?renderFolded():changed()}});
+const endDraw=()=>{if(!drawing)return;drawing=false;
+ if(tool==='lasso'&&pts.length>2)cutWith(c=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill()});
+ pts=[];if(sketchTool())renderFolded();else refresh(true)};
+fc.addEventListener('pointerup',endDraw);fc.addEventListener('pointercancel',endDraw);
+fc.addEventListener('pointerleave',()=>{if(!drawing){hover=null;renderFolded()}});
+function doUndo(){if(!undo.length)return;const [m,k]=undo.pop();mctx.putImageData(m,0,0);skctx.putImageData(k,0,0);$('undo').disabled=!undo.length;refresh(true)}
+$('undo').onclick=doUndo;
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}if(e.key==='Escape'){$('tutModal').classList.remove('on');$('saveModal').classList.remove('on')}});
+function blank(){mctx.globalCompositeOperation='source-over';mctx.fillStyle='#fff';mctx.fillRect(0,0,S,S)}
+$('clear').onclick=()=>{pushUndo();blank();skctx.clearRect(0,0,S,S);refresh(true)};
+$('clearPencil').onclick=()=>{pushUndo();skctx.clearRect(0,0,S,S);renderFolded()};
+
+/* ---------- 介面 ---------- */
+const nav=$('nav');
+nav.innerHTML=MODES.map((m,i)=>`<button class="pencil" style="--c:${m.c}" data-i="${i}" aria-pressed="false">${m.label}</button>`).join('')+
+ `<div class="kbox" id="kbox">摺成<select id="kSel">${[2,3,4,5,6,7,8].map(k=>`<option value="${k}"${k===4?' selected':''}>${k}</option>`).join('')}</select>等份</div>`;
+nav.querySelectorAll('.pencil').forEach(b=>b.onclick=()=>setMode(MODES[+b.dataset.i]));
+$('kSel').onchange=e=>{stripK=+e.target.value;setMode(mode)};
+function setMode(m,sample){
+ mode=m;nav.querySelectorAll('.pencil').forEach(b=>b.setAttribute('aria-pressed',MODES[+b.dataset.i]===m));
+ $('kbox').classList.toggle('on',m.type==='strip');
+ geom=makeGeom();outSize();undo=[];$('undo').disabled=true;blank();skctx.clearRect(0,0,S,S);
+ if(sample){cutStamp([geom.cx,geom.cy],'heart',m.type==='radial'?120:150,0);const f=geom.folds[geom.folds.length-1];cutStamp([(f[0]+f[2]*2)/3,(f[1]+f[3]*2)/3],'circle',60,0)}
+ $('foldTitle').textContent=(m.name||m.label)+'：在摺好的紙上剪';$('foldNote').textContent=TIPTXT[tool]+' '+geom.note;
+ revealed=false;refresh(true);
+ if(sample)unfold();else if(!live)showOut(false);
+ if($('tutModal').classList.contains('on'))openTut();
+}
+const TB=[...document.querySelectorAll('#toolSeg button,#toolSeg2 button')];
+const TIPTXT={pencil:'鉛筆只是打草稿，不會剪到紙。畫好再用剪刀沿著線剪。',eraser:'橡皮擦只會擦掉鉛筆線。',lasso:'按住拖曳，把要剪掉的地方圈起來。',brush:'像用筆畫一樣，畫過的地方會被剪掉。',stamp:'點一下就打一個洞。',patch:'剪錯了？在這裡塗一塗，紙就補回來。'};
+TB.forEach(b=>b.onclick=()=>{tool=b.dataset.t;
+ TB.forEach(x=>x.setAttribute('aria-pressed',x===b));
+ $('stamps').classList.toggle('on',tool==='stamp');$('rotGrp').hidden=tool!=='stamp';$('sizeGrp').hidden=tool==='lasso'||tool==='pencil';$('foldNote').textContent=TIPTXT[tool]+' '+geom.note;renderFolded()});
+$('sizeGrp').hidden=true;
+$('stamps').innerHTML=STAMPS.map(([k,n])=>`<button class="stamp" data-k="${k}" aria-pressed="${k===stamp}" title="${n}" aria-label="${n}"><canvas width="80" height="80"></canvas></button>`).join('');
+$('stamps').querySelectorAll('.stamp').forEach(b=>{const c=b.querySelector('canvas').getContext('2d');c.translate(40,40);stampPath(c,b.dataset.k,64);c.fillStyle='#d62828';c.fill();
+ b.onclick=()=>{stamp=b.dataset.k;$('stamps').querySelectorAll('.stamp').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
+$('colors').innerHTML=COLORS.map(([n,h])=>`<button class="sw" style="background:${h}" data-h="${h}" aria-label="${n}色" aria-pressed="${h===paper}"></button>`).join('');
+$('colors').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{paper=b.dataset.h;$('colors').querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ renderFolded();if(revealed)renderOut(2,1e9);drawTut()});
+$('live').onchange=e=>{live=e.target.checked;if(live){revealed=true;showOut(true);renderOut(2,1e9)}};
+$('creases').onchange=()=>{if(revealed)renderOut(2,1e9)};
+$('unfoldBtn').onclick=unfold;
+$('saveBtn').onclick=()=>{if(!revealed){revealed=true;showOut(true)}renderOut(2,1e9);
+ const c=document.createElement('canvas');c.width=oc.width;c.height=oc.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(oc,0,0);
+ $('saveimg').src=c.toDataURL('image/png');$('saveModal').classList.add('on')};
+$('sClose').onclick=()=>$('saveModal').classList.remove('on');
+
+/* ---------- 摺法教學動畫 ---------- */
+const tc=$('tut'),tx=tc.getContext('2d');tc.width=880;tc.height=605;
+const T={pieces:[],order:[],steps:[],step:0,busy:false,anim:null,trim:0,view:null};
+const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+function foldMat(p,d,s){const nx=-d[1],ny=d[0],k=1-s,np=nx*p[0]+ny*p[1];return[1-k*nx*nx,-k*nx*ny,-k*nx*ny,1-k*ny*ny,k*np*nx,k*np*ny]}
+const TIPS={3:'小撇步：60° 剛好是三角板上的角，可以拿來比。',4:'小撇步：四摺疊就是把大三角形「再對摺、再對摺」。',5:'五角星就是用五摺疊剪出來的喔！',6:'小撇步：先摺成三等份（60°），再對摺一次，就是六摺疊，最適合剪雪花。',7:'七等份最難摺，量角器要量仔細。',8:'小撇步：大三角形連續對摺三次，就是八摺疊。'};
+function buildTut(){
+ const P=[];let st;
+ if(mode.type==='radial'){
+  const n=mode.n,th=Math.PI/n,deg=fmt(180/n);
+  const hit=a=>{const c=Math.cos(a),s=Math.sin(a),k=a<=Math.PI/2+1e-9?c+s:s-c;return[c/k,s/k]};
+  for(let j=0;j<n;j++){const a=j*th,b=(j+1)*th,q=[[0,0],hit(a)];if(a<Math.PI/2-1e-9&&b>Math.PI/2+1e-9)q.push([0,1]);q.push(hit(b));
+   P.push({poly:q,j,low:false},{poly:q.map(([x,y])=>[x,-y]),j,low:true})}
+  const rolls=[];for(let k=n-1;k>=1;k--)rolls.push({p:[0,0],d:[Math.cos(k*th),Math.sin(k*th)],sel:q=>q.j>=k});
+  st=[{t:'準備一張正方形色紙，轉成菱形擺放（一個角朝上）。'},
+   {t:'把下面的角往上摺，對摺成一個大三角形。下面那條長邊就是第一條摺線。',folds:[{p:[0,0],d:[1,0],sel:q=>q.low}]},
+   {t:`找出長邊的正中間（紙的中心），用量角器把 180° 平分成 ${n} 等份，每份 ${deg}°，畫出 ${n-1} 條摺線。`,ov:'rays'},
+   {t:`從最左邊開始，沿著摺線一摺一摺往右疊（一正一反像扇子也可以），一共摺 ${n-1} 次，疊成一個尖角。`,folds:rolls},
+   {t:'上面的邊高低不齊，沿著紅色虛線剪成圓弧，紙就變成一個扇形。',ov:'arc',zoom:1},
+   {t:'在紙上畫圖案再剪。兩條直邊都是摺線：圖案碰到摺線會連起來，但不要把摺線整條剪斷，紙會散開！',ov:'hint',trim:1,zoom:1},
+   {t:`小心打開，就是有 ${n} 組花瓣的團花！${TIPS[n]}`,ov:'hint',trim:1,zoom:1}];
+  T.view=[-1.12,1.12,-1.12,1.12];
+ }else if(mode.type==='half'){
+  P.push({poly:[[-1,-1],[0,-1],[0,1],[-1,1]],j:0},{poly:[[0,-1],[1,-1],[1,1],[0,1]],j:1});
+  st=[{t:'準備一張正方形色紙。'},
+   {t:'把右半邊摺到左邊，左右對摺。中間那條就是摺線。',folds:[{p:[0,0],d:[0,1],sel:q=>q.j===1}]},
+   {t:'在摺線那一邊畫出「半個」圖案，例如半個愛心、半棵樹、半隻蝴蝶。',ov:'hint'},
+   {t:'剪下來打開，左右兩邊一模一樣，這就是「對稱」！'}];
+  T.view=[-1.5,1.5,-1.1,1.1];
+ }else{
+  const K=stripK,L=-K/2;
+  for(let i=0;i<K;i++)P.push({poly:[[L+i,-.8],[L+i+1,-.8],[L+i+1,.8],[L+i,.8]],j:i});
+  const f=[];for(let k=K-1;k>=1;k--)f.push({p:[L+k,0],d:[0,1],sel:q=>q.j>=k});
+  st=[{t:'準備一張長條紙（可以把色紙剪成一半的長條）。'},
+   {t:`像摺扇子一樣，一正一反來回摺，摺成 ${K} 等份，每一份一樣寬。`,folds:f},
+   {t:'在最上面一層畫圖案：左右兩邊都要有地方碰到摺線（像小人的手和腳），而且不能把摺線整條剪斷。',ov:'hint'},
+   {t:`剪好後拉開，就變成手牽手的 ${K} 個好朋友！`}];
+  T.view=[L-.3,-L+.3,-1.1,1.1];
+ }
+ P.forEach(q=>{q.m=[1,0,0,1,0,0];q.flip=0});
+ T.pieces=P;T.order=P.slice();T.steps=st;
+}
+function applyFold(f){const mv=T.pieces.filter(f.sel),F=foldMat(f.p,f.d,-1);mv.forEach(q=>{q.m=mul(F,q.m);q.flip^=1});T.order=T.order.filter(q=>!mv.includes(q)).concat(mv)}
+function drawTut(){
+ if(!T.view)return;
+ const zst=T.steps[T.step]||{},W=tc.width,H=tc.height,[x0,x1,y0,y1]=zst.zoom&&mode.type==='radial'?[-.2,1.05,-.3,.85]:T.view,sc=Math.min(W/(x1-x0),H/(y1-y0)),ox=W/2-(x0+x1)/2*sc,oy=H/2+(y0+y1)/2*sc,u=1/sc;
+ const c=tx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);c.setTransform(sc,0,0,-sc,ox,oy);
+ const st=T.steps[T.step]||{},a=T.anim,mv=a?T.pieces.filter(a.f.sel):[];
+ const n=mode.n,th=Math.PI/n,R0=.68;
+ c.save();
+ if(st.trim&&mode.type==='radial'){c.beginPath();c.arc(0,0,R0,0,TAU);c.clip()}
+ const list=T.order.filter(q=>!mv.includes(q)).concat(mv);
+ for(const q of list){
+  let m=q.m,fl=q.flip;
+  if(mv.includes(q)){m=mul(foldMat(a.f.p,a.f.d,a.s),m);if(a.s<0)fl^=1;c.shadowColor='rgba(0,0,0,.35)';c.shadowBlur=14}else c.shadowColor='transparent';
+  c.save();c.transform(...m);c.beginPath();q.poly.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+  c.fillStyle=fl?'#fff6ea':paper;c.fill();c.shadowColor='transparent';c.lineWidth=1.2*u/Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]));c.strokeStyle=fl?'#fff6ea':paper;c.stroke();c.restore();
+ }
+ c.restore();
+ if(a)return;
+ const red='#ff3b3b',label=(x,y,s,col='#fff',bg='rgba(0,0,0,.55)')=>{c.save();c.setTransform(1,0,0,1,0,0);c.font='900 22px "Noto Sans TC",sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const X=ox+x*sc,Y=oy-y*sc,w=c.measureText(s).width+20;c.fillStyle=bg;c.beginPath();c.roundRect(X-w/2,Y-17,w,34,10);c.fill();c.fillStyle=col;c.fillText(s,X,Y);c.restore()};
+ c.lineCap='round';
+ if(st.ov==='rays'){
+  const hit=t=>{const C=Math.cos(t),s=Math.sin(t),k=t<=Math.PI/2+1e-9?C+s:s-C;return[C/k,s/k]};
+  c.setLineDash([10*u,8*u]);c.lineWidth=3.5*u;c.strokeStyle='#1f6fd1';
+  for(let k=1;k<n;k++){const [x,y]=hit(k*th);c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke()}
+  c.setLineDash([]);c.strokeStyle=red;c.lineWidth=3*u;c.beginPath();c.arc(0,0,.2,0,th,false);c.stroke();
+  c.fillStyle='#222';c.beginPath();c.arc(0,0,7*u,0,TAU);c.fill();
+  label(.42*Math.cos(th/2),.42*Math.sin(th/2)+.03,fmt(180/n)+'°','#fff','#d62828');label(0,-.12,'中心點');
+ }
+ if(st.ov==='arc'){
+  c.save();c.beginPath();c.rect(-2,-2,4,4);c.arc(0,0,R0,0,TAU,true);c.clip('evenodd');c.beginPath();c.moveTo(0,0);c.arc(0,0,1.5,-.02,th+.02);c.closePath();c.fillStyle='rgba(0,0,0,.35)';c.fill();c.restore();
+  c.setLineDash([10*u,8*u]);c.lineWidth=4*u;c.strokeStyle=red;c.beginPath();c.arc(0,0,R0,-.05,th+.05);c.stroke();c.setLineDash([]);
+  label(R0*1.05*Math.cos(th/2)+.18,R0*1.05*Math.sin(th/2)+.12,'沿虛線剪掉');
+ }
+ if(st.ov==='hint'){
+  c.save();c.fillStyle='rgba(31,111,209,.35)';c.strokeStyle='#1f6fd1';c.lineWidth=3*u;c.setLineDash([8*u,6*u]);
+  if(mode.type==='radial'){
+   c.beginPath();c.moveTo(0,0);c.arc(0,0,R0,0,th);c.closePath();c.clip();
+   const dot=(r,a,rr)=>{c.beginPath();c.arc(r*Math.cos(a),r*Math.sin(a),rr,0,TAU);c.fill();c.stroke()};
+   dot(.3,0,.06);dot(.5,th,.05);dot(.42,th/2,Math.min(.04,.42*Math.sin(th/2)*.5));
+   const e1=th/2-th*.22,e2=th/2+th*.22;c.beginPath();c.moveTo(R0*1.01*Math.cos(e1),R0*1.01*Math.sin(e1));c.lineTo(.56*Math.cos(th/2),.56*Math.sin(th/2));c.lineTo(R0*1.01*Math.cos(e2),R0*1.01*Math.sin(e2));c.closePath();c.fill();c.stroke();
+   c.restore();if(T.step<T.steps.length-1)label(.5,-.15,'藍色的地方剪掉');
+  }else if(mode.type==='half'){
+   c.beginPath();c.rect(-2,-2,2,4);c.clip();c.translate(0,.05);c.scale(1,-1);stampPath(c,'heart',1.3);c.fill();c.stroke();c.restore();label(-.5,-.85,'畫半個愛心');label(.32,.5,'摺線');
+  }else{
+   const L=-stripK/2;c.fillRect(L,-.8,1,1.6);c.fillStyle='#fff6ea';c.beginPath();c.arc(L+.5,.47,.17,0,TAU);c.fill();c.fillRect(L+.3,-.3,.4,.6);c.fillRect(L,.08,1,.12);c.fillRect(L+.3,-.8,.14,.5);c.fillRect(L+.56,-.8,.14,.5);c.fillRect(L,-.8,1,.1);c.restore();label(L+.5,.92,'藍色的地方剪掉');
+   c.save();c.strokeStyle='#1f6fd1';c.lineWidth=3*u;c.setLineDash([8*u,6*u]);c.beginPath();c.arc(L+.5,.47,.17,0,TAU);c.stroke();c.strokeRect(L,.08,1,.12);c.strokeRect(L+.3,-.3,.4,.38);c.restore();
+   label(L+1.75,.14,'手要碰到摺線');label(L+1.75,-.75,'腳也連在一起');
+  }
+ }
+}
+function animFold(f){return new Promise(res=>{const t0=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches?1:750;
+ const fr=now=>{const r=Math.min(1,(now-t0)/dur),e=r<.5?2*r*r:1-2*(1-r)*(1-r);T.anim={f,s:Math.cos(Math.PI*e)};drawTut();
+  if(r<1)requestAnimationFrame(fr);else{T.anim=null;applyFold(f);drawTut();res()}};requestAnimationFrame(fr)})}
+function jump(i){buildTut();for(let k=0;k<=i;k++)(T.steps[k].folds||[]).forEach(applyFold);T.step=i;drawTut();tutUI()}
+async function next(){if(T.busy||T.step>=T.steps.length-1)return;T.busy=true;const i=T.step+1;T.step=i;tutUI();
+ for(const f of T.steps[i].folds||[])await animFold(f);T.busy=false;drawTut();tutUI()}
+function tutUI(){
+ $('tSteps').innerHTML=T.steps.map((s,i)=>`<li class="${i===T.step?'cur':''}" data-i="${i}">${s.t}</li>`).join('');
+ $('tSteps').querySelectorAll('li').forEach(li=>li.onclick=()=>{if(!T.busy)jump(+li.dataset.i)});
+ $('tPrev').disabled=T.busy||T.step===0;$('tNext').disabled=T.busy||T.step>=T.steps.length-1;
+ $('tutTitle').textContent=(mode.name||mode.label)+' 怎麼摺？';
+}
+function openTut(){$('tutModal').classList.add('on');T.busy=false;T.anim=null;jump(0)}
+$('openTut').onclick=openTut;$('tNext').onclick=next;$('tPrev').onclick=()=>{if(!T.busy&&T.step>0)jump(T.step-1)};
+$('tReplay').onclick=()=>{if(!T.busy)jump(0)};
+$('tClose').onclick=$('tGo').onclick=()=>$('tutModal').classList.remove('on');
+$('tutModal').addEventListener('click',e=>{if(e.target.id==='tutModal')e.target.classList.remove('on')});
+
+setMode(MODES[2],true);
+}
+</script>
+</body>
+</html>

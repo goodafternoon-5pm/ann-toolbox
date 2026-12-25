@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拉近距離的問題卡：抽卡遊戲</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#222;--muted:#5F5F5F;--paper:#FAF7F2;--line:#E4DED4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:'Noto Sans TC',system-ui,sans-serif;background:var(--paper);color:var(--ink);
+padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);display:flex;justify-content:center}
+.app{width:100%;max-width:440px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:900;margin:4px 0 0;letter-spacing:1px}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0;line-height:1.5}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lv{border:2px solid transparent;border-radius:16px;padding:12px 14px;min-height:64px;text-align:left;font:inherit;cursor:pointer;
+display:flex;flex-direction:column;gap:2px;background:#fff;color:var(--ink);transition:transform .1s}
+.lv:active{transform:scale(.97)}
+.lv b{font-size:17px;letter-spacing:2px}
+.lv span{font-size:12.5px;color:var(--muted)}
+.lv[aria-pressed="true"]{border-color:currentColor}
+.lv.l0{background:#FFF6DD;color:#6B4A00}.lv.l1{background:#E6F5F1;color:#1F5E56}
+.lv.l2{background:#E9F0FB;color:#24467F}.lv.l3{background:#FBE9E3;color:#8A3A22}
+.lv.all{grid-column:1/-1;background:#fff;color:var(--ink);border-color:var(--line);min-height:52px;flex-direction:row;align-items:center;justify-content:center;gap:8px}
+.lv.all[aria-pressed="true"]{border-color:var(--ink)}
+.stage{display:flex;align-items:center;justify-content:center;perspective:1200px}
+.card{width:100%;aspect-ratio:3/4;max-height:60vh;position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.2,1);cursor:pointer;border:0;padding:0;background:none;font:inherit;color:inherit}
+.card.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+box-shadow:0 10px 30px rgba(60,40,20,.12),0 2px 6px rgba(60,40,20,.08);display:flex;flex-direction:column;padding:24px;text-align:left}
+.back{background:#2B2A28;color:#FAF7F2;align-items:center;justify-content:center;gap:14px;text-align:center}
+.back .mark{width:88px;height:88px;border-radius:50%;border:2px solid rgba(250,247,242,.5);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900}
+.back p{margin:0;font-size:15px;opacity:.85}
+.back small{font-size:13px;opacity:.7}
+.front{transform:rotateY(180deg);background:#fff;justify-content:space-between}
+.front .top{display:flex;justify-content:space-between;align-items:center}
+.pill{font-size:14px;font-weight:700;letter-spacing:3px;padding:6px 14px;border-radius:999px}
+.num{font-size:18px;font-weight:900;letter-spacing:1px}
+.q{font-size:clamp(20px,6vw,25px);line-height:1.65;font-weight:500;margin:0;text-wrap:pretty}
+.who{font-size:15px;color:var(--ink);font-weight:700}
+.c0 .pill{background:#FBE3A8;color:#6B4A00}.c0 .num{color:#6B4A00}.c0.front{background:#FFFBF0}
+.c1 .pill{background:#CDEBE5;color:#1F5E56}.c1 .num{color:#1F5E56}.c1.front{background:#F4FBF9}
+.c2 .pill{background:#D6E2F7;color:#24467F}.c2 .num{color:#24467F}.c2.front{background:#F5F8FD}
+.c3 .pill{background:#F6D3C8;color:#8A3A22}.c3 .num{color:#8A3A22}.c3.front{background:#FDF6F3}
+.bar{display:flex;gap:10px}
+.btn{flex:1;min-height:54px;border-radius:16px;border:0;font:inherit;font-size:17px;font-weight:700;cursor:pointer;letter-spacing:1px}
+.primary{background:#2B2A28;color:#FAF7F2}
+.ghost{background:#fff;color:var(--ink);border:2px solid var(--line);flex:0 0 auto;padding:0 18px}
+.btn:disabled{opacity:.4;cursor:default}
+.status{display:flex;justify-content:space-between;font-size:14px;color:var(--muted)}
+.settings{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.settings h2{font-size:16px;margin:0;letter-spacing:1px}
+.row{display:flex;flex-direction:column;gap:8px}
+.row label,.row .lab{font-size:13px;color:var(--muted);font-weight:500}
+.seg{display:flex;gap:6px;background:#F1EDE6;border-radius:14px;padding:4px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:11px;background:transparent;font:inherit;font-size:15px;font-weight:700;color:#4A4A4A;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#2B2A28;color:#FAF7F2}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper button{width:48px;height:48px;border-radius:14px;border:2px solid var(--line);background:#fff;font:inherit;font-size:22px;font-weight:700;cursor:pointer;color:var(--ink)}
+.stepper output{font-size:20px;font-weight:900;min-width:72px;text-align:center}
+.hint{font-size:13px;color:var(--muted);margin:0;line-height:1.5}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+<h1 id="title">拉近距離的問題卡</h1>
+<p class="sub" id="sub"></p>
+</header>
+<section class="levels" aria-label="選擇程度" id="levels"></section>
+<div class="status"><span id="remain"></span><span id="turn"></span></div>
+<section class="stage">
+<button class="card" id="card" aria-live="polite" aria-label="點一下抽卡">
+<div class="face back"><div class="mark">?</div><p>點一下抽卡</p><small id="backver"></small></div>
+<div class="face front" id="front">
+<div class="top"><span class="pill" id="pill"></span><span class="num" id="num"></span></div>
+<p class="q" id="q"></p>
+<div class="who" id="who"></div>
+</div>
+</button>
+</section>
+<div class="bar">
+<button class="btn ghost" id="reset">重新洗牌</button>
+<button class="btn primary" id="draw">抽一張</button>
+</div>
+<section class="settings" aria-label="遊戲設定">
+<h2>遊戲設定</h2>
+<div class="row"><span class="lab">題目版本</span>
+<div class="seg" id="verSeg">
+<button data-v="orig" aria-pressed="true">原版</button>
+<button data-v="fun" aria-pressed="false">幽默成人</button>
+<button data-v="kid" aria-pressed="false">兒童</button>
+</div></div>
+<div class="row"><span class="lab">玩法</span>
+<div class="seg" id="modeSeg">
+<button data-m="duo" aria-pressed="true">雙人版</button>
+<button data-m="group" aria-pressed="false">團體版</button>
+</div></div>
+<div class="row" id="countRow" hidden><span class="lab">人數</span>
+<div class="stepper">
+<button id="minus" aria-label="減少人數">−</button>
+<output id="count">4 人</output>
+<button id="plus" aria-label="增加人數">＋</button>
+</div>
+<p class="hint">大家圍成一圈，每張卡從提示的玩家開始，依順時針輪流回答。題目裡的「對方」指你右手邊的人。</p>
+</div>
+</section>
+</main>
+<script>
+const V={"orig": {"name": "原版", "levels": ["暖身", "認識", "深入", "連結"], "desc": ["輕鬆好回答", "經驗與價值觀", "私人的感受", "針對彼此"], "q": [["如果可以和任何一個人（在世或已故）吃一頓飯，你會選誰？想問他什麼？", "你希望自己因為什麼事被別人記得？", "打重要的電話之前，你會先在心裡排練要說什麼嗎？為什麼？", "對你來說，從早到晚「完美的一天」是什麼樣子？", "你上一次自己唱歌是什麼時候？唱給別人聽呢？", "如果能活到 90 歲，你寧願保有 30 歲的身體，還是 30 歲的心智？", "最近有什麼小事，讓你開心了一整天？", "你最近迷上的一樣東西（一首歌、一部劇、一種食物）是什麼？", "如果明天醒來就多會一項技能，你想要什麼？", "你小時候最常被大人稱讚的是什麼？", "什麼地方會讓你一走進去就覺得放鬆？", "你理想中的放空方式是什麼？", "說出三個你覺得我們可能有的共同點。"], ["成長過程中，你最感謝的一件事是什麼？", "如果能改變你被養大的方式中的一件事，你會改什麼？", "花三分鐘，盡量詳細地說說你的人生故事。", "如果有一顆水晶球能告訴你關於自己的一個真相，你想知道什麼？", "有沒有一件事你一直想做卻還沒做？是什麼讓你停下來？", "到目前為止，你最自豪的一件事是什麼？", "在友誼裡，你最看重的是什麼？", "你最珍惜的一段回憶是什麼？", "你最難忘的一段回憶是什麼？不一定是快樂的。", "如果知道一年後就會離開這個世界，你會改變現在的生活方式嗎？", "你覺得自己和家人的關係親近嗎？跟其他人比起來呢？", "你最近一次改變想法，是因為什麼？", "你做過最勇敢的決定是什麼？"], ["你會怎麼形容自己和母親（或主要照顧者）的關係？", "有什麼事情，你覺得重要到不能拿來開玩笑？", "你上一次在別人面前哭是什麼時候？自己一個人的時候呢？", "你最害怕失去的是什麼？", "如果今晚就要離開，沒機會再和任何人說話，你最遺憾沒對誰說什麼？為什麼還沒說？", "家裡失火了，家人和寵物都安全，你還能再搶救一樣東西，會是什麼？", "你覺得自己最常被誤會的地方是什麼？", "有什麼事，是你希望早點有人告訴你的？", "什麼時候你最容易覺得孤單？", "現在的生活裡，有什麼正在讓你感到壓力？", "你從哪一次失敗中學到最多？", "對你來說，「愛」是什麼？"], ["輪流說出你欣賞對方的五個地方。", "分享一個你人生中很尷尬的時刻。", "用「我們都……」造三個句子，例如「我們都覺得……」。", "完成這句話：「我希望有個人能和我一起分享……」", "如果我們會成為好朋友，有什麼是對方應該先知道的？", "告訴對方，今天的對話中你最喜歡他的哪一個回答。", "分享一個你今天第一次說出口的想法。", "猜猜看對方現在的心情，再請他告訴你猜對了沒有。", "你覺得我們之間最大的不同是什麼？", "這段對話中，哪一刻讓你覺得我們更靠近了？", "如果下次再見面，你想和對方一起做什麼？", "說一個你現在的煩惱，請對方給建議，也請他說說你提起這件事時看起來是什麼心情。"]]}, "fun": {"name": "幽默成人版", "levels": ["暖身", "認識", "深入", "連結"], "desc": ["搞笑破冰", "黑歷史大公開", "笑中帶點真心", "互相吐槽"], "q": [["如果你是便利商店的一樣商品，你會是什麼？", "你手機裡最不想被別人看到的 App 是哪個？", "你做過最荒謬的網購是什麼？", "如果你的人生有片頭曲，會是哪首歌？", "你最拿手的「沒用技能」是什麼？", "如果能讓一種動物開口說話，你選哪種？你猜牠第一句會說什麼？", "你最近一次笑到停不下來是因為什麼？", "珍奶要半糖還是全糖？用一分鐘說服我。", "如果從明天起只能吃一種食物，你選什麼？", "你小時候相信過最離譜的事是什麼？", "你在 LINE 群組裡是哪一型：已讀不回、貼圖王，還是長文作家？", "如果要被關在一家店裡過一整晚，你選哪一家？", "猜猜看：我們之中誰最會賴床？", "睡覺時你最習慣什麼姿勢？（請誠實回答，這題問的是睡姿 😏）", "推薦一間你心中排第一的手搖飲店，順便說說必點什麼。", "你都用多長……的時間洗澡？（想歪的人請自己舉手 😏）"], ["你學生時代做過最叛逆的事是什麼？", "你最常被誤認成什麼職業？", "用三個 hashtag 形容你的人生。", "你的人生如果拍成電影，誰來演你？片名叫什麼？", "有什麼事當下很丟臉，但現在想起來很好笑？", "你有什麼別人覺得很怪、你卻很堅持的習慣？", "中了一千萬，你第一筆錢會花在哪裡？", "如果能回到某一年重來，你選哪一年？想改什麼？", "有什麼事你發誓再也不做，結果又做了？", "如果能對十歲的自己說一句話，你會說什麼？", "你吵架是哪一型：冷戰、碎念，還是三秒就忘？", "你最近一次衝動做的決定是什麼？結果呢？", "如果你是一間餐廳，招牌菜會是什麼？", "你最近覺得最值得的一筆投資是什麼？不一定是錢，買的東西、花的時間都算。", "打開手機相簿，找一張一個月內拍的照片，說說它背後的故事。"], ["你最怕被發現的一個小秘密是什麼？（只說一半也可以）", "你哭過最莫名其妙的一次是因為什麼？", "什麼事會讓你瞬間理智斷線？", "你人生中最「早知道就不要」的時刻是哪一刻？", "你覺得自己最難相處的地方是什麼？", "如果人生有重來鍵，你會在哪一刻按下去？", "你偷偷羨慕過誰？羨慕他什麼？", "有什麼事你很在意，卻最不想承認？", "你遇過最尷尬的告白或被告白經驗是什麼？", "你的墓誌銘想寫什麼？（越好笑越好）", "你人生目前最大的「還在努力中」是什麼？", "什麼樣的人會讓你覺得「這個是自己人」？"], ["說出對方身上一個你覺得很好笑的地方（善意的那種）。", "如果我們一起上綜藝節目，你覺得會是什麼組合？", "猜猜看對方的手機桌布是什麼，再打開來確認。", "如果我們一起玩密室逃脫，誰負責什麼？", "用一種食物形容對方，並說明理由。", "你覺得對方三秒內就會被什麼東西收買？", "幫對方取一個綽號。", "今天對方說的哪一句話，你想偷來用？", "如果我們合開一間店，要賣什麼？店名叫什麼？", "你覺得對方十年後在做什麼？", "你第一眼看到對方時的印象是什麼？猜對了嗎？", "用一句商品文案，推薦對方當朋友。"]]}, "kid": {"name": "兒童版", "levels": ["暖身", "認識", "心裡話", "好朋友"], "desc": ["輕鬆好回答", "認識彼此", "說說感受", "變成好朋友"], "q": [["你最喜歡吃的食物是什麼？", "如果可以養任何一種動物，你想養什麼？", "你最喜歡哪一節課？為什麼？", "如果你有一種超能力，你想要什麼？", "下課時你最喜歡做什麼？", "你最喜歡什麼顏色？它讓你想到什麼？", "如果可以去任何地方玩一天，你想去哪裡？", "你會什麼厲害的小把戲或才藝？", "你最喜歡的卡通、書或遊戲是什麼？", "如果你可以變成一種動物，你想當什麼？", "早餐你最想吃什麼？", "下雨天你最喜歡做什麼？", "說出一個你覺得我們可能都喜歡的東西。"], ["你長大想做什麼工作？為什麼？", "你最近學會了什麼新東西？", "你覺得自己最厲害的地方是什麼？", "你最喜歡哪個節日？通常怎麼過？", "你有收藏什麼東西嗎？", "如果可以發明一個東西，你想發明什麼？", "放假時你最常做什麼？", "你家裡誰最會逗你笑？", "你最喜歡的一次出去玩是去哪裡？", "如果你當一天老師，你會讓大家做什麼？", "你覺得好朋友應該要有什麼特點？", "你做過最勇敢的一件事是什麼？", "你最想學會的一件事是什麼？"], ["什麼事會讓你覺得很開心？", "你生氣的時候，做什麼會讓自己好一點？", "你害怕過什麼東西嗎？後來怎麼了？", "你覺得最難的一件事是什麼？", "你最驕傲的一件事是什麼？", "你有沒有一次覺得很不好意思？", "你難過的時候，希望別人怎麼對你？", "你最想謝謝誰？為什麼？", "你幫助過別人什麼事？", "如果可以許三個願望，你會許什麼？", "你犯過的錯裡，哪一次讓你學到最多？", "什麼樣的教室會讓大家都很快樂？"], ["說出一個你喜歡對方的地方。", "猜猜看對方最喜歡的食物，再問他猜對了沒。", "如果我們一起組一個社團，要叫什麼名字？", "我們有什麼地方一樣？有什麼地方不一樣？", "下課一起玩的話，你想玩什麼？", "送對方一個想像中的禮物，說說為什麼選它。", "幫我們取一個組合名稱。", "今天聊天時，對方哪個回答讓你印象最深？", "如果對方不開心，你可以怎麼幫他？", "我們可以一起完成什麼小挑戰？", "用一種動物形容對方，說說為什麼。", "說一句鼓勵對方的話。"]]}};
+let ver='orig', mode='duo', players=4;
+let deck=[], sel=new Set([0]), allMode=false, used=new Set(), turn=0, flipped=false, busy=false;
+const $=id=>document.getElementById(id);
+const card=$('card'),front=$('front');
+function build(){
+  const v=V[ver]; deck=[]; let n=0;
+  v.q.forEach((arr,l)=>arr.forEach(t=>deck.push({t,l,n:++n})));
+  $('sub').textContent=`${v.name}・共 ${deck.length} 題。選程度、抽一張，輪流回答，建議從暖身慢慢往後。`;
+  $('backver').textContent=v.name;
+  const box=$('levels'); box.innerHTML='';
+  v.levels.forEach((name,l)=>{
+    const b=document.createElement('button');
+    b.className='lv l'+l; b.dataset.lv=l;
+    b.innerHTML=`<b>${name}</b><span>${v.desc[l]}・${v.q[l].length} 張</span>`;
+    box.appendChild(b);
+  });
+  const a=document.createElement('button'); a.className='lv all'; a.dataset.lv='all';
+  a.innerHTML=`<b>全部混合</b><span>${deck.length} 張隨機</span>`; box.appendChild(a);
+  box.querySelectorAll('.lv').forEach(b=>b.addEventListener('click',()=>pick(b.dataset.lv)));
+  sel=new Set([0]); allMode=false; reset();
+}
+function pick(v){
+  if(v==='all'){sel=new Set([0,1,2,3]);allMode=true;}
+  else{const n=+v; if(allMode){sel=new Set();allMode=false;} sel.has(n)?sel.delete(n):sel.add(n);}
+  paint(); status();
+}
+function paint(){
+  document.querySelectorAll('.lv').forEach(x=>{
+    const xv=x.dataset.lv;
+    x.setAttribute('aria-pressed', xv==='all'?String(allMode):String(!allMode&&sel.has(+xv)));
+  });
+}
+const pool=()=>deck.filter((c,i)=>sel.has(c.l)&&!used.has(i)).map(c=>deck.indexOf(c));
+const total=()=>deck.filter(c=>sel.has(c.l)).length;
+const who=k=>mode==='duo'?(k%2?'B':'A'):`玩家 ${k%players+1}`;
+function status(){
+  const p=pool().length;
+  $('remain').textContent=`剩下 ${p} / ${total()} 張`;
+  $('turn').textContent=`下一題由「${who(turn)}」先答`;
+  const empty=p===0&&sel.size>0;
+  $('draw').disabled=sel.size===0||empty;
+  $('draw').textContent=empty?'這個程度抽完了':'抽一張';
+}
+function draw(){
+  if(busy) return;
+  const p=pool(); if(!p.length) return;
+  busy=true;
+  const show=()=>{
+    const i=p[Math.floor(Math.random()*p.length)], c=deck[i];
+    used.add(i);
+    front.className='face front c'+c.l;
+    $('pill').textContent=V[ver].levels[c.l];
+    $('num').textContent=String(c.n).padStart(2,'0');
+    $('q').textContent=c.t;
+    $('who').textContent=mode==='duo'?`${who(turn)} 先答，再換對方`:`從 ${who(turn)} 開始，順時針輪流`;
+    card.classList.add('flipped'); flipped=true;
+    card.setAttribute('aria-label',V[ver].levels[c.l]+'：'+c.t+'。點一下抽下一張');
+    turn++; status();
+    setTimeout(()=>busy=false,600);
+  };
+  if(flipped){card.classList.remove('flipped');flipped=false;setTimeout(show,450);}
+  else show();
+}
+function reset(){used.clear();turn=0;card.classList.remove('flipped');flipped=false;card.setAttribute('aria-label','點一下抽卡');paint();status();}
+card.addEventListener('click',draw);
+$('draw').addEventListener('click',draw);
+$('reset').addEventListener('click',reset);
+document.querySelectorAll('#verSeg button').forEach(b=>b.addEventListener('click',()=>{
+  ver=b.dataset.v; document.querySelectorAll('#verSeg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); build();
+}));
+document.querySelectorAll('#modeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  mode=b.dataset.m; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  $('countRow').hidden=mode!=='group'; turn=0; status();
+}));
+const setCount=n=>{players=Math.max(3,Math.min(12,n));$('count').textContent=players+' 人';$('minus').disabled=players<=3;$('plus').disabled=players>=12;turn=0;status();};
+$('minus').addEventListener('click',()=>setCount(players-1));
+$('plus').addEventListener('click',()=>setCount(players+1));
+setCount(4); build();
+</script>
+</body>
+</html>

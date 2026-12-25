@@ -1,0 +1,429 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>資優班課程網誌產生器</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: left = clickable options in numbered steps (real sequence), right = sticky live article preview; stacks on phones */
+:root{
+  --bg:#f3f5f8; --panel:#ffffff; --ink:#1d2433; --muted:#5d6678; --line:#dde2ea;
+  --accent:#1f4e8c; --accent-soft:#e3ebf6; --mark:#d9902b; --mark-soft:#fbf0de;
+  --display:"Noto Serif TC","Songti TC",serif;
+  --body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141922; --panel:#1c2330; --ink:#e7ebf2; --muted:#9aa4b6; --line:#2f3848;
+  --accent:#8db4ea; --accent-soft:#233452; --mark:#f0b25c; --mark-soft:#3a2e1c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141922; --panel:#1c2330; --ink:#e7ebf2; --muted:#9aa4b6; --line:#2f3848;
+  --accent:#8db4ea; --accent-soft:#233452; --mark:#f0b25c; --mark-soft:#3a2e1c; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.6}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(22px,3.2vw,30px);margin:0;text-wrap:balance;letter-spacing:.02em}
+.sub{color:var(--muted);margin:4px 0 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.steps{display:flex;flex-direction:column;gap:14px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.step h2{font-size:15px;margin:0 0 10px;display:flex;align-items:baseline;gap:8px}
+.step h2 .n{font-family:var(--display);color:var(--accent);font-size:18px}
+.step h2 .hint{font-weight:400;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.chip:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.grade .chip{font-family:var(--display);font-size:17px;padding:8px 18px}
+.domain{margin-top:12px}
+.domain:first-child{margin-top:0}
+.dlabel{font-size:12px;letter-spacing:.12em;color:var(--muted);margin-bottom:6px}
+.acts{margin-top:12px;display:flex;flex-direction:column;gap:12px}
+.actgroup{border-left:3px solid var(--mark);padding-left:12px}
+.actgroup b{display:block;font-size:14px;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input[type=text],textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+textarea{width:100%;min-height:70px;box-sizing:border-box;resize:vertical}
+input[type=text]{min-width:0;flex:1}
+label.sm{font-size:13px;color:var(--muted)}
+.preview{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
+@media (max-width:880px){.preview{position:static;max-height:none}}
+.pbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pbar span{font-size:13px;color:var(--muted)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;font-size:14px;border:1px solid var(--accent);background:transparent;color:var(--accent);padding:6px 14px;border-radius:6px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--panel)}
+.article{overflow:auto;padding:20px 22px 28px;min-width:0}
+.article h3.t{font-family:var(--display);font-size:22px;line-height:1.4;margin:0 0 14px;text-wrap:balance}
+.article h4{font-family:var(--display);font-size:17px;margin:22px 0 8px;color:var(--accent)}
+.article p{margin:0 0 10px;max-width:40em}
+.article ul{margin:0 0 10px;padding-left:1.3em}
+.article li{margin-bottom:4px}
+.article .sign{text-align:right;color:var(--muted);margin-top:18px}
+.empty{color:var(--muted);padding:40px 10px;text-align:center}
+.toast{font-size:13px;color:var(--mark)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>資優班課程網誌產生器</h1>
+      <p class="sub">點選年級、課程與活動，右邊即時產生給家長看的網誌文章。</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="steps">
+      <section class="step">
+        <h2><span class="n">1</span>年級與期間</h2>
+        <div class="chips grade" id="grades"></div>
+        <div class="row" style="margin-top:12px">
+          <label class="sm" for="year">學年度</label>
+          <select id="year"></select>
+          <select id="term"><option>上學期</option><option>下學期</option></select>
+          <label class="sm" for="months">月份</label>
+          <select id="months"></select>
+        </div>
+      </section>
+
+      <section class="step">
+        <h2><span class="n">2</span>課程主題<span class="hint">可複選，建議 1～2 個</span></h2>
+        <div id="courses"></div>
+        <div class="row" style="margin-top:12px">
+          <input type="text" id="customCourse" placeholder="自訂課程名稱（選填，例如：校園植物圖鑑）">
+        </div>
+      </section>
+
+      <section class="step">
+        <h2><span class="n">3</span>課堂活動<span class="hint">勾選這兩個月實際做過的</span></h2>
+        <div class="acts" id="acts"><p class="sub">先選擇課程主題。</p></div>
+      </section>
+
+      <section class="step">
+        <h2><span class="n">4</span>孩子們的表現</h2>
+        <div class="chips" id="perf"></div>
+        <label class="sm" for="note" style="display:block;margin-top:12px">想特別分享的小故事（選填）</label>
+        <textarea id="note" placeholder="例如：有一組孩子的紙橋撐起了 2 公斤的課本，全班一起歡呼。"></textarea>
+      </section>
+
+      <section class="step">
+        <h2><span class="n">5</span>文章風格</h2>
+        <div class="chips" id="tone"></div>
+        <div class="row" style="margin-top:12px">
+          <label class="sm" for="sign">署名</label>
+          <input type="text" id="sign" value="資優班老師 敬上">
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="sm"><input type="checkbox" id="optHome" checked> 加入「家長可以這樣陪伴」</label>
+          <label class="sm"><input type="checkbox" id="optSkill" checked> 加入「培養的能力」</label>
+          <label class="sm"><input type="checkbox" id="optNext"> 預告下一階段</label>
+        </div>
+        <div class="row" id="nextRow" hidden style="margin-top:10px">
+          <input type="text" id="nextText" placeholder="下一階段主題，例如：獨立研究入門">
+        </div>
+      </section>
+    </div>
+
+    <aside class="preview" aria-live="polite">
+      <div class="pbar">
+        <span id="count">0 字</span>
+        <div class="btns">
+          <button class="btn" id="reroll" type="button">換個寫法</button>
+          <button class="btn" id="copyTitle" type="button">複製標題</button>
+          <button class="btn primary" id="copyAll" type="button">複製全文</button>
+        </div>
+      </div>
+      <div class="article" id="article"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const DOMAINS = [
+ {id:"cre", name:"創造力", core:"創造力課程著重流暢、變通、獨創與精進四種思考能力，讓孩子敢想、會想，也能把想法變成作品。", courses:[
+  {id:"inv", name:"奇思妙想發明家", tag:"讓日常用品變得更好用", goal:"運用 SCAMPER 創意思考法，觀察生活中不方便的地方，動手改良日常用品。",
+   acts:[["SCAMPER 七招練習","從替代、結合、調整、修改、他用、去除、重組七個角度，練習對一樣物品提出各種點子"],["生活不便大調查","訪問家人與同學，找出生活中最想改善的小麻煩"],["改良設計圖","把最好的點子畫成設計圖，標出功能與材料"],["發明品發表會","上台介紹自己的發明，並接受同學提問與回饋"]],
+   skills:["流暢力","變通力","獨創力","問題發現能力"], tip:"和孩子玩「這個東西還可以怎麼用？」的小遊戲，像衣架、湯匙、紙杯都是好題材，答案越多越好、越奇怪越好。"},
+  {id:"story", name:"故事創作工坊", tag:"從一張圖開始的想像旅程", goal:"透過圖像聯想與角色設定，練習構思有起承轉合的原創故事。",
+   acts:[["圖像聯想","從一張圖片延伸出「之前發生什麼、之後會怎樣」"],["角色設計卡","為主角設定外型、個性、願望與弱點"],["小組故事接龍","每人接一段，練習讓情節合理又出人意料"],["原創小書製作","完成自己的短篇故事或繪本，並互相閱讀推薦"]],
+   skills:["想像力","語文表達","結構思考","獨創力"], tip:"睡前可以和孩子玩「故事接龍」，您說一句、孩子接一句，或請孩子替熟悉的故事換一個結局。"},
+  {id:"cps", name:"創造性問題解決", tag:"一起想出最好的辦法", goal:"學習 CPS 創造性問題解決的步驟：釐清問題、發想點子、評估選擇、擬定行動。",
+   acts:[["情境任務卡","面對一個生活或校園難題，先定義「真正的問題是什麼」"],["腦力激盪規則","練習「先求多、不批評、可搭便車」的發想方式"],["評估矩陣","用效果、成本、可行性為點子打分數，選出最佳方案"],["行動計畫","把方案寫成具體步驟，並預想可能遇到的困難"]],
+   skills:["系統思考","批判思考","合作討論","決策能力"], tip:"家裡遇到小問題時（例如假日要去哪裡），邀請孩子一起列出選項、說說每個選項的優缺點，再一起做決定。"},
+  {id:"build", name:"紙箱建築師", tag:"用有限的材料蓋出最強結構", goal:"在材料有限的條件下，設計並測試結構作品，從失敗中修正。",
+   acts:[["結構原理探索","觀察三角形、拱形等結構為什麼特別穩固"],["紙橋承重挑戰","只用報紙和膠帶做橋，比比看誰能撐起最多重量"],["設計—測試—修正","記錄每次失敗的原因並改良"],["作品回顧分享","說明自己的設計理念與改良過程"]],
+   skills:["空間概念","工程思維","耐挫力","精進力"], tip:"回收的紙盒、紙捲、瓶蓋都是好材料，可以讓孩子自由創作；作品倒了也沒關係，問問他「下次想怎麼改？」。"}
+ ]},
+ {id:"lead", name:"領導才能", core:"領導才能課程不是培養「發號施令的人」，而是學習傾聽、溝通、規劃與承擔責任，成為團隊中值得信賴的夥伴。", courses:[
+  {id:"team", name:"團隊合作挑戰營", tag:"一個人走得快，一群人走得遠", goal:"透過團隊任務，體驗分工、溝通與互相支持的重要性。",
+   acts:[["團隊破冰遊戲","在遊戲中認識彼此的長處與合作方式"],["限時合作任務","全組必須一起完成才算成功，沒有人能單打獨鬥"],["角色輪替","輪流擔任隊長、記錄、計時等角色"],["任務後反思","討論「剛才哪裡做得好、哪裡可以更好」"]],
+   skills:["合作能力","溝通協調","角色責任","反思能力"], tip:"請孩子分享在小組裡擔任什麼角色、遇到意見不同時怎麼處理，多肯定他為團隊付出的地方。"},
+  {id:"meet", name:"小小議事會", tag:"學會好好開一場會", goal:"認識會議程序與民主議事規則，練習提案、討論與表決。",
+   acts:[["會議規範介紹","認識主席、提案、附議、表決等基本程序"],["議題提案練習","針對班級或校園事務撰寫提案"],["模擬會議","輪流擔任主席與紀錄，實際進行一場會議"],["會議紀錄整理","把討論結果整理成清楚的紀錄"]],
+   skills:["民主素養","口語表達","尊重多元意見","組織能力"], tip:"可以試試開一場「家庭會議」，讓孩子擔任主席，決定週末活動或家務分配。"},
+  {id:"plan", name:"活動企劃家", tag:"從一個想法到一場活動", goal:"學習活動企劃的流程，從目標、時程、分工到預算，實際規劃一場小型活動。",
+   acts:[["企劃書入門","認識 5W1H 與活動企劃書的架構"],["分組企劃","為班級或資優班設計一場活動"],["時程與分工表","把工作拆解成具體任務並分配負責人"],["活動執行與檢討","實際辦理活動並檢討成效"]],
+   skills:["規劃能力","時間管理","執行力","責任感"], tip:"下次家庭出遊或聚餐，可以讓孩子負責規劃其中一部分，例如行程或預算，給他實際練習的機會。"},
+  {id:"talk", name:"表達與說服力", tag:"把想法說清楚、說動人", goal:"練習有條理地表達觀點，並學習聆聽與回應不同意見。",
+   acts:[["積極聆聽練習","學習複述、提問與回應的技巧"],["一分鐘演說","在短時間內清楚表達一個觀點"],["正反方辯論","練習用理由和證據支持自己的立場"],["簡報小達人","製作簡報並上台發表"]],
+   skills:["口語表達","邏輯推理","聆聽能力","自信心"], tip:"吃飯時可以聊一個輕鬆的話題（例如「該不該有暑假作業」），鼓勵孩子說出理由，也請他試著站在另一方想想看。"}
+ ]},
+ {id:"aff", name:"情意發展", core:"資優孩子常有敏銳的感受、高度的自我要求，情意課程幫助他們認識自己、調適情緒，發展健康的自我概念與人際關係。", courses:[
+  {id:"self", name:"認識我自己", tag:"發現獨一無二的自己", goal:"探索自己的興趣、優勢與學習特質，認識資優生常見的身心特質。",
+   acts:[["我的優勢地圖","從多元智能角度找出自己的強項"],["興趣探索","回顧最投入、最有成就感的經驗"],["資優特質討論","認識敏感、好奇、追求完美等特質的優點與挑戰"],["自我介紹小書","整理成一份屬於自己的介紹"]],
+   skills:["自我覺察","自我接納","表達能力"], tip:"多具體稱讚孩子的努力過程，而不只是「你好聰明」，例如「你剛才一直試不同的方法，很有耐心」。"},
+  {id:"emo", name:"情緒調色盤", tag:"看見情緒、照顧自己", goal:"學習辨識與命名情緒，並找到適合自己的調適方法。",
+   acts:[["情緒詞彙擴充","認識更多描述感受的詞語"],["情緒溫度計","練習覺察情緒的強弱變化"],["壓力來源分析","討論考試、比較、完美主義帶來的壓力"],["我的紓壓工具箱","整理適合自己的放鬆方式"]],
+   skills:["情緒覺察","情緒調節","自我照顧"], tip:"孩子情緒來時，可以先幫他說出感受（「你看起來很失望」），等平靜後再一起想辦法。"},
+  {id:"grit", name:"挫折復原力", tag:"失敗是學習的一部分", goal:"認識成長型思維，練習面對挫折與錯誤，培養再試一次的勇氣。",
+   acts:[["名人失敗故事","閱讀科學家、發明家屢敗屢戰的故事"],["固定型 vs 成長型思維","把「我做不到」改寫成「我還沒做到」"],["挑戰任務","刻意挑戰稍難的任務，體驗卡關與突破"],["挫折經驗分享","說說自己克服困難的經驗"]],
+   skills:["成長型思維","耐挫力","自我調整"], tip:"家長也可以分享自己犯錯、失敗後怎麼面對的經驗，讓孩子知道大人也會跌倒。"},
+  {id:"peer", name:"人際互動密碼", tag:"和別人好好相處的練習", goal:"學習同理、尊重與有效溝通，處理人際衝突。",
+   acts:[["同理心練習","從不同角色的角度看同一件事"],["我訊息表達","用「我覺得……因為……希望……」說出感受"],["衝突情境演練","演出常見的人際情境並討論解決方法"],["友誼優點卡","寫下欣賞同學的地方並送給對方"]],
+   skills:["同理心","溝通技巧","衝突解決"], tip:"聽孩子說學校的人際事件時，先聽完、不急著評論，再問問「你覺得對方當時怎麼想？」。"}
+ ]},
+ {id:"ind", name:"獨立研究", core:"獨立研究讓孩子從自己的好奇心出發，學習像研究者一樣提出問題、蒐集資料、驗證想法並分享成果。", courses:[
+  {id:"q", name:"研究小偵探", tag:"從好奇心找到研究問題", goal:"學習把生活中的好奇轉化為可以研究的問題。",
+   acts:[["好奇心清單","寫下最想知道答案的問題"],["好問題的條件","辨別「可以研究」與「太大太空泛」的問題"],["問題聚焦練習","把大問題拆解成小而明確的研究問題"],["研究計畫雛形","寫下研究動機、問題與預定方法"]],
+   skills:["問題意識","聚斂思考","研究規劃"], tip:"孩子問「為什麼」時，可以先反問「你覺得呢？我們怎麼查得到答案？」，陪他一起找答案。"},
+  {id:"info", name:"資料搜尋與判讀", tag:"在資訊海中找到可信的答案", goal:"學習使用圖書館與網路資源，並判斷資料的可信度。",
+   acts:[["關鍵字搜尋技巧","練習選擇與組合關鍵字"],["資料來源評估","比較不同網站、書籍的可信程度"],["假訊息偵探","辨識網路上的錯誤或誇大資訊"],["筆記與引用","整理重點並標明資料出處"]],
+   skills:["媒體識讀","資訊素養","批判思考"], tip:"看到新聞或網路訊息時，可以和孩子一起討論「這是誰說的？有證據嗎？」。"},
+  {id:"exp", name:"實驗設計入門", tag:"親手驗證自己的想法", goal:"認識操縱變因、控制變因與應變變因，設計公平的實驗。",
+   acts:[["變因大解密","從生活例子認識三種變因"],["小實驗設計","自己設計一個可以在教室完成的實驗"],["數據記錄","用表格與圖表記錄結果"],["結果討論","根據數據說明發現與限制"]],
+   skills:["科學方法","邏輯推理","數據分析"], tip:"廚房就是實驗室：像「哪種杯子保溫最好」「種子在哪裡發芽最快」，都可以陪孩子試試看。"},
+  {id:"show", name:"研究成果發表", tag:"把研究說給大家聽", goal:"整理研究歷程與成果，以海報或簡報形式公開發表。",
+   acts:[["成果整理","把研究過程、數據與結論組織起來"],["海報／簡報製作","設計清楚好讀的版面"],["發表演練","練習口頭報告與時間掌控"],["問答回饋","回答提問並記錄改進建議"]],
+   skills:["統整能力","表達能力","自信心"], tip:"請孩子在家先「預演」一次報告給您聽，您當最熱情的觀眾，再提一個好奇的問題。"}
+ ]},
+ {id:"sci", name:"數理與科技", core:"數理與科技課程讓孩子在推理、規律與動手做中，感受數學與科學的樂趣，培養邏輯思考與運算思維。", courses:[
+  {id:"logic", name:"邏輯推理桌遊", tag:"玩遊戲也能練腦力", goal:"透過策略與推理桌遊，練習觀察、推論與規劃。",
+   acts:[["規則理解與講解","讀懂規則並教會同學"],["策略推理對戰","思考對手可能的下一步"],["數獨與邏輯謎題","用排除法與假設法解題"],["自創遊戲規則","修改或設計一款新遊戲"]],
+   skills:["邏輯推理","策略規劃","運算思維"], tip:"週末可以全家一起玩桌遊或下棋，輸了時陪孩子聊聊「剛才哪一步可以換個走法」。"},
+  {id:"pattern", name:"數學魔術與規律", tag:"數字裡藏著的祕密", goal:"從數學魔術與圖形規律中，發現並說明背後的數學原理。",
+   acts:[["數學魔術體驗","先表演再解密，找出魔術背後的原理"],["圖形與數列規律","觀察、預測並寫出規則"],["一題多解","比較不同的解題方法"],["自編數學謎題","設計題目考考同學"]],
+   skills:["數感","歸納推理","數學表達"], tip:"請孩子把學到的數學魔術表演給家人看，再請他解釋「為什麼會這樣」，說得出原理才是真的懂。"},
+  {id:"lab", name:"科學探究實驗室", tag:"動手做、仔細看、大膽猜", goal:"透過主題實驗，練習觀察、預測、驗證與解釋現象。",
+   acts:[["現象觀察","仔細觀察並記錄有趣的科學現象"],["提出假設","先預測結果並說明理由"],["動手實驗","分組操作並記錄數據"],["科學解釋","用學到的原理解釋結果"]],
+   skills:["觀察力","科學探究","合作學習"], tip:"參觀科學館或自然步道時，鼓勵孩子多提問、多記錄，回家後一起查資料找答案。"},
+  {id:"code", name:"程式設計初體驗", tag:"讓電腦聽懂你的指令", goal:"透過 Scratch 等積木式程式，學習順序、迴圈與條件判斷。",
+   acts:[["不插電程式遊戲","用肢體與卡片理解演算法"],["Scratch 基礎指令","讓角色移動、說話與互動"],["迴圈與條件","讓程式自動重複與判斷"],["小遊戲製作","設計並分享自己的互動作品"]],
+   skills:["運算思維","問題拆解","除錯能力"], tip:"請孩子示範他做的程式作品，問問「這裡是怎麼做到的？」，並一起約定使用電腦的時間。"}
+ ]}
+];
+
+const PERF = [
+ ["focus","專注投入","孩子們在活動中非常投入，常常下課鐘響了還捨不得停下來。"],
+ ["discuss","熱烈討論","小組討論時意見很多，也慢慢學會輪流發言、聽完別人的想法再回應。"],
+ ["speak","勇於發表","上台分享時，不少孩子從一開始的害羞，到後來能有條理地說出自己的想法。"],
+ ["creative","創意十足","孩子們提出的點子常常讓老師驚喜，有些想法甚至超越了大人的框架。"],
+ ["persist","堅持挑戰","遇到困難或失敗時，多數孩子願意再試一次，這份韌性比答案本身更珍貴。"],
+ ["help","互助合作","看到同學卡關時，孩子們會主動幫忙或分享方法，班上合作的氣氛很溫暖。"],
+ ["grow","明顯進步","和學期初相比，孩子們在思考的深度與表達的完整度上都有明顯的成長。"],
+ ["reflect","懂得反思","活動後的回顧中，孩子們能說出自己做得好的地方，也能看見可以改進之處。"]
+];
+
+const GRADE_INFO = {
+ 3:{band:"中年級",depth:"三年級的孩子剛進入資優班，課程從體驗與探索出發，先讓孩子喜歡上思考的樂趣"},
+ 4:{band:"中年級",depth:"四年級的孩子已熟悉資優班的上課方式，我們開始練習把想法說清楚、做完整"},
+ 5:{band:"高年級",depth:"五年級的孩子思考更細膩，課程逐步加深，讓孩子嘗試自己規劃、自己完成"},
+ 6:{band:"高年級",depth:"六年級的孩子即將升上國中，課程更強調整合運用與自主學習，為下一個階段做準備"}
+};
+const MONTHS = {"上學期":["9–10月","11–12月","1月"],"下學期":["2–3月","4–5月","6月"]};
+const TONES = [["warm","溫馨親切"],["brief","簡潔清楚"],["rich","詳細完整"]];
+
+const state = {grade:4, courses:[], acts:{}, perf:["focus","discuss"], tone:"warm", seed:0};
+
+function $(id){return document.getElementById(id)}
+function allCourses(){return DOMAINS.flatMap(d=>d.courses.map(c=>({...c,domain:d})))}
+function findCourse(id){return allCourses().find(c=>c.id===id)}
+function pick(arr){return arr[state.seed % arr.length]}
+
+function chip(label,pressed,onClick){
+  const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=label;
+  b.setAttribute("aria-pressed",pressed?"true":"false");b.addEventListener("click",onClick);return b;
+}
+
+function renderGrades(){
+  const g=$("grades");g.innerHTML="";
+  [3,4,5,6].forEach(n=>g.appendChild(chip(n+" 年級",state.grade===n,()=>{state.grade=n;renderGrades();update()})));
+}
+function renderCourses(){
+  const box=$("courses");box.innerHTML="";
+  DOMAINS.forEach(d=>{
+    const wrap=document.createElement("div");wrap.className="domain";
+    wrap.innerHTML=`<div class="dlabel">${d.name}</div>`;
+    const cs=document.createElement("div");cs.className="chips";
+    d.courses.forEach(c=>cs.appendChild(chip(c.name,state.courses.includes(c.id),()=>{
+      if(state.courses.includes(c.id)){state.courses=state.courses.filter(x=>x!==c.id)}
+      else{state.courses.push(c.id); if(!state.acts[c.id]) state.acts[c.id]=[0,1,2,3];}
+      renderCourses();renderActs();update();
+    })));
+    wrap.appendChild(cs);box.appendChild(wrap);
+  });
+}
+function renderActs(){
+  const box=$("acts");box.innerHTML="";
+  if(!state.courses.length){box.innerHTML='<p class="sub">先選擇課程主題。</p>';return}
+  state.courses.forEach(id=>{
+    const c=findCourse(id);const g=document.createElement("div");g.className="actgroup";
+    g.innerHTML=`<b>${c.name}</b>`;const cs=document.createElement("div");cs.className="chips";
+    c.acts.forEach((a,i)=>cs.appendChild(chip(a[0],state.acts[id].includes(i),()=>{
+      const s=state.acts[id];state.acts[id]=s.includes(i)?s.filter(x=>x!==i):[...s,i].sort();renderActs();update();
+    })));
+    g.appendChild(cs);box.appendChild(g);
+  });
+}
+function renderPerf(){
+  const box=$("perf");box.innerHTML="";
+  PERF.forEach(p=>box.appendChild(chip(p[1],state.perf.includes(p[0]),()=>{
+    state.perf=state.perf.includes(p[0])?state.perf.filter(x=>x!==p[0]):[...state.perf,p[0]];renderPerf();update();
+  })));
+}
+function renderTone(){
+  const box=$("tone");box.innerHTML="";
+  TONES.forEach(t=>box.appendChild(chip(t[1],state.tone===t[0],()=>{state.tone=t[0];renderTone();update()})));
+}
+function initPeriod(){
+  const y=$("year");const now=new Date();let roc=now.getFullYear()-1911;if(now.getMonth()<7)roc-=1;
+  for(let i=roc-1;i<=roc+1;i++){const o=document.createElement("option");o.textContent=i;if(i===roc)o.selected=true;y.appendChild(o)}
+  const m=now.getMonth()+1;$("term").value=(m>=8||m===1)?"上學期":"下學期";fillMonths();
+  const map={9:"9–10月",10:"9–10月",11:"11–12月",12:"11–12月",1:"1月",2:"2–3月",3:"2–3月",4:"4–5月",5:"4–5月",6:"6月"};
+  if(map[m]) $("months").value=map[m];
+}
+function fillMonths(){const s=$("months");s.innerHTML="";MONTHS[$("term").value].forEach(t=>{const o=document.createElement("option");o.textContent=t;s.appendChild(o)})}
+
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function build(){
+  const custom=$("customCourse").value.trim();
+  const cs=state.courses.map(findCourse);
+  if(!cs.length && !custom) return null;
+  const G=state.grade, gi=GRADE_INFO[G], tone=state.tone;
+  const period=`${$("year").value} 學年度${$("term").value} ${$("months").value}`;
+  const names=[...cs.map(c=>c.name), ...(custom?[custom]:[])];
+  const nameStr=names.map(n=>"「"+n+"」").join("與");
+  const tagline=cs[0]?cs[0].tag:"課程分享";
+  const title=`【${G}年級資優班】${names.join("×")}｜${tagline}`;
+  const blocks=[]; // {type:'p'|'h'|'ul', text|items}
+
+  const intros = tone==="brief" ? [
+    `${G}年級家長您好，以下分享 ${period} 資優班的課程內容：${nameStr}。`,
+    `親愛的${G}年級家長：${period}，資優班進行的課程是${nameStr}，簡要說明如下。`
+  ] : [
+    `親愛的${G}年級家長您好！${period}，孩子們在資優班的課程主題是${nameStr}。${gi.depth}。以下和您分享這兩個月課堂裡的點點滴滴。`,
+    `各位${G}年級家長好，時間過得好快，${period}的資優班課程告一段落了！這段時間我們進行的是${nameStr}。${gi.depth}。想透過這篇文章，讓您更了解孩子在課堂上做了什麼、學到了什麼。`,
+    `親愛的家長，您是否好奇孩子在資優班都在做些什麼呢？${period}，${G}年級的課程主題是${nameStr}。${gi.depth}。這篇網誌整理了課程重點與孩子們的表現，邀請您一起看看。`
+  ];
+  blocks.push({type:"p",text:pick(intros)});
+
+  cs.forEach((c,ci)=>{
+    blocks.push({type:"h",text:(cs.length>1?`課程${["一","二","三","四","五"][ci]}：`:"課程主題：")+c.name+`（${c.domain.name}）`});
+    let p=`這個單元的目標是${c.goal.replace(/。$/,"")}。`;
+    if(tone!=="brief") p+=c.domain.core;
+    blocks.push({type:"p",text:p});
+    const chosen=(state.acts[c.id]||[]).map(i=>c.acts[i]);
+    if(chosen.length){
+      blocks.push({type:"p",text:tone==="brief"?"課堂活動：":"這兩個月，我們進行了以下活動："});
+      blocks.push({type:"ul",items:chosen.map(a=>tone==="brief"?a[0]:`${a[0]}：${a[1]}。`)});
+    }
+    if($("optSkill").checked){
+      blocks.push({type:"p",text:`${tone==="brief"?"培養能力":"透過這些活動，我們希望培養孩子的"}：${c.skills.join("、")}。`});
+    }
+  });
+  if(custom){
+    blocks.push({type:"h",text:(cs.length?`課程${["一","二","三","四","五"][cs.length]}：`:"課程主題：")+custom});
+    blocks.push({type:"p",text:`（請在這裡補充「${custom}」的課程目標與活動內容。）`});
+  }
+
+  const perfs=PERF.filter(p=>state.perf.includes(p[0]));
+  const note=$("note").value.trim();
+  if(perfs.length||note){
+    blocks.push({type:"h",text:"孩子們的表現"});
+    if(perfs.length){
+      if(tone==="brief") blocks.push({type:"p",text:`孩子們在課堂上的表現：${perfs.map(p=>p[1]).join("、")}。`});
+      else blocks.push({type:"p",text:perfs.map(p=>p[2]).join("")});
+    }
+    if(note) blocks.push({type:"p",text:(tone==="brief"?"":"課堂小故事：")+note});
+  }
+
+  if($("optHome").checked && cs.length){
+    blocks.push({type:"h",text:"家長可以這樣陪伴"});
+    if(tone!=="brief") blocks.push({type:"p",text:"學習不只發生在教室裡，以下幾個小方法，提供您在家延伸課程："});
+    const items=cs.map(c=>c.tip);
+    if(tone==="rich") items.push(G>=5?"高年級的孩子越來越有自己的想法，不妨多問「你怎麼想？」，給他說完整的空間。":"中年級的孩子很需要被看見，一句具體的鼓勵，就是他繼續探索的動力。");
+    blocks.push({type:"ul",items});
+  }
+
+  if($("optNext").checked){
+    const nx=$("nextText").value.trim();
+    blocks.push({type:"h",text:"下一階段預告"});
+    blocks.push({type:"p",text:nx?`接下來的課程主題是「${nx}」，歡迎期待孩子們的新挑戰！`:"接下來的課程主題將另行公告，歡迎期待孩子們的新挑戰！"});
+  }
+
+  const closings = tone==="brief" ? [
+    "如有任何問題，歡迎隨時與老師聯繫。謝謝您！",
+    "感謝家長的支持，有任何想法歡迎與老師交流。"
+  ] : [
+    "謝謝家長一直以來的支持與信任。每個孩子都有自己的步調與亮點，期待和您一起陪伴他們，在好奇與探索中持續成長。若有任何想法或問題，都非常歡迎與老師聯繫！",
+    "孩子們的每一個點子、每一次嘗試，都是成長的足跡。感謝您在家中的陪伴與鼓勵，有任何想分享的，歡迎隨時和老師聊聊。",
+    "看著孩子們從一個小小的好奇心出發，一步步走出自己的路，是當老師最幸福的事。謝謝您的支持，我們下次見！"
+  ];
+  blocks.push({type:"p",text:pick(closings)});
+  return {title,blocks,sign:$("sign").value.trim()};
+}
+
+function toText(a){
+  const out=[a.title,""];
+  a.blocks.forEach(b=>{
+    if(b.type==="h") out.push("","■ "+b.text);
+    else if(b.type==="ul") b.items.forEach(i=>out.push("・"+i));
+    else out.push(b.text);
+  });
+  if(a.sign) out.push("",a.sign);
+  return out.join("\n").replace(/\n{3,}/g,"\n\n");
+}
+
+function update(){
+  $("nextRow").hidden=!$("optNext").checked;
+  const a=build(), el=$("article");
+  if(!a){el.innerHTML='<p class="empty">選一個課程主題，文章就會出現在這裡。</p>';$("count").textContent="0 字";return}
+  let h=`<h3 class="t">${esc(a.title)}</h3>`;
+  a.blocks.forEach(b=>{
+    if(b.type==="h") h+=`<h4>${esc(b.text)}</h4>`;
+    else if(b.type==="ul") h+="<ul>"+b.items.map(i=>`<li>${esc(i)}</li>`).join("")+"</ul>";
+    else h+=`<p>${esc(b.text)}</p>`;
+  });
+  if(a.sign) h+=`<p class="sign">${esc(a.sign)}</p>`;
+  el.innerHTML=h;
+  $("count").textContent=toText(a).replace(/\s/g,"").length+" 字";
+  try{localStorage.setItem("gb-sign",$("sign").value)}catch(e){}
+}
+
+async function copy(text,btn){
+  const old=btn.textContent;
+  try{await navigator.clipboard.writeText(text);btn.textContent="已複製"}
+  catch(e){
+    const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");btn.textContent="已複製"}catch(_){btn.textContent="請手動選取"}
+    ta.remove();
+  }
+  setTimeout(()=>btn.textContent=old,1500);
+}
+
+$("copyAll").addEventListener("click",e=>{const a=build();if(a)copy(toText(a),e.currentTarget)});
+$("copyTitle").addEventListener("click",e=>{const a=build();if(a)copy(a.title,e.currentTarget)});
+$("reroll").addEventListener("click",()=>{state.seed++;update()});
+$("term").addEventListener("change",()=>{fillMonths();update()});
+["year","months"].forEach(id=>$(id).addEventListener("change",update));
+["customCourse","note","sign","nextText"].forEach(id=>$(id).addEventListener("input",update));
+["optHome","optSkill","optNext"].forEach(id=>$(id).addEventListener("change",update));
+
+try{const s=localStorage.getItem("gb-sign");if(s)$("sign").value=s}catch(e){}
+// 範例起始狀態
+state.courses=["inv"];state.acts={inv:[0,2,3]};
+initPeriod();renderGrades();renderCourses();renderActs();renderPerf();renderTone();update();
+</script>
+
+</body></html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No Thanks! 不用了，謝謝</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Noto+Sans+TC:wght@400;700;900&display=swap">
+<style>
+/*
+VOICE: 熱鬧的教室桌遊時間，大字、好按、一眼看懂輪到誰
+IDEA: 一張夜色桌面，中間翻開的數字牌與一小堆籌碼
+PICTURE: 大張數字牌 + 牌上籌碼堆，就是畫面主角
+COLOUR and TYPE: 深紫桌面、白牌紅字、金橘籌碼；Baloo 2 數字 + Noto Sans TC
+LAYOUT: 上方中央牌桌與按鈕，下方玩家區格狀排列，手機堆疊
+*/
+:root{color-scheme:dark;--bg:#22183f;--bg2:#2e2156;--line:#4a3a80;--ink:#f6f2ff;--mute:#b9addf;--red:#e2263b;--gold:#ffb21f;--gold2:#e08600;--card:#fffdf8;--ok:#4fd1a5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#3a2a70 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+.num{font-family:"Baloo 2","Noto Sans TC",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px) 0}
+header h1{font-size:clamp(26px,4vw,36px);font-weight:900}
+header h1 span{font-family:"Baloo 2";color:var(--gold)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;border:0;cursor:pointer;border-radius:14px;min-height:44px;padding:8px 16px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.ghost:hover{border-color:var(--mute)}
+button:disabled{opacity:.4;cursor:not-allowed}
+main{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 40px}
+/* setup */
+.setup{background:var(--bg2);border:2px solid var(--line);border-radius:24px;padding:clamp(20px,3vw,36px);max-width:760px;margin:20px auto}
+.setup h2{font-size:28px;margin-bottom:6px}
+.setup p{color:var(--mute);margin:0 0 18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.prow{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;margin-bottom:8px}
+.prow .idx{font-family:"Baloo 2";font-size:22px;color:var(--gold);text-align:center}
+input[type=text],select{font:inherit;font-size:16px;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:12px;min-height:44px;padding:6px 12px;width:100%}
+select{width:auto}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border-radius:0;background:transparent;color:var(--mute);padding:6px 12px;min-height:40px}
+.seg button.on{background:var(--gold);color:#2a1800;font-weight:700}
+.opts{display:flex;flex-wrap:wrap;gap:8px 20px;margin:16px 0}
+.opts label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.opts input{width:22px;height:22px;accent-color:var(--gold)}
+.big{background:var(--gold);color:#2a1800;font-weight:900;font-size:20px;padding:12px 28px;box-shadow:0 5px 0 var(--gold2)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--gold2)}
+/* table */
+.table{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(16px,3vw,40px);align-items:center;background:var(--bg2);border:2px solid var(--line);border-radius:28px;padding:clamp(18px,3vw,36px);position:relative}
+.stage{display:flex;justify-content:center;align-items:flex-end;gap:clamp(14px,3vw,32px);flex-wrap:wrap}
+.deck{width:92px;height:128px;border-radius:14px;background:repeating-linear-gradient(45deg,#5a46a8 0 8px,#4a3a90 8px 16px);border:4px solid #fff3;display:grid;place-items:center;box-shadow:0 8px 0 #0004}
+.deck b{font-family:"Baloo 2";font-size:30px;background:var(--bg);border-radius:10px;padding:0 10px}
+.bigcard{width:clamp(150px,22vw,210px);aspect-ratio:5/7;background:var(--card);border-radius:20px;color:var(--red);position:relative;box-shadow:0 12px 0 #0005,inset 0 0 0 6px #fff,inset 0 0 0 8px #f3d6d9;display:grid;place-items:center}
+.bigcard .n{font-family:"Baloo 2";font-weight:800;font-size:clamp(78px,11vw,110px);line-height:1}
+.bigcard .c{position:absolute;font-family:"Baloo 2";font-weight:800;font-size:22px}
+.bigcard .c.tl{top:12px;left:16px}.bigcard .c.br{bottom:12px;right:16px;transform:rotate(180deg)}
+.flip{animation:flip .45s ease}
+@keyframes flip{from{transform:rotateY(90deg) scale(.9)}to{transform:none}}
+.pot{display:flex;flex-direction:column;align-items:center;gap:6px}
+.pile{display:flex;flex-wrap:wrap-reverse;width:120px;justify-content:center;gap:2px;min-height:40px;align-content:flex-start}
+.chip{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe08a,var(--gold) 55%,var(--gold2));box-shadow:0 3px 0 #8a4f00,inset 0 0 0 4px #fff6;flex:none}
+.pot .lbl{color:var(--mute);font-size:14px}
+.pot .lbl b{font-family:"Baloo 2";font-size:26px;color:var(--gold)}
+.turn h2{font-size:clamp(28px,4vw,44px);font-weight:900}
+.turn h2 em{font-style:normal;color:var(--gold)}
+.turn .sub{color:var(--mute);margin:6px 0 18px;min-height:1.5em}
+.acts{display:flex;gap:12px;flex-wrap:wrap}
+.no{background:var(--red);color:#fff;font-weight:900;font-size:clamp(18px,2.4vw,24px);padding:14px 22px;box-shadow:0 5px 0 #8e0f1f;flex:1 1 200px}
+.take{background:var(--card);color:#2a1d55;font-weight:900;font-size:clamp(18px,2.4vw,24px);padding:14px 22px;box-shadow:0 5px 0 #b8aedb;flex:1 1 160px}
+.no:active:not(:disabled),.take:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 #0004}
+.hint{color:var(--mute);font-size:14px;margin-top:12px}
+kbd{font-family:"Baloo 2";background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.log{margin-top:14px;font-size:14px;color:var(--mute);max-height:4.8em;overflow:auto;border-top:1px dashed var(--line);padding-top:8px}
+.log div:first-child{color:var(--ink)}
+/* players */
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px;margin-top:20px}
+.pl{background:var(--bg2);border:2px solid var(--line);border-radius:20px;padding:14px 16px;transition:border-color .2s,transform .2s}
+.pl.cur{border-color:var(--gold);box-shadow:0 0 0 4px #ffb21f33;transform:translateY(-3px)}
+.pl .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pl h3{font-size:19px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle;font-weight:400}
+.pl .chips{display:flex;align-items:center;gap:6px;font-family:"Baloo 2";font-size:22px;color:var(--gold);white-space:nowrap}
+.pl .chips .chip{width:22px;height:22px}
+.hand{display:flex;flex-wrap:wrap;gap:8px 10px;margin:12px 0 8px;min-height:58px}
+.run{display:flex}
+.mc{width:36px;height:52px;border-radius:8px;background:var(--card);color:var(--red);font-family:"Baloo 2";font-weight:800;font-size:19px;display:grid;place-items:center;box-shadow:0 3px 0 #0005;border:2px solid #f3d6d9}
+.run .mc+.mc{margin-left:-14px;color:#c9a6ab}
+.run .mc:first-child{border-color:var(--red)}
+.empty{color:var(--mute);font-size:14px;align-self:center}
+.score{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);border-top:1px dashed var(--line);padding-top:8px}
+.score b{font-family:"Baloo 2";font-size:20px;color:var(--ink)}
+/* overlay */
+.ov{position:fixed;inset:0;background:#0b0620cc;display:grid;place-items:center;padding:16px;z-index:9}
+.ov[hidden]{display:none}
+.box{background:var(--bg2);border:2px solid var(--line);border-radius:24px;padding:clamp(18px,3vw,32px);width:min(680px,100%);max-height:92vh;overflow:auto}
+.box h2{font-size:30px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;margin:8px 0 18px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left;white-space:normal}
+th{color:var(--mute);font-weight:400;font-size:14px}
+td{font-size:17px}
+tr.win td{color:var(--gold);font-weight:900}
+.rules li{margin-bottom:8px}
+.rules h3{margin:16px 0 6px;font-size:18px;color:var(--gold)}
+@media(max-width:760px){.table{grid-template-columns:minmax(0,1fr)}.turn{text-align:center}.acts{justify-content:center}}
+@media(max-width:600px){.deck{width:64px;height:90px}.deck b{font-size:22px}.pile{width:90px}.chip{width:24px;height:24px}td{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.flip{animation:none}.pl{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>No Thanks!</span> 不用了，謝謝</h1>
+  <div class="hbtns">
+    <button class="ghost" id="bRules">遊戲規則</button>
+    <button class="ghost" id="bUndo" hidden>復原上一步</button>
+    <button class="ghost" id="bNew" hidden>重新開局</button>
+  </div>
+</header>
+<main id="app"></main>
+
+<div class="ov" id="ovRules" hidden><div class="box rules" role="dialog" aria-label="遊戲規則">
+  <h2>遊戲規則</h2>
+  <h3>準備</h3>
+  <ul>
+    <li>數字牌 3～35 共 33 張，洗牌後<b>隨機抽掉 9 張不看</b>，剩下 24 張。所以有些數字這局根本不會出現！</li>
+    <li>3～5 人每人 11 個籌碼；6 人每人 9 個；7 人每人 7 個。</li>
+  </ul>
+  <h3>輪到你時，二選一</h3>
+  <ul>
+    <li><b>不用了，謝謝！</b>付 1 個籌碼放到牌上，輪到下一位。</li>
+    <li><b>拿走</b>：把這張牌和牌上所有籌碼拿走。接著翻開新牌，<b>還是由你先決定</b>。</li>
+    <li>沒有籌碼的人只能拿牌。</li>
+  </ul>
+  <h3>計分（分數越低越好）</h3>
+  <ul>
+    <li>把手上的牌加起來，但<b>連號的牌只算最小的那張</b>。例如 20、21、22 只算 20 分。</li>
+    <li>每個籌碼可以扣 1 分。</li>
+    <li>24 張牌都被拿走就結束，總分最低的人獲勝。</li>
+  </ul>
+  <button class="big" data-close>知道了</button>
+</div></div>
+
+<div class="ov" id="ovEnd" hidden><div class="box" role="dialog" aria-label="結算">
+  <h2 id="endTitle">結算</h2>
+  <table><thead><tr><th>名次</th><th>玩家</th><th>牌分</th><th>籌碼</th><th>總分</th></tr></thead><tbody id="endBody"></tbody></table>
+  <p class="hint" id="endRemoved"></p>
+  <div class="acts"><button class="big" id="bAgain">同樣的人再玩一局</button><button class="ghost" id="bSetup">回到設定</button><button class="ghost" data-close>看一下牌桌</button></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('#app');
+const DEF=['小明','小華','小美','阿傑','小安','小宇','小晴'];
+let cfg={n:4,names:DEF.slice(),ai:[false,false,false,false,false,false,false],showScore:true,aiSpeed:1100};
+try{const s=JSON.parse(localStorage.getItem('nt-cfg'));if(s&&s.names)cfg={...cfg,...s}}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('nt-cfg',JSON.stringify(cfg))}catch(e){}};
+let G=null,hist=[],aiTimer=null,flipKey=0;
+
+const chipsFor=n=>n<=5?11:n===6?9:7;
+const runs=cards=>{const a=[...cards].sort((x,y)=>x-y),r=[];for(const c of a){const l=r[r.length-1];if(l&&l[l.length-1]===c-1)l.push(c);else r.push([c])}return r};
+const cardPts=cards=>runs(cards).reduce((s,r)=>s+r[0],0);
+const total=p=>cardPts(p.cards)-p.chips;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function start(){
+  const n=cfg.n,deck=shuffle(Array.from({length:33},(_,i)=>i+3));
+  const removed=deck.splice(0,9).sort((a,b)=>a-b);
+  G={players:Array.from({length:n},(_,i)=>({name:(cfg.names[i]||'').trim()||('玩家'+(i+1)),ai:cfg.ai[i],chips:chipsFor(n),cards:[]})),
+     deck,removed,card:deck.pop(),pot:0,turn:Math.floor(Math.random()*n),log:[],over:false};
+  G.log.unshift(`遊戲開始！由 ${G.players[G.turn].name} 先開始。`);
+  hist=[];flipKey++;
+  $('#bUndo').hidden=false;$('#bNew').hidden=false;
+  render();
+}
+
+function snap(){hist.push(JSON.stringify(G));if(hist.length>200)hist.shift()}
+function pass(){
+  const p=G.players[G.turn];if(G.over||p.chips<=0)return;
+  snap();p.chips--;G.pot++;
+  G.log.unshift(`${p.name}：不用了，謝謝！（${G.card} 上有 ${G.pot} 個籌碼）`);
+  G.turn=(G.turn+1)%G.players.length;render();
+}
+function take(){
+  const p=G.players[G.turn];if(G.over)return;
+  snap();p.cards.push(G.card);p.chips+=G.pot;
+  G.log.unshift(`${p.name} 拿走了 ${G.card}${G.pot?`，還得到 ${G.pot} 個籌碼`:''}。`);
+  G.pot=0;
+  if(G.deck.length){G.card=G.deck.pop();flipKey++}else{G.card=null;G.over=true}
+  render();if(G.over)showEnd();
+}
+function undo(){
+  clearTimeout(aiTimer);
+  // 復原到上一個真人玩家的動作
+  while(hist.length){G=JSON.parse(hist.pop());if(!G.players[G.turn].ai)break}
+  $('#ovEnd').hidden=true;flipKey++;render();
+}
+
+function aiMove(){
+  const p=G.players[G.turn],c=G.card,k=G.pot;
+  if(p.chips===0)return take();
+  const has=x=>p.cards.includes(x);
+  if(has(c-1)||has(c+1)){
+    // 接得上連號：幾乎不扣分，可以等籌碼多一點再拿
+    const others=G.players.some(o=>o!==p&&(o.cards.includes(c-1)||o.cards.includes(c+1)));
+    if(k>=3||p.chips<=2||others||Math.random()<.25)return take();
+    return pass();
+  }
+  let th=5+Math.random()*4;
+  if(p.chips<=4)th+=6;if(p.chips<=2)th+=10;
+  if(c-k<=th)return take();
+  pass();
+}
+
+function render(){
+  clearTimeout(aiTimer);
+  if(!G){renderSetup();$('#bUndo').hidden=true;$('#bNew').hidden=true;return}
+  const cur=G.players[G.turn],mustTake=cur.chips===0;
+  const pile=Array.from({length:G.pot},()=>'<span class="chip"></span>').join('');
+  app.innerHTML=`
+  <section class="table">
+    <div class="stage">
+      <div class="deck" title="剩下的牌"><b>${G.deck.length}</b></div>
+      ${G.card!=null?`<div class="bigcard ${'flip'}" data-k="${flipKey}"><span class="c tl">${G.card}</span><span class="n">${G.card}</span><span class="c br">${G.card}</span></div>`:`<div class="bigcard"><span class="n" style="font-size:40px">結束</span></div>`}
+      <div class="pot"><div class="pile">${pile}</div><div class="lbl">牌上籌碼 <b>${G.pot}</b></div></div>
+    </div>
+    <div class="turn">
+      ${G.over?`<h2>遊戲結束！</h2><p class="sub">按「看結算」查看名次。</p><div class="acts"><button class="big" id="bShowEnd">看結算</button></div>`:`
+      <h2>輪到 <em>${esc(cur.name)}</em></h2>
+      <p class="sub">${cur.ai?'電腦思考中……':mustTake?'你沒有籌碼了，只能拿走這張牌。':`你有 ${cur.chips} 個籌碼。要付 1 個跳過，還是拿走 ${G.card}？`}</p>
+      <div class="acts">
+        <button class="no" id="bNo" ${cur.ai||mustTake?'disabled':''}>不用了，謝謝！<br><small style="font-weight:400;font-size:14px">付 1 個籌碼</small></button>
+        <button class="take" id="bTake" ${cur.ai?'disabled':''}>拿走<br><small style="font-weight:400;font-size:14px">得到 ${G.card} 和 ${G.pot} 個籌碼</small></button>
+      </div>
+      <p class="hint">鍵盤：<kbd>N</kbd> 不用了，謝謝　<kbd>T</kbd> 拿走　<kbd>Z</kbd> 復原</p>`}
+      <div class="log" aria-live="polite">${G.log.slice(0,8).map(l=>`<div>${esc(l)}</div>`).join('')}</div>
+    </div>
+  </section>
+  <section class="players">${G.players.map((p,i)=>`
+    <article class="pl ${i===G.turn&&!G.over?'cur':''}">
+      <div class="top"><h3>${esc(p.name)}${p.ai?'<span class="tag">電腦</span>':''}</h3><div class="chips"><span class="chip"></span>${p.chips}</div></div>
+      <div class="hand">${p.cards.length?runs(p.cards).map(r=>`<div class="run">${r.map(c=>`<span class="mc">${c}</span>`).join('')}</div>`).join(''):'<span class="empty">還沒有牌</span>'}</div>
+      ${cfg.showScore||G.over?`<div class="score"><span>牌分 <b>${cardPts(p.cards)}</b> − 籌碼 <b>${p.chips}</b></span><span>總分 <b>${total(p)}</b></span></div>`:''}
+    </article>`).join('')}
+  </section>`;
+  const bn=$('#bNo'),bt=$('#bTake'),be=$('#bShowEnd');
+  if(bn)bn.onclick=pass;if(bt)bt.onclick=take;if(be)be.onclick=showEnd;
+  $('#bUndo').disabled=!hist.length;
+  if(!G.over&&cur.ai)aiTimer=setTimeout(aiMove,cfg.aiSpeed);
+}
+
+function renderSetup(){
+  app.innerHTML=`<section class="setup">
+    <h2>開新的一局</h2>
+    <p>3～7 人，一台電腦輪流按。人數不夠可以讓電腦當玩家。</p>
+    <div class="row"><span>玩家人數</span><div class="seg" id="segN">${[3,4,5,6,7].map(n=>`<button data-n="${n}" class="${n===cfg.n?'on':''}">${n} 人</button>`).join('')}</div>
+    <span class="hint" style="margin:0">每人 ${chipsFor(cfg.n)} 個籌碼</span></div>
+    <div id="plist">${Array.from({length:cfg.n},(_,i)=>`
+      <div class="prow"><span class="idx">${i+1}</span>
+      <input type="text" id="nm${i}" maxlength="12" value="${esc(cfg.names[i]||'')}" placeholder="玩家${i+1}" aria-label="玩家${i+1}名字">
+      <div class="seg"><button data-ai="${i}" data-v="0" class="${cfg.ai[i]?'':'on'}">學生</button><button data-ai="${i}" data-v="1" class="${cfg.ai[i]?'on':''}">電腦</button></div></div>`).join('')}</div>
+    <div class="opts">
+      <label><input type="checkbox" id="optScore" ${cfg.showScore?'checked':''}> 遊戲中顯示分數（取消可讓學生自己心算）</label>
+      <label>電腦速度 <select id="optSpeed">${[[600,'快'],[1100,'普通'],[1800,'慢']].map(([v,t])=>`<option value="${v}" ${+cfg.aiSpeed===v?'selected':''}>${t}</option>`).join('')}</select></label>
+    </div>
+    <button class="big" id="bStart">開始遊戲</button>
+  </section>`;
+  const readNames=()=>{for(let i=0;i<cfg.n;i++){const el=$('#nm'+i);if(el)cfg.names[i]=el.value}};
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{readNames();cfg.n=+b.dataset.n;saveCfg();renderSetup()});
+  app.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>{readNames();cfg.ai[+b.dataset.ai]=b.dataset.v==='1';saveCfg();renderSetup()});
+  $('#optScore').onchange=e=>{cfg.showScore=e.target.checked;saveCfg()};
+  $('#optSpeed').onchange=e=>{cfg.aiSpeed=+e.target.value;saveCfg()};
+  $('#bStart').onclick=()=>{readNames();saveCfg();start()};
+}
+
+function showEnd(){
+  const rows=G.players.map(p=>({p,t:total(p)})).sort((a,b)=>a.t-b.t);
+  let rank=0,prev=null;
+  $('#endBody').innerHTML=rows.map((r,i)=>{if(r.t!==prev){rank=i+1;prev=r.t}
+    return `<tr class="${rank===1?'win':''}"><td>${rank===1?'🏆 ':''}${rank}</td><td>${esc(r.p.name)}</td><td>${cardPts(r.p.cards)}</td><td>−${r.p.chips}</td><td>${r.t}</td></tr>`}).join('');
+  const w=rows.filter(r=>r.t===rows[0].t).map(r=>r.p.name);
+  $('#endTitle').textContent=`${w.join('、')} 獲勝！`;
+  $('#endRemoved').textContent=`這局被抽掉、沒出現的牌：${G.removed.join('、')}`;
+  $('#ovEnd').hidden=false;
+}
+
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.ov').hidden=true);
+document.querySelectorAll('.ov').forEach(o=>o.onclick=e=>{if(e.target===o)o.hidden=true});
+$('#bRules').onclick=()=>$('#ovRules').hidden=false;
+$('#bUndo').onclick=undo;
+$('#bNew').onclick=()=>{clearTimeout(aiTimer);G=null;$('#ovEnd').hidden=true;render()};
+$('#bAgain').onclick=()=>{$('#ovEnd').hidden=true;start()};
+$('#bSetup').onclick=()=>{$('#ovEnd').hidden=true;G=null;render()};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')document.querySelectorAll('.ov').forEach(o=>o.hidden=true);
+  if(!G||e.target.tagName==='INPUT'||!$('#ovEnd').hidden||!$('#ovRules').hidden)return;
+  const cur=G.players[G.turn];
+  const k=e.key.toLowerCase();
+  if(k==='z'&&hist.length)undo();
+  if(G.over||cur.ai)return;
+  if(k==='n'&&cur.chips>0)pass();
+  if(k==='t')take();
+});
+render();
+}
+</script>
+</body>
+</html>

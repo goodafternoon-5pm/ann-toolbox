@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圖解小畫家</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 給國小學生用的畫圖工具，親切、清楚、按鈕大顆
+IDEA: 貼在白板上的方格紙，旁邊擺一盒形狀積木
+PICTURE: 方格紙畫布本身，打開就有畫好的泡麵流程範例
+COLOUR and TYPE: 陽光黃標題列、白色方格紙、深藍墨線、紅色重點；Noto Sans TC
+LAYOUT: 標題 → 工具列（形狀積木＋動作）→ 滿版畫布 */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f5,#141821);--bar:light-dark(#fff,#1d2330);--ink:light-dark(#1d2b3a,#e8edf4);--mute:light-dark(#5b6878,#9aa6b5);--line:light-dark(#d5dce5,#323b4c);--sun:#ffcf4d;--acc:#e8505b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;min-height:100vh}
+header{background:var(--sun);color:#1d2b3a;padding:14px max(3vw,16px);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+h1{margin:0;font-size:clamp(26px,4vw,34px);font-weight:900;line-height:1.05}
+header p{margin:0;font-size:15px}
+.bar{background:var(--bar);border-bottom:1px solid var(--line);padding:10px max(3vw,16px);display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;position:sticky;top:0;z-index:3}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp>b{font-size:13px;font-weight:400;color:var(--mute);margin-right:2px}
+button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 13px;border-radius:12px;border:2px solid var(--line);background:var(--bar);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.shp svg{width:30px;height:22px;flex:none}
+.sw{width:44px;padding:0;border-radius:50%;border-color:#1d2b3a33}
+.main{background:#1d2b3a;color:#fff;border-color:#1d2b3a}
+#msg{flex:1 1 240px;font-size:14px;color:var(--mute);margin:0}
+html,body{height:100%}body{height:100vh;height:100dvh}
+#stage{position:relative;flex:1 1 0;min-height:360px;display:flex}
+#wrap{flex:1;overflow:auto;min-height:0}
+#ctx{position:absolute;left:16px;bottom:16px;z-index:2;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--bar);border:2px solid var(--line);border-radius:14px;padding:6px 10px;box-shadow:0 4px 14px #0002;max-width:calc(100% - 420px)}
+#zoom{position:absolute;right:16px;bottom:16px;display:flex;gap:4px;align-items:center;background:var(--bar);border:2px solid var(--line);border-radius:14px;padding:4px;box-shadow:0 4px 14px #0002;z-index:2}
+#zoom button{min-height:40px;padding:0 10px}#zoom .zb{width:40px;justify-content:center;font-size:20px;padding:0}
+#zLab{min-width:3.4em;text-align:center;font-size:14px;font-weight:700}
+body.big header,body.big #cloudBar{display:none}
+#cv{position:relative;width:2400px;height:2400px}
+#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;background:#fff;cursor:grab}
+#svg .nd,#svg .ed,#svg .hd{cursor:pointer}#svg .rz{cursor:ew-resize}
+#ed{position:absolute;display:none;font:700 16px/1.35 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;text-align:center;border:3px solid var(--acc);border-radius:10px;padding:8px;resize:none;background:#fff;color:#1d2b3a;z-index:2;box-shadow:0 6px 20px #0003}
+dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,880px);background:var(--bar);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 6px;font-size:22px}
+dialog p{margin:0 0 12px;font-size:15px}
+dialog img{max-width:100%;max-height:58vh;display:block;margin:0 auto 12px;border:1px solid var(--line);background:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#cpm{font-size:14px;color:var(--mute)}
+.kindlab{background:#1d2b3a;color:#fff;border-radius:999px;padding:6px 14px;font-size:15px}
+dialog.pick{width:min(94vw,860px)}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kinds button{flex-direction:column;align-items:flex-start;white-space:normal;padding:12px;min-height:128px;text-align:start;gap:4px}
+.kinds svg{width:64px;height:40px;margin-bottom:4px}.kinds b{font-size:17px}.kinds small{font-weight:400;color:var(--mute);font-size:13px;line-height:1.35}
+@media(max-width:600px){.bar{gap:8px 12px}button{padding:0 10px;font-size:14px}.shp span{display:none}body{height:auto}#stage{flex:none;height:72vh}#zoom{right:8px;bottom:8px}#ctx{left:8px;bottom:64px;max-width:calc(100% - 16px)}}
+</style></head><body>
+<header><h1>圖解小畫家</h1><p>按「新的一張」選圖的種類 · 雙擊改文字 · 拖曳移動 · 拖曳空白處移動畫面 · Ctrl＋滾輪縮放</p></header>
+<div class="bar">
+  <b id="kindLab" class="kindlab" title="按「新的一張」可以換別種圖">流程圖</b>
+  <div class="grp" data-kinds="mind"><b>心智圖</b><button id="mChild" class="main" title="在選取的主題後面加一個子主題（Tab）">加子主題</button><button id="mSib" title="在選取的主題旁邊加一個同層主題（Enter）">加同層主題</button></div>
+  <div class="grp" data-kinds="fish"><b>魚骨圖</b><button id="fCat" class="main" title="加一根大魚骨（原因的類別）">加類別</button><button id="fCause" title="先點一個類別，再加一個原因">加原因</button></div>
+  <div class="grp" data-kinds="venn"><b>文氏圖</b><button id="vA" class="main">加到左圈</button><button id="vAB" class="main">加到重疊處</button><button id="vB" class="main">加到右圈</button></div>
+  <div class="grp" data-kinds="venn3"><b>加項目到</b><button class="main v3" data-r="a" title="只有 A">A</button><button class="main v3" data-r="b" title="只有 B">B</button><button class="main v3" data-r="c" title="只有 C">C</button><button class="v3" data-r="ab" title="A 和 B 都有">A＋B</button><button class="v3" data-r="ac" title="A 和 C 都有">A＋C</button><button class="v3" data-r="bc" title="B 和 C 都有">B＋C</button><button class="v3" data-r="abc" title="三個都有">三個都有</button></div>
+  <div class="grp" data-kinds="tchart"><b>T 圖</b><button id="tL" class="main">加到左欄</button><button id="tR" class="main">加到右欄</button></div>
+  <div class="grp" data-kinds="time"><b>時間軸</b><button id="eAdd" class="main" title="加在選取的事件後面；沒有選取就加在最後">加事件</button></div>
+  <div class="grp" data-kinds="cards"><b>卡片</b><button id="cAdd" class="main">加卡片</button></div>
+  <div class="grp" data-kinds="flow"><b>加圖形</b>
+    <button class="shp" data-add="start" title="橢圓形：開始或結束"><svg viewBox="0 0 30 22"><rect x="2" y="4" width="26" height="14" rx="7" fill="#ffd166" stroke="#1d2b3a" stroke-width="2"/></svg><span>開始／結束</span></button>
+    <button class="shp" data-add="step" title="長方形：要做的步驟"><svg viewBox="0 0 30 22"><rect x="2" y="4" width="26" height="14" rx="2" fill="#8ecae6" stroke="#1d2b3a" stroke-width="2"/></svg><span>步驟</span></button>
+    <button class="shp" data-add="choice" title="菱形：判斷（是／否）"><svg viewBox="0 0 30 22"><path d="M15 1 29 11 15 21 1 11Z" fill="#f7a6c4" stroke="#1d2b3a" stroke-width="2"/></svg><span>判斷</span></button>
+    <button class="shp" data-add="io" title="平行四邊形：輸入或輸出"><svg viewBox="0 0 30 22"><path d="M7 4H29L23 18H1Z" fill="#b9e4a8" stroke="#1d2b3a" stroke-width="2"/></svg><span>輸入／輸出</span></button>
+    <button class="shp" id="bLoop" title="六角形：重複做（迴圈）。會一次放好迴圈和要重複的步驟"><svg viewBox="0 0 30 22"><path d="M7 3H23L29 11 23 19H7L1 11Z" fill="#ffb07c" stroke="#1d2b3a" stroke-width="2"/></svg><span>迴圈</span></button>
+  </div>
+  <div class="grp"><b>編輯</b>
+    <button id="bTidy" class="main" data-kinds="flow mind" title="自動把圖形排整齊">一鍵整理</button>
+    <button id="bLink" aria-pressed="false" data-kinds="flow">畫箭頭</button>
+    <button id="bDup" data-kinds="flow cards" title="複製選取的方塊（Ctrl+D）">複製</button>
+    <button id="bEdit">改文字</button>
+    <button id="bDel">刪除</button>
+    <button id="bUndo">復原</button>
+  </div>
+  <div class="grp">
+    <button id="bPng" class="main">存成圖片</button>
+    <button id="bCode" title="把作品變成一串作品碼，貼到別的地方保存">存檔（作品碼）</button>
+    <button id="bOpen" title="貼上作品碼，打開以前的作品">開檔</button>
+    <button id="bSnap" data-kinds="flow" aria-pressed="true" title="移動和調寬度時對齊格線">對齊格線</button>
+    <button id="bNew">新的一張</button>
+  </div>
+  <p id="msg" aria-live="polite">範例：泡麵流程。按「新的一張」就能自己畫。</p>
+</div>
+<div id="stage"><div id="ctx" hidden>
+  <div class="grp" id="gCol" hidden><b>顏色</b></div>
+  <div class="grp" id="gLab" hidden><b>箭頭文字</b>
+    <button data-l="是">是</button><button data-l="否">否</button><button data-l="重複">重複</button><button data-l="做完">做完</button><button data-l="">不要字</button>
+  </div>
+</div><div id="wrap"><div id="cv"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><textarea id="ed" aria-label="圖形文字"></textarea></div></div>
+<div id="zoom"><button class="zb" id="zOut" title="縮小（Ctrl＋滾輪）" aria-label="縮小">−</button><span id="zLab">100%</span><button class="zb" id="zIn" title="放大（Ctrl＋滾輪）" aria-label="放大">+</button><button id="zFit" title="把整張圖縮放到畫面裡">看全部</button><button id="zBig" aria-pressed="false" title="收起上方標題，讓畫圖區變大">大畫面</button></div></div>
+
+<dialog id="dPng"><h2>你的作品</h2><p>電腦：在圖片上按右鍵 →「另存圖片」。平板：長按圖片 →「儲存影像」。</p><img id="out" alt="流程圖圖片"><div class="row"><button id="bCopy" class="main">複製圖片</button><button id="bClose">關閉</button><span id="cpm"></span></div></dialog>
+<dialog id="dCode"><h2>你的作品碼</h2><p>按「複製作品碼」，再貼到 Classroom 作業或 Google 文件裡保存。下次按「開檔」貼回來，就能接著畫。</p><textarea id="codeOut" readonly rows="5" style="width:100%;font:13px/1.4 monospace;margin-bottom:12px;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)"></textarea><div class="row"><button id="bCodeCopy" class="main">複製作品碼</button><button id="bCodeClose">關閉</button><span id="codeMsg" style="font-size:14px;color:var(--mute)"></span></div></dialog>
+<dialog id="dOpen"><h2>打開作品</h2><p>把以前存的作品碼，或 AI 給你的流程圖程式碼貼在下面，再按「打開」。現在畫布上的圖會被換掉。</p><textarea id="codeIn" rows="5" style="width:100%;font:13px/1.4 monospace;margin-bottom:12px;padding:8px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)" placeholder="在這裡貼上作品碼"></textarea><div class="row"><button id="bOpenGo" class="main">打開</button><button id="bOpenClose">取消</button><span id="openMsg" style="font-size:14px;color:var(--acc)"></span></div></dialog>
+<dialog id="dNew" class="pick"><h2>要畫哪一種圖？</h2><p>選了之後，現在畫布上的圖會被換掉。如果還想留著，請先存檔或存成圖片。</p><div class="kinds"><button data-kind="flow"><svg viewBox="0 0 64 40"><rect x="22" y="2" width="20" height="8" rx="4" fill="#ffd166" stroke="#1d2b3a"/><path d="M32 10v5" stroke="#1d2b3a"/><path d="M32 15l9 6-9 6-9-6z" fill="#f7a6c4" stroke="#1d2b3a"/><path d="M32 27v4" stroke="#1d2b3a"/><rect x="22" y="31" width="20" height="7" rx="2" fill="#8ecae6" stroke="#1d2b3a"/></svg><b>流程圖</b><small>做事的步驟、判斷和迴圈</small></button><button data-kind="mind"><svg viewBox="0 0 64 40"><path d="M32 20C22 20 22 8 12 8M32 20C22 20 22 32 12 32M32 20C42 20 42 8 52 8M32 20C42 20 42 32 52 32" fill="none" stroke="#5f6368" stroke-width="2"/><rect x="22" y="14" width="20" height="12" rx="5" fill="#ffcf4d" stroke="#1d2b3a"/><rect x="2" y="4" width="14" height="8" rx="3" fill="#8ecae6" stroke="#1d2b3a"/><rect x="2" y="28" width="14" height="8" rx="3" fill="#b9e4a8" stroke="#1d2b3a"/><rect x="48" y="4" width="14" height="8" rx="3" fill="#f7a6c4" stroke="#1d2b3a"/><rect x="48" y="28" width="14" height="8" rx="3" fill="#ffb07c" stroke="#1d2b3a"/></svg><b>心智圖</b><small>從一個主題發想很多點子</small></button><button data-kind="fish"><svg viewBox="0 0 64 40"><path d="M4 20H46M12 6l10 14M28 6l10 14M12 34l10-14M28 34l10-14" stroke="#1d2b3a" stroke-width="2" fill="none"/><rect x="46" y="13" width="16" height="14" rx="3" fill="#f7a6c4" stroke="#1d2b3a"/></svg><b>魚骨圖</b><small>找出一個問題的各種原因</small></button><button data-kind="w5h1"><svg viewBox="0 0 64 40"><g stroke="#1d2b3a"><rect x="2" y="3" width="18" height="15" rx="2" fill="#8ecae6"/><rect x="23" y="3" width="18" height="15" rx="2" fill="#f7a6c4"/><rect x="44" y="3" width="18" height="15" rx="2" fill="#b9e4a8"/><rect x="2" y="22" width="18" height="15" rx="2" fill="#ffb07c"/><rect x="23" y="22" width="18" height="15" rx="2" fill="#cdb4f6"/><rect x="44" y="22" width="18" height="15" rx="2" fill="#ffd166"/></g></svg><b>5W1H</b><small>誰、什麼、何時、何地、為什麼、怎麼做</small></button><button data-kind="kwl"><svg viewBox="0 0 64 40"><g stroke="#1d2b3a"><rect x="2" y="3" width="18" height="34" rx="2" fill="#8ecae6"/><rect x="23" y="3" width="18" height="34" rx="2" fill="#f7a6c4"/><rect x="44" y="3" width="18" height="34" rx="2" fill="#b9e4a8"/></g><g font-size="9" font-weight="700" text-anchor="middle" fill="#1d2b3a"><text x="11" y="14">K</text><text x="32" y="14">W</text><text x="53" y="14">L</text></g></svg><b>KWL 學習表</b><small>知道的、想知道的、學到的</small></button><button data-kind="f4"><svg viewBox="0 0 64 40"><g stroke="#1d2b3a"><rect x="6" y="2" width="25" height="17" rx="2" fill="#8ecae6"/><rect x="33" y="2" width="25" height="17" rx="2" fill="#f7a6c4"/><rect x="6" y="21" width="25" height="17" rx="2" fill="#b9e4a8"/><rect x="33" y="21" width="25" height="17" rx="2" fill="#ffb07c"/></g><g font-size="10" font-weight="700" text-anchor="middle" fill="#1d2b3a"><text x="18.5" y="14">F</text><text x="45.5" y="14">F</text><text x="18.5" y="33">F</text><text x="45.5" y="33">F</text></g></svg><b>4F 思考</b><small>事實、感受、發現、未來：活動後的反思</small></button><button data-kind="venn"><svg viewBox="0 0 64 40"><circle cx="24" cy="20" r="16" fill="#8ecae6" fill-opacity=".6" stroke="#1d2b3a"/><circle cx="40" cy="20" r="16" fill="#f7a6c4" fill-opacity=".6" stroke="#1d2b3a"/></svg><b>文氏圖</b><small>比較兩樣東西的相同和不同</small></button><button data-kind="venn3"><svg viewBox="0 0 64 40"><circle cx="24" cy="15" r="12" fill="#8ecae6" fill-opacity=".6" stroke="#1d2b3a"/><circle cx="40" cy="15" r="12" fill="#f7a6c4" fill-opacity=".6" stroke="#1d2b3a"/><circle cx="32" cy="27" r="12" fill="#b9e4a8" fill-opacity=".6" stroke="#1d2b3a"/></svg><b>三圈文氏圖</b><small>比較三樣東西的相同和不同</small></button><button data-kind="tchart"><svg viewBox="0 0 64 40"><path d="M6 10H58M32 10V38" stroke="#1d2b3a" stroke-width="3"/><rect x="8" y="2" width="20" height="6" rx="2" fill="#b9e4a8"/><rect x="36" y="2" width="20" height="6" rx="2" fill="#f7a6c4"/><path d="M10 18h16M10 25h16M38 18h16M38 25h16" stroke="#8a94a3" stroke-width="2"/></svg><b>T 圖</b><small>優點和缺點、贊成和反對</small></button><button data-kind="time"><svg viewBox="0 0 64 40"><path d="M4 22H58" stroke="#1d2b3a" stroke-width="3"/><g stroke="#1d2b3a"><circle cx="14" cy="22" r="3.5" fill="#8ecae6"/><circle cx="30" cy="22" r="3.5" fill="#f7a6c4"/><circle cx="46" cy="22" r="3.5" fill="#b9e4a8"/><rect x="6" y="3" width="16" height="11" rx="2" fill="#8ecae6"/><rect x="22" y="28" width="16" height="11" rx="2" fill="#f7a6c4"/><rect x="38" y="3" width="16" height="11" rx="2" fill="#b9e4a8"/></g></svg><b>時間軸</b><small>歷史事件、成長紀錄、計畫進度</small></button><button data-kind="qczh"><svg viewBox="0 0 64 40"><g stroke="#1d2b3a"><rect x="1" y="10" width="12" height="20" rx="2" fill="#8ecae6"/><rect x="17" y="10" width="12" height="20" rx="2" fill="#f7a6c4"/><rect x="33" y="10" width="12" height="20" rx="2" fill="#b9e4a8"/><rect x="49" y="10" width="12" height="20" rx="2" fill="#ffb07c"/></g><g font-size="8" font-weight="700" text-anchor="middle" fill="#1d2b3a"><text x="7" y="23">起</text><text x="23" y="23">承</text><text x="39" y="23">轉</text><text x="55" y="23">合</text></g></svg><b>起承轉合</b><small>寫作文、說故事的四個段落</small></button></div><div class="row"><button id="bNo">先不要</button></div></dialog>
+
+<script>
+{
+const S=document.getElementById('svg'),cv=document.getElementById('cv'),wrap=document.getElementById('wrap'),ed=document.getElementById('ed'),msgEl=document.getElementById('msg');
+let W=2400,H=2400,Z=1;const KEY='flowchart-kid-v1',INK='#1d2b3a',ACC='#e8505b';
+const FF="'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+const COL={start:'#ffd166',step:'#8ecae6',choice:'#f7a6c4',io:'#b9e4a8',loop:'#ffb07c',mroot:'#ffcf4d',mnode:'#8ecae6',fhead:'#f7a6c4',fcat:'#8ecae6',fcause:'#ffffff',card:'#8ecae6',vtitle:'#8ecae6',vitem:'#ffffff',thead:'#b9e4a8',titem:'#ffffff',tevent:'#8ecae6'};
+const SIZE={start:[160,60],step:[220,60],choice:[220,100],io:[220,60],loop:[220,60],mroot:[220,70],mnode:[170,46],fhead:[200,90],fcat:[160,46],fcause:[170,34],card:[340,140],vtitle:[220,50],vitem:[200,40],thead:[420,50],titem:[420,44],tevent:[220,100]};
+const NAMES={start:'開始',step:'步驟',choice:'判斷？',io:'輸入',loop:'重複 3 次',mroot:'中心主題',mnode:'新主題',fhead:'問題',fcat:'新類別',fcause:'原因',card:'標題\n雙擊寫內容',vtitle:'主題',vitem:'雙擊輸入',thead:'標題',titem:'雙擊輸入',tevent:'時間\n發生了什麼事？'};
+const KINDS={flow:'流程圖',mind:'心智圖',fish:'魚骨圖',w5h1:'5W1H',kwl:'KWL 學習表',f4:'4F 思考',venn:'文氏圖',venn3:'三圈文氏圖',tchart:'T 圖',time:'時間軸',qczh:'起承轉合'};
+const PAL=['#8ecae6','#f7a6c4','#b9e4a8','#ffb07c','#cdb4f6','#ffd166'];
+const kind=()=>KINDS[st.kind]?st.kind:'flow',grp=()=>({w5h1:'cards',kwl:'cards',f4:'cards',qczh:'cards'})[kind()]||kind();
+const kidsOf=id=>st.edges.filter(e=>e.a===id).map(e=>byId(e.b)).filter(Boolean);
+const parentOf=id=>{const e=st.edges.find(e=>e.b===id);return e?byId(e.a):null};
+function shade(c,f){const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return INK;const v=parseInt(m[1],16);return '#'+[v>>16,v>>8&255,v&255].map(x=>Math.round(x*f).toString(16).padStart(2,'0')).join('')}
+const SWATCH=['#ffd166','#8ecae6','#f7a6c4','#b9e4a8','#cdb4f6','#ffb07c','#ffffff','#d0d4d9','#5f6368'];
+let snapOn=true,clipN=null;
+function snapNode(n){if(!snapOn||grp()!=='flow')return;const L=20+Math.round((n.x-n.w/2-20)/60)*60,T=Math.round((n.y-n.h/2)/20)*20;n.x=Math.max(20,L)+n.w/2;n.y=Math.max(20,T)+n.h/2}
+function txtCol(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||'');if(!m)return INK;const v=parseInt(m[1],16),l=(.299*(v>>16)+.587*(v>>8&255)+.114*(v&255))/255;return l<.55?'#fff':INK}
+let st={nodes:[],edges:[]},sel=null,mode=null,linkFrom=null,undo=[],nid=1,drag=null,lastTap={id:0,t:0},pngBlob=null;
+
+function sample(){
+  const N=(id,t,x,y,text)=>({id,t,x,y,w:220,h:SIZE[t][1],text,c:COL[t]});
+  return {nodes:[N(1,'start',310,70,'開始'),N(2,'step',310,170,'燒一壺開水'),N(3,'choice',310,290,'水滾了嗎？'),N(4,'step',550,430,'再等一下'),N(5,'step',310,430,'把熱水倒進碗裡'),N(6,'step',310,550,'蓋上蓋子等三分鐘'),N(7,'start',310,670,'開動！')],
+    edges:[{a:1,b:2,l:''},{a:2,b:3,l:''},{a:3,b:4,l:'否'},{a:4,b:3,l:''},{a:3,b:5,l:'是'},{a:5,b:6,l:''},{a:6,b:7,l:''}]};
+}
+function load(){try{const s=localStorage.getItem(KEY);if(s){const v=JSON.parse(s);if(v&&Array.isArray(v.nodes))st=v}}catch(e){}
+  if(!st.nodes.length&&!st.blank)st=sample();nid=Math.max(0,...st.nodes.map(n=>n.id))+1}
+const FC=window.FC={onChange:null};
+function save(quiet){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}if(!quiet&&typeof FC.onChange==='function')FC.onChange()}
+function push(){undo.push(JSON.stringify(st));if(undo.length>80)undo.shift()}
+const byId=id=>st.nodes.find(n=>n.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=t=>{msgEl.textContent=t};
+
+function lines(n){
+  const fs=n.t==='mroot'?20:n.t==='fcause'?15:16,max=Math.max(3,Math.floor((n.w-(n.t==='choice'?64:n.t==='loop'?48:24))/fs)),out=[];
+  String(n.text||'').split('\n').forEach(s=>{if(!s){out.push('');return}let cur='',len=0;
+    for(const ch of s){const cw=/[\x00-\xff]/.test(ch)?.55:1;if(len+cw>max){out.push(cur);cur='';len=0}cur+=ch;len+=cw}out.push(cur)});
+  return out;
+}
+function shp(n,hi){
+  const w=n.w,h=n.h,x=n.x-w/2,y=n.y-h/2,k=18;
+  const a=` fill="${esc(n.c)}" stroke="${hi?ACC:INK}" stroke-width="${hi?4:2.5}" stroke-linejoin="round"/>`;
+  if(n.t==='mroot')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="${esc(n.c)}" stroke="${hi?ACC:INK}" stroke-width="${hi?4.5:3}"/>`;
+  if(n.t==='mnode'||n.t==='fcat')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14"`+a;
+  if(n.t==='fhead')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"`+a;
+  if(n.t==='fcause')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${hi?'#fff3f4':'transparent'}" stroke="${hi?ACC:'none'}" stroke-width="2" stroke-dasharray="${hi?'5 4':''}"/>`;
+  if(n.t==='vitem'||n.t==='titem')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${n.t==='vitem'?20:10}"`+a;
+  if(n.t==='vtitle'||n.t==='thead')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"`+a;
+  if(isCardT(n.t))return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff"/><path d="M${x} ${y+42}V${y+12}a12 12 0 0 1 12 -12H${x+w-12}a12 12 0 0 1 12 12V${y+42}Z" fill="${esc(n.c)}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="none" stroke="${hi?ACC:INK}" stroke-width="${hi?4:2.5}"/>`;
+  if(n.t==='start')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(h/2,40)}"`+a;
+  if(n.t==='step')return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"`+a;
+  if(n.t==='loop')return `<polygon points="${x+20},${y} ${x+w-20},${y} ${x+w},${n.y} ${x+w-20},${y+h} ${x+20},${y+h} ${x},${n.y}"`+a;
+  if(n.t==='choice')return `<polygon points="${n.x},${y} ${x+w},${n.y} ${n.x},${y+h} ${x},${n.y}"`+a;
+  return `<polygon points="${x+k},${y} ${x+w},${y} ${x+w-k},${y+h} ${x},${y+h}"`+a;
+}
+function clip(n,dx,dy){
+  const a=Math.abs(dx)||1e-6,b=Math.abs(dy)||1e-6,hw=n.w/2,hh=n.h/2;
+  const t=n.t==='choice'?1/(a/hw+b/hh):Math.min(hw/a,hh/b);
+  return [n.x+dx*t,n.y+dy*t];
+}
+function geo(e){
+  const A=byId(e.a),B=byId(e.b);if(!A||!B)return null;
+  const aT=A.y-A.h/2,aB=A.y+A.h/2,bT=B.y-B.h/2,bB=B.y+B.h/2;
+  const sx=(n,s)=>n.x+s*(n.w/2-(n.t==='io'?9:0));
+  const o0=Math.max(A.x-A.w/2,B.x-B.w/2),o1=Math.min(A.x+A.w/2,B.x+B.w/2);
+  let P;
+  if(bT>=aB+8){ // 往下
+    const s=B.x>A.x?1:-1;
+    if(Math.abs(A.x-B.x)<6)P=[[A.x,aB],[A.x,bT]];
+    else if((A.t==='choice'||A.t==='loop')&&s*(B.x-A.x)>=A.w/2-10)P=[[sx(A,s),A.y],[B.x,A.y],[B.x,bT]];
+    else if(A.t!=='choice'&&A.t!=='loop'&&o1-o0>40){const x=(o0+o1)/2;P=[[x,aB],[x,bT]]}
+    else{const my=(aB+bT)/2;P=[[A.x,aB],[A.x,my],[B.x,my],[B.x,bT]]}
+  }else if(bB<=aT-8){ // 往回走（往上）：從右邊繞上去，接到上方的入口
+    const ups=st.edges.filter(f=>{const X=byId(f.a),Y=byId(f.b);return X&&Y&&Y.y+Y.h/2<=X.y-X.h/2-8});
+    if(B.t==='loop'){ // 回到迴圈：從左邊繞上去，接到六角形的左角
+      let L=Math.min(A.x-A.w/2,B.x-B.w/2);
+      st.nodes.forEach(n=>{if(n.y+n.h/2>bT&&n.y-n.h/2<aB&&n.x-n.w/2<L&&n.x+n.w/2>L-40)L=n.x-n.w/2});
+      L=Math.max(6,L-34-14*Math.max(0,ups.indexOf(e)));
+      P=[[sx(A,-1),A.y],[L,A.y],[L,B.y],[sx(B,-1),B.y]];
+    }else{
+    let L=Math.max(A.x+A.w/2,B.x+B.w/2);
+    st.nodes.forEach(n=>{if(n.y+n.h/2>bT-30&&n.y-n.h/2<aB&&n.x+n.w/2>L&&n.x-n.w/2<L+40)L=n.x+n.w/2});
+    L+=34+14*Math.max(0,ups.indexOf(e));const ty=bT-24;
+    P=[[sx(A,1),A.y],[L,A.y],[L,ty],[B.x,ty],[B.x,bT]];}
+  }else{ // 同一排
+    const s=B.x>A.x?1:-1,ri=st.edges.findIndex(f=>f.a===e.b&&f.b===e.a);
+    if(ri>=0&&ri<st.edges.indexOf(e)){const y=Math.max(aB,bB)+26;P=[[A.x,aB],[A.x,y],[B.x,y],[B.x,bB]]}
+    else if(Math.abs(A.y-B.y)<6)P=[[sx(A,s),A.y],[sx(B,-s),A.y]];
+    else{const mx=(sx(A,s)+sx(B,-s))/2;P=[[sx(A,s),A.y],[mx,A.y],[mx,B.y],[sx(B,-s),B.y]]}
+  }
+  const d='M'+P.map(p=>p[0]+' '+p[1]).join('L');
+  let mx,my;
+  if(A.t==='choice'||A.t==='loop'){const [p,q]=P,len=Math.hypot(q[0]-p[0],q[1]-p[1])||1,t=Math.min(28,len/2)/len;mx=p[0]+(q[0]-p[0])*t;my=p[1]+(q[1]-p[1])*t}
+  else{let best=-1;for(let i=1;i<P.length;i++){const l=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(l>best){best=l;mx=(P[i][0]+P[i-1][0])/2;my=(P[i][1]+P[i-1][1])/2}}}
+  return {d,mx,my};
+}
+const DEFS=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${INK}"/></marker><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${ACC}"/></marker>`;
+const GRIDF=()=>`<pattern id="gr" width="60" height="60" x="20" y="0" patternUnits="userSpaceOnUse"><path d="M20 0V60M40 0V60M0 20H60M0 40H60" stroke="#f2f4f8" stroke-width="1"/><path d="M60 0H0V60" fill="none" stroke="#dde3ec" stroke-width="1"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#gr)"/>`;
+
+const isCardT=t=>t==='card'||t==='tevent';
+function hOf(n){
+  if(isCardT(n.t)){const parts=String(n.text||'').split('\n'),body=lines({...n,text:parts.slice(1).join('\n')});n._hd=parts[0];n._L=body;return Math.max(SIZE[n.t][1],52+body.length*22+16)}
+  const L=lines(n);n._L=L;
+  const lh=n.t==='mroot'?26:n.t==='fcause'?20:21,pad=n.t==='choice'?58:n.t==='loop'?30:n.t==='mroot'?30:n.t==='fcause'?12:24;
+  return Math.max(SIZE[n.t][1],L.length*lh+pad);
+}
+function nodeText(n){
+  const t=(x,y,str,o)=>`<tspan x="${x}" y="${y}">${esc(str)}</tspan>`;
+  if(isCardT(n.t)){const top=n.y-n.h/2,x0=n.x-n.w/2+16;
+    return `<text font-family="${FF}" font-size="17" font-weight="900" fill="${txtCol(n.c)}" text-anchor="middle" dominant-baseline="central" x="${n.x}" y="${top+21}">${esc(n._hd)}</text><text font-family="${FF}" font-size="16" font-weight="500" fill="${INK}" dominant-baseline="central">${n._L.map((s,j)=>t(x0,top+62+j*22,s)).join('')}</text>`}
+  const fs=n.t==='mroot'?20:n.t==='fcause'?15:16,lh=n.t==='mroot'?26:n.t==='fcause'?20:21,y0=n.y-(n._L.length-1)*lh/2;
+  return `<text font-family="${FF}" font-size="${fs}" font-weight="${n.t==='mroot'?900:700}" fill="${n.t==='fcause'?INK:txtCol(n.c)}" text-anchor="middle" dominant-baseline="central">${n._L.map((s,j)=>t(n.x,y0+j*lh,s)).join('')}</text>`;
+}
+function fishPlace(){
+  const head=st.nodes.find(n=>n.t==='fhead');if(!head)return '';
+  const info=kidsOf(head.id).filter(n=>n.t==='fcat').map((c,i)=>{const cs=kidsOf(c.id);return {c,cs,top:i%2===0,V:Math.max(170,70+cs.reduce((s,k)=>s+k.h+14,0))}});
+  const topV=Math.max(120,...info.filter(f=>f.top).map(f=>f.V)),maxCW=Math.max(170,...st.nodes.filter(n=>n.t==='fcause').map(n=>n.w));
+  const SY=70+topV;let cx=60+Math.max(maxCW+20,90),end=cx,o='';
+  for(let k=0;k<info.length;k+=2){
+    const pair=info.slice(k,k+2),Vm=Math.max(...pair.map(f=>f.V));
+    pair.forEach(f=>{const s=f.top?-1:1;f.c.x=cx;f.c.y=SY+s*f.V;
+      const bx0=cx,by0=f.c.y-s*f.c.h/2,bx1=cx+f.V*.55,by1=SY;
+      o+=`<line x1="${bx0}" y1="${by0}" x2="${bx1}" y2="${by1}" stroke="${shade(f.c.c,.7)}" stroke-width="4" stroke-linecap="round"/>`;
+      f.cs.forEach((z,j)=>{const t=(j+1)/(f.cs.length+1),px=bx0+(bx1-bx0)*t,py=by0+(by1-by0)*t;z.x=px-10-z.w/2;z.y=py-z.h/2-2;
+        o+=`<line x1="${z.x-z.w/2}" y1="${py}" x2="${px}" y2="${py}" stroke="${INK}" stroke-width="2"/>`});
+    });
+    end=cx+Vm*.55;cx=end+maxCW+50;
+  }
+  head.x=end+40+head.w/2;head.y=SY;
+  return `<line x1="30" y1="${SY}" x2="${head.x-head.w/2}" y2="${SY}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`+o;
+}
+function cardsPlace(){
+  const k=kind(),P={f4:[2,460,24],qczh:[4,300,56]}[k]||[3,340,24],cards=st.nodes.filter(n=>n.t==='card'),others=st.nodes.filter(n=>n.t!=='card'),cols=P[0],CW=P[1],G=P[2],x0=80;
+  let y=40;
+  others.forEach(n=>{n.w=CW*cols+G*(cols-1);n.x=x0+n.w/2;n.y=y+n.h/2;y+=n.h+G});
+  if(others.length)y+=10;
+  for(let i=0;i<cards.length;i+=cols){const row=cards.slice(i,i+cols),rh=Math.max(...row.map(n=>n.h));
+    row.forEach((n,j)=>{n.w=CW;n.x=x0+j*(CW+G)+CW/2;n.y=y+n.h/2});y+=rh+G}
+}
+function topicPlace(w,x0){const tp=st.nodes.find(n=>n.t==='step');if(!tp)return 40;tp.w=w;tp.x=x0+w/2;tp.y=40+tp.h/2;return 40+tp.h+30}
+function vennPlace(){
+  const items=st.nodes.filter(n=>n.t==='vitem'),tA=st.nodes.find(n=>n.t==='vtitle'&&n.r!=='b'),tB=st.nodes.find(n=>n.t==='vtitle'&&n.r==='b');
+  const reg=r=>items.filter(n=>(n.r||'a')===r),stH=a=>a.reduce((s,n)=>s+n.h,0)+12*Math.max(0,a.length-1);
+  const R=Math.max(240,Math.ceil(Math.max(stH(reg('a')),stH(reg('ab')),stH(reg('b')))/2+90)),d=2*R-230,c1=80+R,c2=c1+d;
+  const y0=topicPlace(c2+R-80,80),cy=y0+70+R,mid=(c1+c2)/2;
+  if(tA){tA.x=c1;tA.y=y0+25}if(tB){tB.x=c2;tB.y=y0+25}
+  const cols={a:((c1-R)+(c2-R))/2,ab:mid,b:((c1+R)+(c2+R))/2};
+  ['a','ab','b'].forEach(r=>{const a=reg(r);let y=cy-stH(a)/2;a.forEach(n=>{n.w=r==='ab'?180:Math.min(200,d-30);n.x=cols[r];n.y=y+n.h/2;y+=n.h+12})});
+  st._v={c1,c2,cy,R};
+  const cA=tA?tA.c:'#8ecae6',cB=tB?tB.c:'#f7a6c4';
+  return `<circle cx="${c1}" cy="${cy}" r="${R}" fill="${cA}" fill-opacity=".35" stroke="${shade(cA,.7)}" stroke-width="3"/><circle cx="${c2}" cy="${cy}" r="${R}" fill="${cB}" fill-opacity=".35" stroke="${shade(cB,.7)}" stroke-width="3"/>`;
+}
+function venn3Place(){
+  const items=st.nodes.filter(n=>n.t==='vitem'),ts=st.nodes.filter(n=>n.t==='vtitle');
+  const reg=r=>items.filter(n=>(n.r||'a')===r),stH=a=>a.reduce((s,n)=>s+n.h,0)+10*Math.max(0,a.length-1);
+  const m=r=>stH(reg(r));
+  const R=Math.ceil(Math.max(250,40+Math.max(m('a'),m('b'),m('c')),1.7*Math.max(m('ab'),m('ac'),m('bc')),2.4*m('abc')+40)),d=1.1*R;
+  const y0=topicPlace(2*R+d,80),cx=80+R+d/2,top=y0+70+R;
+  const C={a:[cx-d/2,top],b:[cx+d/2,top],c:[cx,top+d*.866]},G=[cx,top+d*.866/3];
+  const away=(p,k)=>{const dx=p[0]-G[0],dy=p[1]-G[1],l=Math.hypot(dx,dy)||1;return [p[0]+dx/l*k,p[1]+dy/l*k]};
+  const mid=(u,v)=>[(C[u][0]+C[v][0])/2,(C[u][1]+C[v][1])/2];
+  const A={a:away(C.a,R*.45),b:away(C.b,R*.45),c:away(C.c,R*.45),ab:away(mid('a','b'),R*.33),ac:away(mid('a','c'),R*.33),bc:away(mid('b','c'),R*.33),abc:G};
+  ['a','b','c','ab','ac','bc','abc'].forEach(r=>{const a=reg(r);let y=A[r][1]-stH(a)/2;a.forEach(n=>{n.w=r.length===1?Math.min(200,R*.75):r.length===2?140:130;n.x=A[r][0];n.y=y+n.h/2;y+=n.h+10})});
+  ts.forEach(n=>{const k=n.r||'a';n.w=240;if(k==='c'){n.x=C.c[0];n.y=C.c[1]+R+35}else{n.x=C[k][0]+(k==='a'?-R*.35:R*.35);n.y=y0+25}});
+  st._v3={C,R};
+  const col={a:'#8ecae6',b:'#f7a6c4',c:'#b9e4a8'};ts.forEach(n=>{col[n.r||'a']=n.c});
+  return ['a','b','c'].map(k=>`<circle cx="${C[k][0]}" cy="${C[k][1]}" r="${R}" fill="${col[k]}" fill-opacity=".3" stroke="${shade(col[k],.7)}" stroke-width="3"/>`).join('');
+}
+function tPlace(){
+  const CW=440,G=40,x0=80,y1=topicPlace(2*CW+G,x0),hs=st.nodes.filter(n=>n.t==='thead'),items=st.nodes.filter(n=>n.t==='titem');
+  hs.forEach(n=>{const c=n.r==='r'?1:0;n.w=CW-20;n.x=x0+c*(CW+G)+CW/2;n.y=y1+25});
+  let bottom=y1+90;
+  ['l','r'].forEach((r,c)=>{let y=y1+80;items.filter(n=>(n.r||'l')===r).forEach(n=>{n.w=CW-20;n.x=x0+c*(CW+G)+CW/2;n.y=y+n.h/2;y+=n.h+12});bottom=Math.max(bottom,y+10)});
+  const mx=x0+CW+G/2;st._t={mx};
+  return `<line x1="${x0}" y1="${y1+62}" x2="${x0+2*CW+G}" y2="${y1+62}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><line x1="${mx}" y1="${y1+62}" x2="${mx}" y2="${bottom}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`;
+}
+function timePlace(){
+  const ev=st.nodes.filter(n=>n.t==='tevent'),SP=170,x0=80;
+  const upH=Math.max(100,...ev.filter((n,i)=>i%2===0).map(n=>n.h)),endX=x0+110+Math.max(0,ev.length-1)*SP+150;
+  const y1=topicPlace(Math.max(600,endX-x0),x0),AY=y1+upH+60;let o='';
+  o+=`<line x1="${x0}" y1="${AY}" x2="${endX}" y2="${AY}" stroke="${INK}" stroke-width="5" stroke-linecap="round" marker-end="url(#ar)"/>`;
+  ev.forEach((n,i)=>{const up=i%2===0;n.w=220;n.x=x0+110+i*SP;n.y=up?AY-40-n.h/2:AY+40+n.h/2;
+    o+=`<line x1="${n.x}" y1="${AY}" x2="${n.x}" y2="${up?n.y+n.h/2:n.y-n.h/2}" stroke="${shade(n.c,.7)}" stroke-width="3"/><circle cx="${n.x}" cy="${AY}" r="10" fill="${n.c}" stroke="${INK}" stroke-width="2.5"/>`});
+  return o;
+}
+function qczhArrows(){
+  const cards=st.nodes.filter(n=>n.t==='card');let o='';
+  for(let i=0;i+1<cards.length;i++){const a=cards[i],b=cards[i+1];if(Math.abs((a.y-a.h/2)-(b.y-b.h/2))>2)continue;const y=a.y-a.h/2+21;
+    o+=`<line x1="${a.x+a.w/2+8}" y1="${y}" x2="${b.x-b.w/2-8}" y2="${y}" stroke="${INK}" stroke-width="4" marker-end="url(#ar)"/>`}
+  return o;
+}
+function draw(exp){
+  let o='';const k=kind();
+  st.nodes.forEach(n=>{n.h=hOf(n)});
+  if(grp()==='cards'){cardsPlace();st.nodes.forEach(n=>{n.h=hOf(n)})}
+  const dn=drag&&drag.k==='move'&&drag.moved&&['venn','venn3','tchart','time'].includes(k)?drag.n:null,dnx=dn&&dn.x,dny=dn&&dn.y;
+  if(k==='fish')o+=fishPlace();
+  if(k==='venn')o+=vennPlace();
+  if(k==='venn3')o+=venn3Place();
+  if(k==='tchart')o+=tPlace();
+  if(k==='time')o+=timePlace();
+  if(k==='qczh')o+=qczhArrows();
+  if(dn){dn.x=dnx;dn.y=dny}
+  if(k==='mind')st.edges.forEach(e=>{const A=byId(e.a),B=byId(e.b);if(!A||!B)return;const d=B.x>=A.x?1:-1,x1=A.x+d*A.w/2,x2=B.x-d*B.w/2,mx=(x1+x2)/2;
+    o+=`<path d="M${x1} ${A.y}C${mx} ${A.y} ${mx} ${B.y} ${x2} ${B.y}" fill="none" stroke="${shade(B.c,.72)}" stroke-width="${A.t==='mroot'?5:3.5}" stroke-linecap="round"/>`});
+  st.nodes.forEach(n=>{
+    const hi=!exp&&((sel&&sel.k==='n'&&sel.id===n.id)||linkFrom===n.id);
+    o+=`<g class="nd" data-id="${n.id}">${shp(n,hi)}${nodeText(n)}</g>`;
+  });
+  if(k==='flow'||grp()==='cards')st.edges.forEach((e,i)=>{
+    const g=geo(e);if(!g)return;const hi=!exp&&sel&&sel.k==='e'&&sel.i===i,c=hi?ACC:INK;
+    o+=`<g class="ed" data-i="${i}">${exp?'':`<path d="${g.d}" stroke="transparent" stroke-width="18" fill="none"/>`}<path d="${g.d}" stroke="${c}" stroke-width="${hi?3.5:2.5}" fill="none" stroke-linejoin="round" marker-end="url(#${hi?'ar2':'ar'})"/>`;
+    if(e.l){const w=[...e.l].length*17+18;o+=`<rect x="${g.mx-w/2}" y="${g.my-14}" width="${w}" height="28" rx="7" fill="#fff" stroke="${c}" stroke-width="2"/><text x="${g.mx}" y="${g.my}" font-family="${FF}" font-size="16" font-weight="900" fill="${c}" text-anchor="middle" dominant-baseline="central">${esc(e.l)}</text>`}
+    o+='</g>';
+  });
+  if(!exp&&sel&&sel.k==='n'&&mode!=='link'){const n=byId(sel.id);if(n){const hy=n.y+n.h/2+18;
+    if(k==='flow'||k==='mind')[-1,1].forEach(s=>{const rx=n.x+s*n.w/2;o+=`<g class="rz" data-id="${n.id}" data-s="${s}"><rect x="${rx-14}" y="${n.y-20}" width="28" height="40" fill="transparent"/><rect x="${rx-6}" y="${n.y-13}" width="12" height="26" rx="4" fill="#fff" stroke="${ACC}" stroke-width="2.5"/><path d="M${rx-2} ${n.y-6}v12M${rx+2} ${n.y-6}v12" stroke="${ACC}" stroke-width="1.5"/></g>`});
+    if(k==='flow')o+=`<g class="hd" data-id="${n.id}"><circle cx="${n.x}" cy="${hy}" r="13" fill="${ACC}" stroke="#fff" stroke-width="3"/><path d="M${n.x} ${hy-6}v11m-4-4 4 4 4-4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`}}
+  return o;
+}
+function grow(){
+  let mx=0,my=0;st.nodes.forEach(n=>{mx=Math.max(mx,n.x+n.w/2);my=Math.max(my,n.y+n.h/2)});if(kind()==='venn'&&st._v){mx=Math.max(mx,st._v.c2+st._v.R);my=Math.max(my,st._v.cy+st._v.R)}if(kind()==='venn3'&&st._v3){mx=Math.max(mx,st._v3.C.b[0]+st._v3.R);my=Math.max(my,st._v3.C.c[1]+st._v3.R+70)}
+  W=Math.max(2400,Math.ceil(wrap.clientWidth/Z/60)*60,Math.ceil((mx+600)/60)*60);H=Math.max(2400,Math.ceil(wrap.clientHeight/Z/60)*60,Math.ceil((my+600)/60)*60);
+  cv.style.width=W*Z+'px';cv.style.height=H*Z+'px';S.setAttribute('viewBox',`0 0 ${W} ${H}`);
+}
+function paint(){const body=draw(false);grow();S.innerHTML=DEFS+GRIDF()+body;bar()}
+function bar(){
+  const n=sel&&sel.k==='n'&&byId(sel.id),e=sel&&sel.k==='e';
+  document.getElementById('bEdit').disabled=!n;
+  document.getElementById('bDel').disabled=!sel;
+  document.getElementById('bDup').disabled=!n;
+  document.getElementById('bUndo').disabled=!undo.length;
+  document.getElementById('gCol').hidden=!n;
+  document.getElementById('gLab').hidden=!e||kind()!=='flow';
+  document.querySelectorAll('[data-kinds]').forEach(el=>{el.hidden=!el.dataset.kinds.split(' ').includes(grp())});
+  document.getElementById('kindLab').textContent=KINDS[kind()];
+  document.getElementById('ctx').hidden=!n&&!e;
+}
+function addEdge(a,b,noPush){
+  if(a===b||st.edges.some(e=>e.a===a&&e.b===b))return;
+  if(!noPush)push();
+  const A=kind()==='flow'?byId(a):null;let l='';
+  if(A&&A.t==='loop'){const used=st.edges.filter(e=>e.a===a).map(e=>e.l);l=!used.includes('重複')?'重複':!used.includes('做完')?'做完':''}
+  if(A&&A.t==='choice'){const used=st.edges.filter(e=>e.a===a).map(e=>e.l);l=!used.includes('是')?'是':!used.includes('否')?'否':''}
+  st.edges.push({a,b,l});save();
+}
+function nodeAt(p){for(let i=st.nodes.length-1;i>=0;i--){const n=st.nodes[i];if(Math.abs(p.x-n.x)<=n.w/2&&Math.abs(p.y-n.y)<=n.h/2)return n}return null}
+const busy=(x,y,w,h)=>st.nodes.some(m=>Math.abs(m.x-x)<(w+m.w)/2+10&&Math.abs(m.y-y)<(h+m.h)/2+10);
+function add(t){
+  push();const [w,h]=SIZE[t],s=sel&&sel.k==='n'&&byId(sel.id);let x,y;
+  if(s){x=s.x;y=s.y+s.h/2+55+h/2;while(busy(x,y,w,h)&&x<W-w)x+=w+50}
+  else{x=Math.round((wrap.scrollLeft+wrap.clientWidth/2)/Z);y=wrap.scrollTop/Z+80;while(busy(x,y,w,h)&&y<H-h)y+=h+30}
+  x=Math.min(W-w/2,Math.max(w/2,x));y=Math.min(H-h/2,Math.max(h/2,y));
+  let text=NAMES[t];if(t==='start'&&st.nodes.some(m=>m.t==='start'))text='結束';
+  const n={id:nid++,t,x,y,w,h,text,c:COL[t]};snapNode(n);st.nodes.push(n);
+  if(s){addEdge(s.id,n.id,true);st.edges.forEach(e=>{if(e.a===s.id&&e.b!==n.id){const B=byId(e.b);if(B&&B.t==='loop'&&B.y<s.y)e.a=n.id}})}
+  sel={k:'n',id:n.id};save();paint();
+  if((y+h)*Z>wrap.scrollTop+wrap.clientHeight||y*Z<wrap.scrollTop)wrap.scrollTo({top:y*Z-wrap.clientHeight/2,behavior:'smooth'});
+  msg(s?'新圖形接在下面，箭頭也連好了。雙擊它可以改字。':'加好了！雙擊它可以改字。先選一個圖形再加，會自動接上箭頭。');
+}
+function del(){
+  if(!sel)return;push();
+  if(sel.k==='n'){const n0=byId(sel.id);if(n0&&(n0.t==='vtitle'||n0.t==='thead')){undo.pop();msg('標題不能刪除，可以雙擊改字。');return}
+    if(n0&&(n0.t==='mroot'||n0.t==='fhead')){undo.pop();msg(n0.t==='mroot'?'中心主題不能刪除，可以雙擊改字。':'魚頭（問題）不能刪除，可以雙擊改字。');return}
+    const gone=new Set([sel.id]);if(kind()==='mind'||kind()==='fish'){let more=true;while(more){more=false;st.edges.forEach(e=>{if(gone.has(e.a)&&!gone.has(e.b)){gone.add(e.b);more=true}})}}
+    st.nodes=st.nodes.filter(n=>!gone.has(n.id));st.edges=st.edges.filter(e=>!gone.has(e.a)&&!gone.has(e.b))}
+  else st.edges.splice(sel.i,1);
+  sel=null;save();paint();msg('刪掉了。按「復原」可以拿回來。');
+}
+function edit(n){
+  sel={k:'n',id:n.id};paint();
+  const h=Math.max(n.h,70);
+  ed.style.cssText=`display:block;left:${(n.x-n.w/2-6)*Z}px;top:${(n.y-h/2)*Z}px;width:${(n.w+12)*Z}px;height:${h*Z}px;font-size:${Math.max(12,16*Z)}px;text-align:${isCardT(n.t)?'left':'center'}`;
+  ed.value=n.text;ed.dataset.id=n.id;ed._t=Date.now();ed.focus();ed.select();setTimeout(()=>{if(ed.style.display==='block'&&document.activeElement!==ed){ed.focus();ed.select()}},30);msg(isCardT(n.t)?'卡片可以寫很多行：按 Enter 換行，寫完點旁邊空白處（或按 Ctrl＋Enter）就完成。':'打完字按 Enter 完成；要換行按 Shift＋Enter。');
+}
+function commit(){
+  if(ed.style.display!=='block')return;ed.style.display='none';
+  const n=byId(+ed.dataset.id),v=ed.value.trim();
+  if(n&&v!==n.text){push();n.text=v||NAMES[n.t];if(kind()==='mind')relayoutMind();save()}paint();
+}
+ed.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;
+  const isCard=isCardT((byId(+ed.dataset.id)||{}).t);
+  if(e.key==='Enter'&&(isCard?(e.ctrlKey||e.metaKey):!e.shiftKey)){e.preventDefault();commit()}else if(e.key==='Escape'){ed.style.display='none';paint()}});
+ed.addEventListener('blur',()=>{if(Date.now()-(ed._t||0)<400){setTimeout(()=>{if(ed.style.display==='block'){ed.focus()}},0);return}commit()});
+
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/Z,y:(e.clientY-r.top)/Z}}
+const zLab=document.getElementById('zLab');
+function setZoom(z,cx,cy){
+  z=Math.min(2,Math.max(.25,Math.round(z*100)/100));if(z===Z)return;commit();
+  if(cx==null){cx=wrap.clientWidth/2;cy=wrap.clientHeight/2}
+  const px=(wrap.scrollLeft+cx)/Z,py=(wrap.scrollTop+cy)/Z;Z=z;zLab.textContent=Math.round(Z*100)+'%';
+  paint();wrap.scrollLeft=px*Z-cx;wrap.scrollTop=py*Z-cy;
+}
+document.getElementById('zIn').addEventListener('click',()=>setZoom(Z*1.2));
+document.getElementById('zOut').addEventListener('click',()=>setZoom(Z/1.2));
+document.getElementById('zFit').addEventListener('click',()=>{
+  if(!st.nodes.length){setZoom(1);wrap.scrollTo(0,0);return}
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;st.nodes.forEach(n=>{x0=Math.min(x0,n.x-n.w/2);y0=Math.min(y0,n.y-n.h/2);x1=Math.max(x1,n.x+n.w/2);y1=Math.max(y1,n.y+n.h/2)});if(kind()==='venn'&&st._v){const v=st._v;x0=Math.min(x0,v.c1-v.R);x1=Math.max(x1,v.c2+v.R);y1=Math.max(y1,v.cy+v.R)}if(kind()==='venn3'&&st._v3){const {C,R}=st._v3;x0=Math.min(x0,C.a[0]-R);x1=Math.max(x1,C.b[0]+R);y1=Math.max(y1,C.c[1]+R+70)}
+  x0-=50;y0-=40;x1+=50;y1+=40;
+  const z=Math.min(1.5,Math.max(.25,Math.min(wrap.clientWidth/(x1-x0),(wrap.clientHeight-60)/(y1-y0))));
+  Z=Math.round(z*100)/100;zLab.textContent=Math.round(Z*100)+'%';paint();
+  wrap.scrollLeft=x0*Z-Math.max(0,(wrap.clientWidth-(x1-x0)*Z)/2);wrap.scrollTop=y0*Z;
+});
+wrap.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=wrap.getBoundingClientRect();setZoom(Z*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const zBig=document.getElementById('zBig');
+zBig.addEventListener('click',()=>{const on=!document.body.classList.contains('big');document.body.classList.toggle('big',on);zBig.setAttribute('aria-pressed',on);zBig.textContent=on?'還原':'大畫面'});
+S.addEventListener('pointerdown',e=>{
+  commit();
+  const p=pt(e),rz=e.target.closest('.rz'),hd=e.target.closest('.hd'),nd=e.target.closest('.nd'),eg=e.target.closest('.ed');
+  if(rz){const n=byId(+rz.dataset.id);drag={k:'size',n,side:+rz.dataset.s,L:n.x-n.w/2,R:n.x+n.w/2,moved:false};S.setPointerCapture(e.pointerId);e.preventDefault();return}
+  if(hd){drag={k:'link',from:+hd.dataset.id,p};S.setPointerCapture(e.pointerId);e.preventDefault();return}
+  if(nd){
+    const id=+nd.dataset.id,n=byId(id);
+    if(mode==='link'){
+      if(linkFrom==null){linkFrom=id;msg('再點要連到的那個圖形。')}
+      else{addEdge(linkFrom,id);linkFrom=null;msg('箭頭畫好了！可以繼續點下一組，畫完再按一次「畫箭頭」。')}
+      paint();return;
+    }
+    const now=Date.now();
+    if(lastTap.id===id&&now-lastTap.t<400){lastTap={id:0,t:0};edit(n);e.preventDefault();return}
+    lastTap={id,t:now};
+    const canMove=kind()==='flow'||kind()==='mind'||((kind()==='venn'||kind()==='venn3')&&n.t==='vitem')||(kind()==='tchart'&&n.t==='titem')||(kind()==='time'&&n.t==='tevent');
+    sel={k:'n',id};drag=canMove?{k:'move',n,ox:p.x-n.x,oy:p.y-n.y,moved:false}:null;
+    S.setPointerCapture(e.pointerId);paint();e.preventDefault();return;
+  }
+  if(eg){sel={k:'e',i:+eg.dataset.i};paint();msg('選到箭頭了，可以加上「是／否」，或刪除。');return}
+  sel=null;linkFrom=null;paint();
+  drag={k:'pan',x:e.clientX,y:e.clientY,l:wrap.scrollLeft,t:wrap.scrollTop};S.setPointerCapture(e.pointerId);
+});
+S.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(drag.k==='pan'){wrap.scrollLeft=drag.l-(e.clientX-drag.x);wrap.scrollTop=drag.t-(e.clientY-drag.y);return}
+  const p=pt(e);
+  if(drag.k==='size'){const n=drag.n;if(!drag.moved){push();drag.moved=true}
+    const min=n.t==='choice'?160:100;let w=drag.side>0?p.x-drag.L:drag.R-p.x;
+    w=snapOn?Math.round((w+20)/60)*60-20:Math.round(w);w=Math.min(1600,Math.max(min,w));
+    n.w=w;n.x=drag.side>0?drag.L+w/2:drag.R-w/2;paint();
+    const lab=snapOn?((w+20)/60)+' 格':w+'';
+    S.insertAdjacentHTML('beforeend',`<rect x="${n.x-36}" y="${n.y-n.h/2-36}" width="72" height="26" rx="13" fill="${ACC}"/><text x="${n.x}" y="${n.y-n.h/2-23}" font-family="${FF}" font-size="15" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">寬 ${lab}</text>`);return}
+  if(drag.k==='move'){const n=drag.n;
+    if(!drag.moved){if(Math.hypot(p.x-n.x-drag.ox,p.y-n.y-drag.oy)<3)return;push();drag.moved=true}
+    n.x=Math.min(W-n.w/2,Math.max(n.w/2,p.x-drag.ox));n.y=Math.min(H-n.h/2,Math.max(n.h/2,p.y-drag.oy));snapNode(n);paint();
+  }else{
+    const n=byId(drag.from);paint();
+    if(n)S.insertAdjacentHTML('beforeend',`<line x1="${n.x}" y1="${n.y+n.h/2+18}" x2="${p.x}" y2="${p.y}" stroke="${ACC}" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#ar2)"/>`);
+  }
+});
+function endDrag(e){
+  if(!drag)return;
+  if(drag.k==='link'){const t=nodeAt(pt(e));if(t&&t.id!==drag.from){addEdge(drag.from,t.id);msg('箭頭畫好了！')}}
+  if(drag.k==='size'&&drag.moved&&kind()==='mind')relayoutMind();
+  if(drag.k==='move'&&drag.moved)dropItem(drag.n);
+  if((drag.k==='move'||drag.k==='size')&&drag.moved)save();
+  drag=null;paint();
+}
+S.addEventListener('pointerup',endDrag);S.addEventListener('pointercancel',endDrag);
+
+document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()=>{commit();add(b.dataset.add)}));
+document.getElementById('bLoop').addEventListener('click',()=>{
+  commit();if(mode)setLink(false);
+  add('loop');const lp=byId(sel.id);
+  add('step');undo.pop();const body=byId(sel.id);body.text='要重複做的事';
+  addEdge(body.id,lp.id,true);sel={k:'n',id:lp.id};save();paint();
+  msg('迴圈放好了！雙擊六角形改次數，雙擊下面的方塊改要做的事。選取六角形再加步驟，就會從「做完」接出去。');
+});
+const gCol=document.getElementById('gCol');
+gCol.insertAdjacentHTML('beforeend',SWATCH.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="顏色 ${c}"></button>`).join(''));
+gCol.addEventListener('click',e=>{const b=e.target.closest('[data-c]'),n=sel&&sel.k==='n'&&byId(sel.id);if(!b||!n)return;push();n.c=b.dataset.c;save();paint()});
+document.getElementById('gLab').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b||!sel||sel.k!=='e')return;push();st.edges[sel.i].l=b.dataset.l;save();paint()});
+const bLink=document.getElementById('bLink');
+function setLink(on){mode=on?'link':null;linkFrom=null;bLink.setAttribute('aria-pressed',on);if(on)sel=null;paint();msg(on?'畫箭頭：先點「從哪裡出發」的圖形。':'')}
+bLink.addEventListener('click',()=>setLink(mode!=='link'));
+document.getElementById('bEdit').addEventListener('click',()=>{const n=sel&&sel.k==='n'&&byId(sel.id);if(n)edit(n)});
+document.getElementById('bDel').addEventListener('click',del);
+function doUndo(){if(!undo.length)return;st=JSON.parse(undo.pop());sel=null;linkFrom=null;save();paint();msg('復原了。')}
+document.getElementById('bUndo').addEventListener('click',doUndo);
+
+const dNew=document.getElementById('dNew'),dPng=document.getElementById('dPng'),out=document.getElementById('out'),cpm=document.getElementById('cpm');
+document.getElementById('bNew').addEventListener('click',()=>dNew.showModal());
+document.getElementById('bNo').addEventListener('click',()=>dNew.close());
+function template(k){
+  const N=[],E=[];let id=0;
+  const mk=(t,text,x,y,w,c)=>{const n={id:++id,t,x,y,w:w||SIZE[t][0],h:SIZE[t][1],text,c:c||COL[t]};N.push(n);return n};
+  if(k==='mind'){const r=mk('mroot','中心主題',600,300);['想法一','想法二','想法三','想法四'].forEach((t,i)=>{const n=mk('mnode',t,600,300,0,PAL[i]);E.push({a:r.id,b:n.id,l:''})})}
+  else if(k==='fish'){const h=mk('fhead','問題是什麼？',0,0);['人','東西','方法','環境'].forEach((t,i)=>{const c=mk('fcat',t,0,0,0,PAL[i]);E.push({a:h.id,b:c.id,l:''});const z=mk('fcause','原因',0,0);E.push({a:c.id,b:z.id,l:''})})}
+  else if(k==='w5h1'){mk('step','主題：雙擊輸入主題',0,0,1068,'#ffd166');[['Who 誰？','誰參與？誰負責？'],['What 什麼？','發生什麼事？要做什麼？'],['When 什麼時候？','什麼時間？多久？'],['Where 在哪裡？','在什麼地方？'],['Why 為什麼？','為什麼要這樣做？'],['How 怎麼做？','用什麼方法？步驟是什麼？']].forEach(([q,h],i)=>mk('card',q+'\n'+h,0,0,340,PAL[i]))}
+  else if(k==='kwl'){mk('step','主題：雙擊輸入主題',0,0,1068,'#ffd166');[['K 我已經知道的','1.\n2.\n3.'],['W 我想知道的','1.\n2.\n3.'],['L 我學到的','1.\n2.\n3.']].forEach(([q,h],i)=>mk('card',q+'\n'+h,0,0,340,PAL[i]))}
+  else if(k==='venn'){mk('step','比較：雙擊輸入要比較的主題',0,0,800,'#ffd166');const A=mk('vtitle','A：雙擊改名稱',0,0,240,'#8ecae6');A.r='a';const B=mk('vtitle','B：雙擊改名稱',0,0,240,'#f7a6c4');B.r='b';
+    [['a','只有 A 有的'],['ab','兩個都有的'],['b','只有 B 有的']].forEach(([r,t])=>{mk('vitem',t,0,0).r=r})}
+  else if(k==='venn3'){mk('step','比較：雙擊輸入要比較的主題',0,0,800,'#ffd166');[['a','A：雙擊改名稱','#8ecae6'],['b','B：雙擊改名稱','#f7a6c4'],['c','C：雙擊改名稱','#b9e4a8']].forEach(([q,t,c])=>{mk('vtitle',t,0,0,240,c).r=q});
+    [['a','只有 A'],['b','只有 B'],['c','只有 C'],['ab','A、B 都有'],['ac','A、C 都有'],['bc','B、C 都有'],['abc','三個都有']].forEach(([q,t])=>{mk('vitem',t,0,0).r=q})}
+  else if(k==='tchart'){mk('step','主題：雙擊輸入',0,0,920,'#ffd166');const L=mk('thead','優點',0,0,420,'#b9e4a8');L.r='l';const R=mk('thead','缺點',0,0,420,'#f7a6c4');R.r='r';
+    ['l','l','r','r'].forEach(r=>{mk('titem','雙擊輸入',0,0).r=r})}
+  else if(k==='time'){mk('step','主題：雙擊輸入',0,0,800,'#ffd166');[['第一階段','發生了什麼事？'],['第二階段','發生了什麼事？'],['第三階段','發生了什麼事？'],['第四階段','發生了什麼事？']].forEach(([a,b],i)=>mk('tevent',a+'\n'+b,0,0,220,PAL[i]))}
+  else if(k==='qczh'){mk('step','題目：雙擊輸入',0,0,1368,'#ffd166');[['起 開頭','人物、時間、地點，故事怎麼開始？'],['承 發展','事情怎麼慢慢發展？'],['轉 轉折','發生了什麼意外或改變？'],['合 結局','最後的結果和感想是什麼？']].forEach(([q,h],i)=>mk('card',q+'\n'+h,0,0,300,PAL[i]))}
+  else if(k==='f4'){mk('step','主題：雙擊輸入活動或經驗',0,0,944,'#ffd166');[['Facts 事實','發生了什麼事？我做了什麼？'],['Feelings 感受','我當時的心情？印象最深的是什麼？'],['Findings 發現','我學到了什麼？為什麼會這樣？'],['Future 未來','下次我會怎麼做？可以用在哪裡？']].forEach(([q,h],i)=>mk('card',q+'\n'+h,0,0,460,PAL[i]))}
+  else{mk('start','開始',310,70,220)}
+  return {kind:KINDS[k]?k:'flow',nodes:N,edges:E};
+}
+const TIPS={flow:'新的流程圖！選取一個圖形再按「步驟」，會自動接在下面。',mind:'心智圖：點一個主題，按「加子主題」（Tab）或「加同層主題」（Enter）。雙擊可以改字。',fish:'魚骨圖：右邊的魚頭寫問題，大魚骨是原因的類別。點一個類別，再按「加原因」。',w5h1:'5W1H：雙擊每張卡片，寫下你的答案。',kwl:'KWL：雙擊每張卡片，寫下你知道的、想知道的、學到的。',venn3:'三圈文氏圖：上方按鈕可以把項目加到任何一個區域，也可以直接把項目拖到想放的位置。',venn:'文氏圖：左右兩個圈各寫一個主題。按上方按鈕加入項目，也可以把項目拖到別的區域。',tchart:'T 圖：左欄寫優點、右欄寫缺點（標題可以雙擊改）。項目可以拖到另一欄。',time:'時間軸：雙擊事件卡片，第一行寫時間，下面寫發生的事。拖曳卡片可以調整順序。',qczh:'起承轉合：照著起、承、轉、合的順序，雙擊卡片寫下故事的每一段。',f4:'4F 思考：依照事實 → 感受 → 發現 → 未來的順序，雙擊每張卡片寫下你的想法。'};
+document.querySelectorAll('[data-kind]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.kind;push();st=template(k);nid=Math.max(0,...st.nodes.map(n=>n.id))+1;sel=null;linkFrom=null;if(mode)setLink(false);
+  if(k==='mind'){draw(true);const pos=mindPos();st.nodes.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}})}
+  save();Z=1;zLab.textContent='100%';paint();dNew.close();wrap.scrollTo(0,0);msg(TIPS[k]);
+}));
+FC.chooser=()=>dNew.showModal();
+function relayoutMind(){draw(true);const pos=mindPos();st.nodes.forEach(n=>{if(pos[n.id]){n.x=pos[n.id].x;n.y=pos[n.id].y}})}
+function mindPos(){
+  const root=st.nodes.find(n=>n.t==='mroot');if(!root)return layout();
+  const pos={},GX=60,GY=16;
+  const sh=n=>{const k=kidsOf(n.id);n._s=k.length?Math.max(n.h,k.reduce((s,c)=>s+sh(c),0)+GY*(k.length-1)):n.h;return n._s};
+  const place=(n,x,top,dir)=>{pos[n.id]={x,y:top+n._s/2};const k=kidsOf(n.id),tot=k.reduce((s,c)=>s+c._s,0)+GY*Math.max(0,k.length-1);let y=top+(n._s-tot)/2;
+    k.forEach(c=>{place(c,x+dir*(n.w/2+GX+c.w/2),y,dir);y+=c._s+GY})};
+  const k=kidsOf(root.id);k.forEach(sh);const half=Math.ceil(k.length/2),R=k.slice(0,half),Lf=k.slice(half);
+  const hh=a=>a.reduce((s,c)=>s+c._s,0)+GY*Math.max(0,a.length-1),hR=hh(R),hL=hh(Lf),H0=Math.max(hR,hL,root.h);
+  pos[root.id]={x:0,y:H0/2};
+  let y=(H0-hR)/2;R.forEach(c=>{place(c,root.w/2+GX+c.w/2,y,1);y+=c._s+GY});
+  y=(H0-hL)/2;Lf.forEach(c=>{place(c,-(root.w/2+GX+c.w/2),y,-1);y+=c._s+GY});
+  let mx=1e9,my=1e9;for(const id in pos){const n=byId(+id);mx=Math.min(mx,pos[id].x-n.w/2);my=Math.min(my,pos[id].y-n.h/2)}
+  for(const id in pos){pos[id].x+=80-mx;pos[id].y+=60-my}
+  return pos;
+}
+function mindAdd(sib){
+  commit();if(mode)setLink(false);
+  const s=(sel&&sel.k==='n'&&byId(sel.id))||st.nodes.find(n=>n.t==='mroot');if(!s){msg('先點一個主題。');return}
+  const p=(sib&&parentOf(s.id))||s;push();
+  const c=p.t==='mroot'?PAL[kidsOf(p.id).length%PAL.length]:p.c;
+  const n={id:nid++,t:'mnode',x:p.x,y:p.y,w:SIZE.mnode[0],h:SIZE.mnode[1],text:NAMES.mnode,c};
+  st.nodes.push(n);st.edges.push({a:p.id,b:n.id,l:''});relayoutMind();save();edit(n);
+  msg('打完字按 Enter 完成。再按 Enter 加同層主題，按 Tab 加子主題。');
+}
+function fishAdd(cause){
+  commit();const head=st.nodes.find(n=>n.t==='fhead');if(!head){msg('這張圖沒有魚頭，請按「新的一張」重新選魚骨圖。');return}
+  const s=sel&&sel.k==='n'&&byId(sel.id);let p=head;
+  if(cause){if(!s||s.t==='fhead'){msg('先點一個類別（彩色方塊），再按「加原因」。');return}p=s.t==='fcat'?s:parentOf(s.id)}
+  if(!p)return;push();const t=cause?'fcause':'fcat';
+  const n={id:nid++,t,x:0,y:0,w:SIZE[t][0],h:SIZE[t][1],text:NAMES[t],c:cause?'#ffffff':PAL[kidsOf(head.id).length%PAL.length]};
+  st.nodes.push(n);st.edges.push({a:p.id,b:n.id,l:''});save();edit(n);
+}
+function cardAdd(){commit();push();const n={id:nid++,t:'card',x:0,y:0,w:340,h:140,text:NAMES.card,c:PAL[st.nodes.filter(n=>n.t==='card').length%PAL.length]};st.nodes.push(n);save();edit(n);
+  wrap.scrollTo({top:Math.max(0,(n.y-200)*Z),behavior:'smooth'})}
+document.getElementById('mChild').addEventListener('click',()=>mindAdd(false));
+document.getElementById('mSib').addEventListener('click',()=>mindAdd(true));
+document.getElementById('fCat').addEventListener('click',()=>fishAdd(false));
+document.getElementById('fCause').addEventListener('click',()=>fishAdd(true));
+document.getElementById('cAdd').addEventListener('click',cardAdd);
+function itemAdd(t,r,after){
+  commit();if(mode)setLink(false);push();
+  const n={id:nid++,t,x:0,y:0,w:SIZE[t][0],h:SIZE[t][1],text:NAMES[t],c:t==='tevent'?PAL[st.nodes.filter(m=>m.t==='tevent').length%PAL.length]:COL[t]};if(r)n.r=r;
+  const i=after?st.nodes.indexOf(after):-1;if(i>=0)st.nodes.splice(i+1,0,n);else st.nodes.push(n);
+  save();edit(n);
+}
+function dropItem(n){
+  const k=kind();
+  if(k==='venn'&&st._v){const {c1,c2,cy,R}=st._v,inA=Math.hypot(n.x-c1,n.y-cy)<R,inB=Math.hypot(n.x-c2,n.y-cy)<R;
+    n.r=inA&&inB?'ab':inA?'a':inB?'b':(Math.abs(n.x-c1)<Math.abs(n.x-c2)?'a':'b')}
+  else if(k==='venn3'&&st._v3){const {C,R}=st._v3;let rr=['a','b','c'].filter(q=>Math.hypot(n.x-C[q][0],n.y-C[q][1])<R).join('');
+    if(!rr)rr=['a','b','c'].sort((p,q)=>Math.hypot(n.x-C[p][0],n.y-C[p][1])-Math.hypot(n.x-C[q][0],n.y-C[q][1]))[0];n.r=rr}
+  else if(k==='tchart'&&st._t)n.r=n.x<st._t.mx?'l':'r';
+  else if(k!=='time')return;
+  const same=m=>m!==n&&m.t===n.t&&(k==='time'||(m.r||'')===(n.r||'')),key=m=>k==='time'?m.x:m.y;
+  st.nodes.splice(st.nodes.indexOf(n),1);
+  const before=st.nodes.find(m=>same(m)&&key(m)>key(n));
+  if(before)st.nodes.splice(st.nodes.indexOf(before),0,n);else{let last=-1;st.nodes.forEach((m,i)=>{if(same(m))last=i});st.nodes.splice(last>=0?last+1:st.nodes.length,0,n)}
+}
+document.querySelectorAll('.v3').forEach(b=>b.addEventListener('click',()=>itemAdd('vitem',b.dataset.r)));
+document.getElementById('vA').addEventListener('click',()=>itemAdd('vitem','a'));
+document.getElementById('vAB').addEventListener('click',()=>itemAdd('vitem','ab'));
+document.getElementById('vB').addEventListener('click',()=>itemAdd('vitem','b'));
+document.getElementById('tL').addEventListener('click',()=>itemAdd('titem','l'));
+document.getElementById('tR').addEventListener('click',()=>itemAdd('titem','r'));
+document.getElementById('eAdd').addEventListener('click',()=>{const s=sel&&sel.k==='n'&&byId(sel.id);itemAdd('tevent',null,s&&s.t==='tevent'?s:null)});
+document.getElementById('bClose').addEventListener('click',()=>dPng.close());
+document.getElementById('bPng').addEventListener('click',()=>{
+  commit();if(!st.nodes.length){msg('畫布是空的，先畫一些東西吧！');return}
+  draw(true);const pad=56;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  st.nodes.forEach(n=>{x0=Math.min(x0,n.x-n.w/2);y0=Math.min(y0,n.y-n.h/2);x1=Math.max(x1,n.x+n.w/2);y1=Math.max(y1,n.y+n.h/2)});if(kind()==='venn'&&st._v){const v=st._v;x0=Math.min(x0,v.c1-v.R);x1=Math.max(x1,v.c2+v.R);y1=Math.max(y1,v.cy+v.R)}if(kind()==='venn3'&&st._v3){const {C,R}=st._v3;x0=Math.min(x0,C.a[0]-R);x1=Math.max(x1,C.b[0]+R);y1=Math.max(y1,C.c[1]+R+70)}
+  x0-=pad;y0-=pad;const w=x1-x0+pad,h=y1-y0+pad;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x0} ${y0} ${w} ${h}">${DEFS}</defs><rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#fff"/>${draw(true)}</svg>`;
+  const img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d');g.scale(2,2);g.drawImage(img,0,0);
+    out.src=c.toDataURL('image/png');pngBlob=null;try{c.toBlob(b=>{pngBlob=b},'image/png')}catch(err){}cpm.textContent='';dPng.showModal()};
+  img.onerror=()=>msg('圖片做不出來，請改用截圖。');
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+});
+document.getElementById('bCopy').addEventListener('click',async()=>{
+  try{if(!pngBlob||!window.ClipboardItem)throw 0;await navigator.clipboard.write([new ClipboardItem({'image/png':pngBlob})]);cpm.textContent='已複製！可以貼到簡報或文件裡。'}
+  catch(err){cpm.textContent='這裡不能直接複製，請在圖片上按右鍵選「複製圖片」。'}
+});
+document.addEventListener('keydown',e=>{
+  if(e.target===ed||document.querySelector('dialog[open]')||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
+  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();del()}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();doUndo()}
+  else if(e.key==='Escape'){if(mode)setLink(false);else{sel=null;paint()}}
+  else if(e.key==='Tab'&&kind()==='mind'){e.preventDefault();mindAdd(false)}
+  else if(e.key==='Enter'&&kind()==='mind'&&sel&&sel.k==='n'){e.preventDefault();mindAdd(true)}
+  else if(e.key==='Enter'&&sel&&sel.k==='n'){const n=byId(sel.id);if(n){e.preventDefault();edit(n)}}
+});
+function layout(){
+  const N=st.nodes,ids=N.map(n=>n.id),out={},inc={};
+  ids.forEach(id=>{out[id]=[];inc[id]=[]});
+  st.edges.forEach(e=>{if(out[e.a]&&inc[e.b]){out[e.a].push(e);inc[e.b].push(e)}});
+  // 找出往回走的箭頭（迴圈），排版時先不算它們
+  const state={},back=new Set(),order=[];
+  const roots=[...N.filter(n=>n.t==='start'&&!inc[n.id].length),...N.filter(n=>!inc[n.id].length),...N];
+  const rank=l=>l==='否'||l==='做完'?1:0;
+  function dfs(id){state[id]=1;order.push(id);
+    [...out[id]].sort((a,b)=>rank(a.l)-rank(b.l)).forEach(e=>{if(state[e.b]===1)back.add(e);else if(!state[e.b])dfs(e.b)});state[id]=2}
+  roots.forEach(n=>{if(!state[n.id])dfs(n.id)});
+  // 每個圖形放在第幾層（最長路徑）
+  const lay={};ids.forEach(id=>lay[id]=0);
+  let changed=true,guard=0;
+  while(changed&&guard++<N.length+2){changed=false;
+    st.edges.forEach(e=>{if(back.has(e)||lay[e.a]===undefined||lay[e.b]===undefined)return;if(lay[e.b]<lay[e.a]+1){lay[e.b]=lay[e.a]+1;changed=true}})}
+  const layers=[];order.forEach(id=>{(layers[lay[id]]=layers[lay[id]]||[]).push(id)});
+  const pos={},GAP=70,VG=58;let y=40;
+  layers.forEach(L=>{if(!L)return;
+    const want=L.map((id,k)=>{
+      const ps=inc[id].filter(e=>!back.has(e)&&pos[e.a]);
+      if(!ps.length)return {id,x:400+k*260,k};
+      const p=ps[0].a,sib=out[p].filter(e=>!back.has(e)&&lay[e.b]===lay[id]).sort((a,b)=>rank(a.l)-rank(b.l)).map(e=>e.b);
+      const i=Math.max(0,sib.indexOf(id)),bx=ps.reduce((s,e)=>s+pos[e.a].x,0)/ps.length;
+      return {id,x:(ps.length>1?bx:pos[p].x)+i*(byId(id).w+GAP),k};
+    }).sort((a,b)=>a.x-b.x||a.k-b.k);
+    for(let i=1;i<want.length;i++){const A=byId(want[i-1].id),B=byId(want[i].id),min=want[i-1].x+(A.w+B.w)/2+GAP;if(want[i].x<min)want[i].x=min}
+    const hMax=Math.max(...L.map(id=>byId(id).h));
+    want.forEach(w=>{pos[w.id]={x:w.x,y:y+hMax/2}});y+=hMax+VG;
+  });
+  const minX=Math.min(...N.map(n=>pos[n.id].x-n.w/2));
+  ids.forEach(id=>{pos[id].x+=60-minX;const n=byId(id);if(snapOn){const q={x:pos[id].x,y:pos[id].y,w:n.w,h:n.h};snapNode(q);pos[id]={x:q.x,y:q.y}}});
+  return pos;
+}
+let anim=0;
+function tidy(){
+  commit();if(!st.nodes.length){msg('畫布是空的，先畫一些東西吧！');return}
+  if(mode)setLink(false);
+  draw(true);push();
+  const pos=kind()==='mind'?mindPos():layout(),from={};st.nodes.forEach(n=>from[n.id]={x:n.x,y:n.y});
+  const t0=performance.now(),D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:420,me=++anim;
+  (function step(now){if(me!==anim)return;const k=D?Math.min(1,(now-t0)/D):1,e=1-Math.pow(1-k,3);
+    st.nodes.forEach(n=>{const a=from[n.id],b=pos[n.id];if(!b)return;n.x=a.x+(b.x-a.x)*e;n.y=a.y+(b.y-a.y)*e});
+    paint();if(k<1)requestAnimationFrame(step);else{save();wrap.scrollTo({left:0,top:0,behavior:'smooth'})}})(t0);
+  msg('排好了！不喜歡可以按「復原」。');
+}
+document.getElementById('bTidy').addEventListener('click',tidy);
+function dup(src){
+  if(!src){msg('先點一個方塊，再按「複製」。');return}
+  commit();push();const n={id:nid++,t:src.t,x:src.x+src.w+20,y:src.y,w:src.w,h:src.h,text:src.text,c:src.c};
+  snapNode(n);let g=0;while(busy(n.x,n.y,n.w,n.h)&&g++<30){n.x+=n.w+20;if(n.x+n.w/2>W){n.x=src.x;n.y+=n.h+40}snapNode(n)}
+  n.x=Math.min(W-n.w/2,n.x);n.y=Math.min(H-n.h/2,n.y);
+  st.nodes.push(n);sel={k:'n',id:n.id};save();paint();msg('複製好了！新的方塊在旁邊，寬度、顏色、文字都一樣。');
+}
+const selNode=()=>sel&&sel.k==='n'&&byId(sel.id);
+document.getElementById('bDup').addEventListener('click',()=>dup(selNode()));
+const bSnap=document.getElementById('bSnap');
+bSnap.addEventListener('click',()=>{snapOn=!snapOn;bSnap.setAttribute('aria-pressed',snapOn);msg(snapOn?'對齊格線：開。方塊會貼齊格線，寬度一格一格變。':'對齊格線：關。可以自由移動和調寬度。')});
+document.addEventListener('keydown',e=>{
+  if(e.target===ed||document.querySelector('dialog[open]')||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT'||!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();
+  if(k==='d'){e.preventDefault();dup(selNode())}
+  else if(k==='c'&&selNode()){clipN={...selNode()}}
+  else if(k==='v'&&clipN){e.preventDefault();dup(byId(clipN.id)||clipN)}
+});
+function pack(){return {kind:kind(),nodes:st.nodes.map(({id,t,x,y,w,h,text,c,r})=>r?{id,t,x,y,w,h,text,c,r}:{id,t,x,y,w,h,text,c}),edges:st.edges.map(({a,b,l})=>({a,b,l}))}}
+const TYPES={start:'start',end:'start',terminal:'start',開始:'start',結束:'start',step:'step',process:'step',步驟:'step',label:'step',choice:'choice',decision:'choice',判斷:'choice',io:'io',input:'io',output:'io',輸入:'io',輸出:'io',loop:'loop',迴圈:'loop',mroot:'mroot',mnode:'mnode',fhead:'fhead',fcat:'fcat',fcause:'fcause',card:'card',vtitle:'vtitle',vitem:'vitem',thead:'thead',titem:'titem',tevent:'tevent'};
+function normalize(v){
+  if(typeof v==='string')v=JSON.parse(v);
+  if(!v||!Array.isArray(v.nodes))throw new Error('bad');
+  const map=new Map();let need=false;
+  const nodes=v.nodes.filter(n=>n&&typeof n==='object').map((n,i)=>{
+    const t=TYPES[String(n.t??n.type??'step').toLowerCase()]||TYPES[n.t??n.type]||'step',id=i+1;
+    map.set(String(n.id??id),id);
+    let x=Number(n.x),y=Number(n.y);if(n.x==null||n.y==null||!isFinite(x)||!isFinite(y)){need=true;x=300;y=70+i*110}
+    const c=n.c??n.color;
+    const rr=['a','ab','b','c','ac','bc','abc','l','r'].includes(n.r)?n.r:undefined;
+    return {...(rr?{r:rr}:{}),id,t,x,y,w:Math.min(1600,Math.max(80,+n.w||+n.width||SIZE[t][0])),h:+n.h||SIZE[t][1],text:String(n.text??n.label??'').slice(0,200),c:/^#[0-9a-f]{6}$/i.test(c)?c:COL[t]};
+  });
+  const edges=(Array.isArray(v.edges)?v.edges:[]).filter(e=>e&&typeof e==='object').map(e=>({a:map.get(String(e.a??e.from)),b:map.get(String(e.b??e.to)),l:String(e.l??e.label??'').slice(0,10)})).filter(e=>e.a&&e.b&&e.a!==e.b);
+  return {kind:KINDS[v.kind]?v.kind:'flow',nodes,edges,need};
+}
+FC.thumb=v=>{
+  const keep=st,ks=sel,kl=linkFrom;
+  try{st=normalize(v);sel=null;linkFrom=null;if(!st.nodes.length)return '';
+    const body=draw(true),pad=50;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    st.nodes.forEach(n=>{x0=Math.min(x0,n.x-n.w/2);y0=Math.min(y0,n.y-n.h/2);x1=Math.max(x1,n.x+n.w/2);y1=Math.max(y1,n.y+n.h/2)});if(kind()==='venn'&&st._v){const v=st._v;x0=Math.min(x0,v.c1-v.R);x1=Math.max(x1,v.c2+v.R);y1=Math.max(y1,v.cy+v.R)}if(kind()==='venn3'&&st._v3){const {C,R}=st._v3;x0=Math.min(x0,C.a[0]-R);x1=Math.max(x1,C.b[0]+R);y1=Math.max(y1,C.c[1]+R+70)}
+    x0-=pad;y0-=pad;const w=x1-x0+pad,h=y1-y0+pad;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" preserveAspectRatio="xMidYMid meet">${body}</svg>`;
+  }catch(e){return ''}finally{st=keep;sel=ks;linkFrom=kl}
+};
+function setState(v,quiet){
+  const r=normalize(v);
+  st={kind:r.kind,nodes:r.nodes,edges:r.edges};if(!r.nodes.length)st.blank=true;
+  nid=Math.max(0,...r.nodes.map(n=>n.id))+1;sel=null;linkFrom=null;save(quiet);paint();
+  if((r.need&&r.nodes.length&&r.kind==='flow')||(r.kind==='mind'&&r.need))tidy();
+}
+FC.get=pack;FC.set=(v,quiet)=>{undo=[];setState(v,quiet)};FC.msg=msg;FC.paint=paint;
+function toCode(){const b=new TextEncoder().encode(JSON.stringify(pack()));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return 'FLOW1:'+btoa(s)}
+function fromCode(c){c=String(c).trim();const j=c.indexOf('{'),k=c.lastIndexOf('}');
+  if(!/^FLOW1:/.test(c.replace(/\s+/g,''))&&j>=0&&k>j)return JSON.parse(c.slice(j,k+1));
+  c=c.replace(/\s+/g,'');if(c.startsWith('FLOW1:'))c=c.slice(6);const bin=atob(c),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return JSON.parse(new TextDecoder().decode(b))}
+const dCode=document.getElementById('dCode'),dOpen=document.getElementById('dOpen'),codeOut=document.getElementById('codeOut'),codeIn=document.getElementById('codeIn');
+document.getElementById('bCode').addEventListener('click',()=>{commit();if(!st.nodes.length){msg('畫布是空的，先畫一些東西吧！');return}codeOut.value=toCode();document.getElementById('codeMsg').textContent='';dCode.showModal();codeOut.select()});
+document.getElementById('bCodeCopy').addEventListener('click',async()=>{const m=document.getElementById('codeMsg');try{await navigator.clipboard.writeText(codeOut.value);m.textContent='已複製！記得貼到別的地方保存。'}catch(e){codeOut.focus();codeOut.select();m.textContent='請按 Ctrl+C 複製上面選起來的作品碼。'}});
+document.getElementById('bCodeClose').addEventListener('click',()=>dCode.close());
+document.getElementById('bOpen').addEventListener('click',()=>{codeIn.value='';document.getElementById('openMsg').textContent='';dOpen.showModal()});
+document.getElementById('bOpenClose').addEventListener('click',()=>dOpen.close());
+document.getElementById('bOpenGo').addEventListener('click',()=>{
+  try{const v=fromCode(codeIn.value);push();setState(v);dOpen.close();wrap.scrollTo(0,0);msg('作品打開了！可以接著畫。')}
+  catch(e){document.getElementById('openMsg').textContent='這串作品碼打不開，請確認有沒有複製完整。'}
+});
+load();paint();
+}
+</script>
+</body></html>

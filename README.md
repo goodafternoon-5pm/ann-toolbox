@@ -1,1 +1,25 @@
-# ann-toolbox
+# Ann的百寶箱
+
+上課用的小工具合集。網站首頁：https://goodafternoon-5pm.github.io/ann-toolbox/
+
+## 新增工具
+1. 新增一個資料夾，把網頁存成裡面的 `index.html`
+2. 打開最外層的 `index.html`，在 `TOOLS` 清單複製一行、改成新工具的名稱和資料夾
+
+## 工具清單
+| 資料夾 | 工具 |
+|---|---|
+| word-game | 一字千金 |
+| zhuyin-draw | 類別注音抽抽樂 |
+| zhuyin-dash | 注音衝衝衝 |
+| place-value-swap | 位值換換樂 |
+| place-value-blocks | 位值積木闖關 |
+| paper-cut | 剪紙魔法教室 |
+| paper-cut-pencil | 剪紙魔法教室（鉛筆版） |
+| ubongo-score | 烏邦果計分板 |
+| no-thanks | No Thanks! 不用了，謝謝 |
+| question-cards | 拉近距離的問題卡 |
+| diagram-painter | 圖解小畫家 |
+| blog-generator | 課程網誌產生器 |
+
+不要放進這裡的東西：學生姓名與資料、試算表或雲端硬碟的 ID、密碼。
