@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>一叫高下ㄅㄆㄇ</title>
+<meta name="claude:search" content="仿綜藝節目的注音推理對戰遊戲：每人一個看不到的詞，各組輪流叫注音或聲調，大家牌上的符號一起翻開，再猜出別組隊員的詞把他淘汰。每次限時，可用電腦鍵盤的注音位置叫牌。題目來自百寶箱共用題庫，可選綜合題庫的類別或課本的課次。可愛新粗獷風，附背景音樂和音效。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* ===== 可愛風新粗獷主義（Cute Neo-Brutalism）=====
+   版面：上方標題列＋模式切換，中間是題目舞台（類別標籤、注音牌、計時、答案欄、按鈕），下方是各組計分卡。
+   顏色全部用下面的 CSS 變數，要換色改這裡就好。 */
+:root {
+  --bg: #E3EEFB;
+  --star-gold: #F7D56A;
+  --star-white: #FFFFFF;
+  --star-pink: #F9C6D4;
+  --ink: #5A4234;        /* 文字、描邊、陰影 */
+  --ink-soft: #8A7260;   /* 次要文字 */
+  --pick-blue: #C9DDF7;
+  --pick-cream: #FBE49A;
+  --pick-mint: #CDEFD9;
+  --pick-peach: #FDD5BE;
+  --pick-aqua: #C4E8EE;
+  --accent-pink: #F08CA8;
+  --highlight: #F9D86B;
+  --tile: var(--highlight); /* 舊程式會用到 */
+  --font: "jf-openhuninn", "Zen Maru Gothic", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; font-family: var(--font); color: var(--ink); font-weight: 700;
+  /* 散落的小星星（金、白、粉） */
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cdefs%3E%3Cpolygon id='s' points='0,-8 2.4,-2.5 7.6,-2.5 3.5,1 5,6.5 0,3.2 -5,6.5 -3.5,1 -7.6,-2.5 -2.4,-2.5'/%3E%3C/defs%3E%3Cuse href='%23s' fill='%23F7D56A' transform='translate(30 40) scale(1.2)'/%3E%3Cuse href='%23s' fill='%23FFFFFF' transform='translate(150 24) scale(.8)'/%3E%3Cuse href='%23s' fill='%23F9C6D4' transform='translate(220 110) scale(1)'/%3E%3Cuse href='%23s' fill='%23FFFFFF' transform='translate(80 150) scale(.6)'/%3E%3Cuse href='%23s' fill='%23F7D56A' transform='translate(190 210) scale(.7)'/%3E%3Cuse href='%23s' fill='%23F9C6D4' transform='translate(40 230) scale(.6)'/%3E%3Ccircle cx='120' cy='90' r='2.5' fill='%23FFFFFF'/%3E%3Ccircle cx='250' cy='200' r='2' fill='%23F7D56A'/%3E%3C/svg%3E") repeat;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+#gameA, #gameB { max-width: none; width: 100%; }
+#gameA[hidden], #gameB[hidden] { display: none; }
+
+/* 標題列 */
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.logo { font-weight: 900; font-size: clamp(40px, 6vw, 60px); line-height: 1.05; letter-spacing: .02em; }
+.logo span { color: var(--accent-pink); background: linear-gradient(transparent 60%, var(--highlight) 60%); padding: 0 4px; }
+.progress { color: var(--ink-soft); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 按鈕：膠囊形＋硬陰影，按下會往下沉 */
+button {
+  font: inherit; font-weight: 900; font-size: 18px; cursor: pointer; color: var(--ink);
+  background: #fff; border: 3px solid var(--ink); border-radius: 999px;
+  padding: 10px 20px; min-height: 48px; box-shadow: 0 4px 0 var(--ink);
+  transition: transform .06s, box-shadow .06s;
+}
+button:hover { background: #FFFBEF; }
+button:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
+button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent-pink); outline-offset: 3px; }
+button.primary { background: var(--pick-cream); }
+button.hot { background: var(--accent-pink); color: #fff; }
+button.snd { padding: 8px 16px; font-size: 17px; }
+button.snd[aria-pressed="false"] { border-style: dashed; color: var(--ink-soft); box-shadow: none; }
+button.snd[aria-pressed="true"] { background: var(--pick-mint); }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button[aria-selected="true"] { background: var(--pick-blue); }
+.tabs button[aria-selected="false"] { border-style: dashed; box-shadow: none; }
+
+/* 卡片：白底、粗框、圓角、硬陰影 */
+.setup, .stage, .bbar, .kb, .guess, .tcol {
+  background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink);
+}
+.setup { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field > .lbl, .lbl2 { font-weight: 900; font-size: 20px; color: var(--ink); }
+.lbl2 { font-size: 17px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.chip span { display: inline-block; padding: 8px 16px; border-radius: 999px; border: 3px dashed var(--ink); background: #fff; font-size: 18px; }
+.chip input:checked + span { background: var(--pick-mint); border-style: solid; box-shadow: 0 3px 0 var(--ink); }
+.chip input:focus-visible + span { outline: 3px solid var(--accent-pink); outline-offset: 2px; }
+.catwrap, .catgroup { display: flex; flex-direction: column; gap: 10px; }
+.catlab { align-self: flex-start; background: var(--accent-pink); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 2px 14px; font-size: 16px; }
+.num, select.num { width: 96px; font: inherit; font-size: 18px; padding: 8px 12px; border-radius: 16px; border: 3px solid var(--ink); background: #fff; color: var(--ink); min-height: 48px; }
+select.num { width: auto; }
+.setup p { margin: 0; color: var(--ink-soft); line-height: 1.7; max-width: 70ch; font-size: 17px; }
+.setup code { background: var(--pick-cream); padding: 1px 8px; border-radius: 8px; color: var(--ink); }
+textarea { width: 100%; min-height: 220px; font: 700 17px/1.8 var(--font); background: #FFFDF5; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; padding: 12px; resize: vertical; }
+.msg { color: #2E8A5A; min-height: 1.4em; font-size: 18px; }
+.msg.err { color: #C2456B; }
+
+/* 猜注音舞台 */
+.stage { padding: clamp(16px, 4vw, 36px); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+.cat { display: inline-flex; gap: 10px; align-items: center; font-weight: 900; font-size: clamp(22px, 3.2vw, 30px); padding: 6px 24px; border-radius: 999px; background: var(--accent-pink); color: #fff; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.cat small { font-size: .62em; background: #fff; color: var(--accent-pink); border-radius: 999px; padding: 0 10px; }
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(10px, 1.8vw, 20px); }
+.tile {
+  width: clamp(72px, 13vw, 150px); aspect-ratio: 3/4; max-width: 100%;
+  background: var(--pick-cream); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  box-shadow: 0 6px 0 var(--ink); animation: pop .4s cubic-bezier(.3,1.6,.5,1) both;
+}
+.tile .ini { font-weight: 900; font-size: clamp(40px, 8.5vw, 90px); line-height: 1; }
+.tile .full { font-weight: 900; font-size: clamp(14px, 2vw, 20px); min-height: 1.3em; color: var(--ink-soft); }
+.tile.hinted { background: #fff; }
+.tile.revealed { background: var(--pick-mint); }
+.tile .ch { font-weight: 900; font-size: clamp(34px, 7vw, 76px); line-height: 1; }
+@keyframes pop { from { transform: scale(.5) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.timer { font-weight: 900; font-size: clamp(30px, 5vw, 48px); font-variant-numeric: tabular-nums; min-width: 3.2em; padding: 2px 22px; background: var(--pick-blue); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 var(--ink); }
+.timer.urgent { background: var(--accent-pink); color: #fff; animation: wob .5s infinite; }
+.timer.done { background: var(--accent-pink); color: #fff; }
+@keyframes wob { 50% { transform: scale(1.08) rotate(-2deg); } }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.ansrow { display: flex; gap: 10px; width: 100%; max-width: 560px; }
+.ansin { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: clamp(22px, 3vw, 28px); padding: 8px 18px; min-height: 56px; border-radius: 999px; border: 3px solid var(--ink); background: #FFFDF5; color: var(--ink); text-align: center; box-shadow: inset 0 3px 0 rgba(90,66,52,.12); }
+.ansin::placeholder { color: var(--ink-soft); opacity: .7; }
+.ansmsg { min-height: 1.5em; font-weight: 900; font-size: clamp(20px, 2.6vw, 26px); }
+.ansmsg.ok { color: #2E8A5A; }
+.ansmsg.no { color: #C2456B; }
+.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-10px) rotate(-1deg); } 75% { transform: translateX(10px) rotate(1deg); } }
+.keys { color: var(--ink-soft); font-size: 15px; line-height: 1.7; max-width: 80ch; }
+
+/* 計分卡：每組一個顏色 */
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.team { background: var(--c); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+.team::before { content: attr(data-key); font-weight: 900; font-size: 15px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 0 7px; }
+.team input { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: 20px; background: transparent; border: 0; color: var(--ink); }
+.team .pts { font-weight: 900; font-size: 38px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.team button { padding: 0; width: 44px; min-height: 44px; font-size: 22px; }
+.team.lead { outline: 4px dashed var(--accent-pink); outline-offset: 4px; }
+.team.lead .pts::after { content: "★"; color: var(--accent-pink); font-size: .55em; vertical-align: super; }
+.team.bump { animation: bump .45s ease-out; }
+.team.bumpdown { animation: bumpdown .45s ease-out; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.08) rotate(-2deg); background: var(--highlight); } 100% { transform: scale(1); } }
+@keyframes bumpdown { 0% { background: var(--accent-pink); } }
+
+/* 一叫高下ㄅㄆㄇ */
+#gameB { gap: 14px; }
+.center { justify-content: center; }
+.bbar { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.rules summary { cursor: pointer; font-weight: 900; font-size: 17px; color: var(--accent-pink); }
+.note { color: var(--ink-soft); font-size: 16px; line-height: 1.7; margin: 6px 0 0; max-width: 75ch; }
+.bstatus { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 16px; text-align: center; }
+.round { color: var(--ink-soft); font-size: 17px; font-variant-numeric: tabular-nums; }
+.turn { font-weight: 900; font-size: clamp(22px, 3vw, 30px); background: var(--c, var(--highlight)); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 20px; box-shadow: 0 4px 0 var(--ink); }
+.bmsg { font-size: 18px; min-height: 1.4em; flex-basis: 100%; color: #2E8A5A; }
+.bmsg.err { color: #C2456B; }
+.bmain { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.guess { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; background: var(--pick-cream); }
+.guess-title { font-weight: 900; font-size: 18px; }
+.gin { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: 20px; padding: 8px 16px; min-height: 48px; border-radius: 999px; border: 3px solid var(--ink); background: #fff; color: var(--ink); }
+.teamsB { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.tcol { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 14px solid var(--c); }
+.tcol.active { box-shadow: 0 6px 0 var(--ink), 0 0 0 5px var(--c); transform: translateY(-2px); }
+.tcol.dead { opacity: .45; }
+.thead { display: flex; align-items: center; gap: 10px; }
+.thead input { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: 20px; background: transparent; border: 0; color: var(--ink); }
+.chances { display: flex; gap: 5px; }
+.chances span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; }
+.chances span.on { background: var(--accent-pink); }
+.pcard { background: #FFFDF5; border: 2px solid var(--ink); border-radius: 16px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pcard.now { background: var(--c); box-shadow: 0 3px 0 var(--ink); }
+.pcard.out { opacity: .55; }
+.pcard.out .plab::after { content: "　已淘汰"; color: #C2456B; }
+.ptop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 56px; }
+.plab { font-weight: 900; font-size: 15px; }
+.pcat { font-size: 12px; padding: 0 8px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); color: var(--ink-soft); }
+.word { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; flex: 1; min-width: 0; }
+.syl { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 2px; row-gap: 3px; }
+.cells { display: flex; flex-direction: column; gap: 2px; }
+.cell { width: 28px; height: 28px; border-radius: 8px; border: 2px dashed var(--ink-soft); background: #FDF6DA; display: grid; place-items: center; font-weight: 900; font-size: 18px; }
+.cell.open, .tcell.open { border: 2px solid var(--ink); background: var(--c, var(--pick-cream)); color: var(--ink); }
+.tcell { width: 18px; height: 28px; border-radius: 6px; border: 2px dashed var(--ink-soft); background: #FDF6DA; display: grid; place-items: center; font-weight: 900; font-size: 16px; }
+.hz { grid-column: 1 / -1; text-align: center; font-weight: 900; font-size: 18px; }
+.hbox { min-width: 46px; height: 46px; padding: 0 6px; border-radius: 12px; border: 2px solid var(--ink); background: #FDF6DA; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.hbox span { font-weight: 900; font-size: 18px; background: var(--c); border: 2px solid var(--ink); border-radius: 6px; padding: 0 3px; line-height: 1.2; }
+.hbox.empty::after { content: "？"; color: var(--ink-soft); font-weight: 900; font-size: 18px; }
+.gbtn { min-height: 36px; padding: 2px 14px; font-size: 15px; background: var(--accent-pink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+.kb { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.keysB { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
+.krow { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.key { width: 36px; height: 36px; min-height: 36px; padding: 0; font-size: 18px; border-width: 2px; border-radius: 10px; background: var(--pick-cream); box-shadow: 0 3px 0 var(--ink); }
+.key:active:not(:disabled) { transform: translateY(3px); }
+.key.used { background: var(--c); opacity: .5; box-shadow: none; transform: translateY(3px); }
+.key:disabled { cursor: default; }
+.tkey { width: 46px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 0; background: var(--pick-aqua); }
+.tkey b { font-size: 15px; }
+.tkey small { font-size: 10px; }
+.bbtns button { font-size: 17px; }
+
+[hidden] { display: none !important; }
+img { max-width: 100%; }
+/* 字義提示泡泡 */
+.hintbox { max-width: 640px; background: #FFFDF5; border: 3px dashed var(--ink); border-radius: 20px; padding: 10px 18px; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.5; }
+.hintbox b { color: var(--accent-pink); margin-right: 6px; }
+.tile.onechar { background: #fff; }
+.tile.onechar .ch { color: var(--accent-pink); }
+/* 題庫區 */
+.bankbox { background: var(--pick-aqua); border: 3px solid var(--ink); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.bankbox .src { font-size: 18px; }
+.bankbox input[type=url] { flex: 1; min-width: 200px; font: inherit; font-size: 16px; padding: 8px 14px; min-height: 48px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); }
+.bankbox details summary { cursor: pointer; color: var(--ink); font-size: 17px; }
+.bankbox pre { margin: 6px 0 0; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; font: 700 15px/1.6 var(--font); overflow-x: auto; white-space: pre; }
+.filebtn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* 鍵盤說明視窗 */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(90,66,52,.45); display: grid; place-items: center; padding: 16px; }
+.mcard { background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); width: min(760px, 100%); max-height: 90vh; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mhead h2 { margin: 0; font-size: 28px; }
+.mcard h3 { align-self: flex-start; margin: 0; background: var(--accent-pink); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 2px 16px; font-size: 18px; }
+.klist { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: center; font-size: 18px; }
+kbd { display: inline-block; min-width: 1.8em; text-align: center; font: 900 15px/1.6 var(--font); background: var(--pick-cream); border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 8px; padding: 0 6px; margin: 1px 2px; }
+.mnote { color: var(--ink-soft); font-size: 16px; margin: 0; line-height: 1.6; }
+/* 一叫高下：計時、選取、鍵位標籤 */
+.btimer { font-weight: 900; font-size: clamp(22px, 3vw, 30px); font-variant-numeric: tabular-nums; background: var(--pick-blue); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 18px; box-shadow: 0 4px 0 var(--ink); min-width: 4.2em; }
+.btimer.urgent { background: var(--accent-pink); color: #fff; animation: wob .5s infinite; }
+.btimer.paused { background: #fff; border-style: dashed; box-shadow: none; }
+.pcard.sel { outline: 4px solid var(--accent-pink); outline-offset: 2px; }
+.key { position: relative; }
+.key sup { position: absolute; top: 1px; right: 3px; font-size: 9px; line-height: 1; color: var(--ink-soft); font-weight: 900; }
+.tkey sup { top: 1px; right: 3px; }
+/* 選題庫（和一字千金的選課畫面一樣） */
+.word { border: 3px solid var(--ink); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; background: #fff; }
+.word .row > span:first-child { font-size: 18px; min-width: 2.5em; }
+.soft { color: var(--ink-soft); font-size: 18px; margin: 0; }
+.err { color: #B3324F; margin: 0; }
+button.btn { white-space: nowrap; }
+button.blue { background: var(--pick-blue); } button.cream { background: var(--pick-cream); } button.mint { background: var(--pick-mint); }
+button.peach { background: var(--pick-peach); } button.aqua { background: var(--pick-aqua); }
+button.dash { border-style: dashed; }
+button:disabled { opacity: .45; cursor: default; }
+.hintbox .ex { margin-top: 6px; font-size: .9em; }
+@media (max-width: 600px) { .key { width: 32px; height: 32px; min-height: 32px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">一叫高下<span>ㄅㄆㄇ</span></div>
+    <div class="row">
+      <button id="musicBtn" class="snd" type="button" aria-pressed="false" title="背景音樂">🎵 音樂</button>
+      <button id="sfxBtn" class="snd" type="button" aria-pressed="true" title="音效">🔔 音效</button>
+      <button id="helpBtn" type="button">⌨️ 鍵盤說明</button>
+      <button id="toggleSetup" type="button">⚙️ 遊戲設定</button>
+    </div>
+  </header>
+
+  <section class="setup" id="setup" hidden>
+    <section class="bankbox" aria-label="題庫">
+      <span class="lbl">題庫（和一字千金共用）</span>
+      <div class="src" id="bankSrc">讀取中…</div>
+      <div id="bookHost"></div>
+      <p class="mnote">題庫在百寶箱的 bank 資料夾，選好按「用這幾題出題」。注音衝衝衝和一叫高下會記住同一個選擇。</p>
+    </section>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <div id="gameB" class="wrap">
+    <section class="bbar">
+      <div class="row">
+        <label class="lbl2" for="bTeams">組數</label>
+        <input type="number" class="num" id="bTeams" min="2" max="6" value="2">
+        <label class="lbl2" for="bPlayers">每組人數</label>
+        <input type="number" class="num" id="bPlayers" min="1" max="6" value="3">
+        <label class="lbl2" for="bLen">字數</label>
+        <select id="bLen" class="num"><option value="mix">混合</option><option value="2">2 字</option><option value="3" selected>3 字</option><option value="4">4 字以上</option></select>
+        <span class="lbl2">難易度</span>
+        <div class="tabs" role="tablist" aria-label="難易度">
+          <button type="button" role="tab" id="diffEasy" aria-selected="true">簡單版（顯示格數）</button>
+          <button type="button" role="tab" id="diffHard" aria-selected="false">困難版（只顯示字數）</button>
+        </div>
+        <input type="hidden" id="bDiff" value="easy">
+        <label class="lbl2" for="bSecs">每次限時（秒）</label>
+        <input type="number" class="num" id="bSecs" min="5" max="120" value="30">
+        <label class="row lbl2"><input type="checkbox" id="bShowCat" checked> 顯示類別</label>
+        <button class="primary" id="bNew" type="button">開新局</button>
+      </div>
+      <details class="rules"><summary>遊戲規則</summary><p class="note">每人一個詞，連自己也看不到。各組輪流，每次限時 30 秒（可在上面改），時間到就換下一組；組內也依序輪流由一位隊員發言（畫面上框起來的就是現在輪到的人）。輪到時可以叫一個注音或聲調（所有人牌上的這個符號都會翻開），或猜別組某位隊員的詞。猜中就淘汰他，猜錯扣一次機會（每組每回合 5 次）。被淘汰的隊員之後跳過不發言，全員被淘汰的組也跳過。最後只剩一組還有人時，那組贏得該回合，共兩回合。題目在「⚙️ 遊戲設定」的題庫選：綜合題庫選類別，課本選年級、版本、學期和課次。難易度：簡單版每個字會顯示有幾格注音；困難版只顯示有幾個字，叫中的注音會出現在那個字的格子裡，但看不出還缺幾個符號。</p></details>
+    </section>
+
+    <section class="bstatus" aria-live="polite">
+      <div class="round" id="bRound"></div>
+      <div class="turn" id="bTurn"></div>
+      <div class="btimer" id="bTimer">30</div>
+      <button id="bPause" type="button" class="snd">⏸ 暫停</button>
+      <div class="bmsg" id="bMsg"></div>
+    </section>
+
+    <div class="bmain">
+    <section class="guess" id="guessBox" hidden>
+      <div class="guess-title" id="guessTitle"></div>
+      <div class="row">
+        <input id="guessInput" class="gin" autocomplete="off" placeholder="輸入學生說的答案">
+        <button class="primary" id="guessOk" type="button">確定</button>
+        <button id="guessCancel" type="button">取消</button>
+      </div>
+    </section>
+
+    <section class="teamsB" id="teamsB"></section>
+
+    <section class="kb">
+      <div class="lbl2">叫注音（點一個符號，或照鍵右上角的小字按鍵盤）</div>
+      <div id="keysB" class="keysB"></div>
+    </section>
+
+    <div class="row center bbtns">
+      <button id="bEndRound" type="button">結束本回合</button>
+      <button id="bRevealAll" type="button">公布全部答案</button>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="keyHelp" hidden role="dialog" aria-modal="true" aria-labelledby="khTitle">
+  <div class="mcard">
+    <div class="mhead"><h2 id="khTitle">⌨️ 鍵盤說明</h2><button id="khClose" type="button">✕ 關閉</button></div>
+    <h3>一叫高下ㄅㄆㄇ</h3>
+    <p class="mnote">先把輸入法切成英文，照電腦鍵盤上的注音位置按，就會叫那個注音；畫面上每個注音鍵右上角的小字就是對應的按鍵。</p>
+    <div class="klist">
+      <span><kbd>1</kbd> <kbd>Q</kbd> <kbd>A</kbd> …</span><span>叫注音（ㄅ ㄆ ㄇ …，大千注音鍵盤位置）</span>
+      <span><kbd>空白鍵</kbd> <kbd>6</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>7</kbd></span><span>叫聲調：一聲、二聲、三聲、四聲、輕聲</span>
+      <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>選要猜的玩家（粉紅框）</span>
+      <span><kbd>Enter</kbd></span><span>猜選到的玩家，打完答案再按 Enter 送出</span>
+      <span><kbd>Esc</kbd></span><span>取消猜答案</span>
+      <span><kbd>`</kbd></span><span>暫停／繼續計時（數字 1 左邊那個鍵）</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 共用題庫：百寶箱最外層的 bank 資料夾（和一字千金、注音衝衝衝、一叫高下共用） =====
+   先讀 bank/index.json 取得清單，選到哪一冊才讀哪個 CSV。
+   CSV 第一列是欄位名稱（課次、詞語、注音、詞義、例句、類別、難度），依名稱讀，順序可以換。
+   grade 是 0 的是「綜合題庫」，用「類別」選題；其他是課本，用 年級→版本→學期→課次 選題，類別是「課本」或「補充」。
+   新增一冊：把 CSV 放進 bank，再到 bank/index.json 加一行，這裡就會自動列出來。
+   BOOK＝{file 檔名, name 顯示名稱, mix 是不是綜合題庫, les 勾選的課次或類別, kinds 課本／補充}；注音衝衝衝和一叫高下共用這個設定。 */
+let POOL = [], BOOKS = null, BOOK = null, pick = null;
+const BOOKQ = {}, BOOK_KEY = "zhuyin-book", NG = ["", "一", "二", "三", "四", "五", "六"];
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+async function getFile(p) { const r = await fetch("../bank/" + encodeURIComponent(p), { cache: "no-cache" }); if (!r.ok) throw Error(r.status); return (await r.text()).replace(/^\uFEFF/, ""); }
+async function loadBooks() { return BOOKS = BOOKS || JSON.parse(await getFile("index.json")); }
+function readCSV(t) { // 支援用引號包住的欄位、空白欄位
+  return t.split(/\r?\n/).filter(l => l.trim()).map(l => {
+    const o = []; let v = "", q = false;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (q) { if (c === '"' && l[i + 1] === '"') { v += c; i++; } else if (c === '"') q = false; else v += c; }
+      else if (c === '"') q = true; else if (c === ",") { o.push(v.trim()); v = ""; } else v += c;
+    }
+    o.push(v.trim()); return o;
+  });
+}
+async function loadBook(file) {
+  if (!BOOKQ[file]) {
+    const [hd, ...rows] = readCSV(await getFile(file)), at = n => hd.indexOf(n);
+    const L = at("課次"), W = at("詞語"), Z = at("注音"), M = at("詞義"), X = at("例句"), K = at("類別"), D = at("難度");
+    const g = c => i => i >= 0 ? (c[i] || "") : "";
+    const mix = (BOOKS || []).some(b => b.file === file && !b.grade);
+    BOOKQ[file] = rows.map((c, row) => {
+      const v = g(c), chars = [...v(W)], syl = v(Z).split(/\s+/).filter(Boolean);
+      // row＝在 CSV 裡的第幾筆，問答模式的代碼會用到
+      return { file, row, les: v(L) || v(K), k: v(K) === "補充" ? "補充" : "課本", cat: mix ? (v(K) || "未分類") : "",
+        chars, syl, meaning: v(M), example: v(X), level: /困難/.test(v(D)) ? "hard" : "easy" };
+    }).filter(q => q.chars.length >= 2 && q.syl.length === q.chars.length);   // 注音組數和字數對不上的詞先跳過
+  }
+  return BOOKQ[file];
+}
+const bookWords = () => BOOK && BOOKQ[BOOK.file] ? BOOKQ[BOOK.file].filter(q => BOOK.les.includes(q.les) && (!BOOK.kinds || BOOK.kinds.includes(q.k))) : [];
+const bookName = () => !BOOK ? "" : BOOK.name + (BOOK.mix ? `：${BOOK.les.length > 3 ? BOOK.les.length + " 類" : BOOK.les.join("、")}` : new Set((BOOKQ[BOOK.file] || []).map(q => q.les)).size === BOOK.les.length ? " 全冊" : ` 第 ${BOOK.les.join("、")} 課`);
+function saveBook() { try { localStorage.setItem(BOOK_KEY, JSON.stringify(BOOK)); } catch {} }
+// 把選到的詞變成這個遊戲的題目，並在每題標上類別或課次
+function usePool() {
+  POOL = bookWords();
+  POOL.forEach(q => q.label = BOOK.mix ? q.cat : `${BOOK.name} 第 ${q.les} 課`);
+  $("bankSrc").textContent = `目前：${bookName()}，共 ${POOL.length} 題`;
+  updatePoolInfo();
+}
+// 讀出上次選的題目；第一次用就選「綜合題庫」的全部類別。讀不到題庫時回傳 false
+async function loadSelected() {
+  try {
+    const list = await loadBooks();
+    try { BOOK = JSON.parse(localStorage.getItem(BOOK_KEY) || "null"); } catch { BOOK = null; }
+    if (!BOOK || !list.some(b => b.file === BOOK.file)) {
+      const b = list.find(x => !x.grade) || list[0], words = await loadBook(b.file);
+      BOOK = { file: b.file, name: b.grade ? `${b.pub}${NG[b.grade]}${b.term}` : b.pub, mix: !b.grade, les: [...new Set(words.map(q => q.les))], kinds: ["課本", "補充"] };
+    }
+    await loadBook(BOOK.file);
+    usePool();
+    return POOL.length > 0;
+  } catch {
+    POOL = []; $("bankSrc").textContent = "共用題庫要從網址打開遊戲才能使用（例如百寶箱網站）。";
+    return false;
+  }
+}
+/* 選題庫：年級 → 版本 → 學期 → 勾課次（綜合題庫勾類別）。和一字千金的選課畫面一樣 */
+function bookBox(onUse) {
+  const box = el("div", "word"); box.append(el("p", "soft", "讀取中…"));
+  loadBooks().then(list => {
+    const last = BOOK && list.find(b => b.file === BOOK.file);
+    pick = pick || (last ? { grade: last.grade, pub: last.pub, term: last.term, les: new Set(BOOK.les), kinds: new Set(BOOK.kinds || ["課本"]) } : { ...list[0], les: new Set(), kinds: new Set(["課本"]) });
+    const uniq = a => [...new Set(a)];
+    const draw = async () => {
+      // 只列出真的有檔案的選項；換上層時，下層自動跳到第一個可用的
+      const g = list.filter(b => b.grade === pick.grade), pubs = uniq(g.map(b => b.pub)); if (!pubs.includes(pick.pub)) pick.pub = pubs[0];
+      const p = g.filter(b => b.pub === pick.pub), terms = uniq(p.map(b => b.term)); if (!terms.includes(pick.term)) pick.term = terms[0];
+      const book = p.find(b => b.term === pick.term), mix = !pick.grade;
+      const row = (t, opts, key, c) => { const d = el("div", "row"); d.append(el("span", "", t)); opts.forEach(([v, x]) => { const on = pick[key] === v, b = el("button", "btn " + (on ? c : ""), x); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = () => { if (on) return; pick[key] = v; pick.les = new Set(); draw(); }; d.append(b); }); return d; };
+      let words; try { words = await loadBook(book.file); } catch (e) { box.replaceChildren(el("p", "err", "這一冊讀不出來，請檢查網路後再試。")); return; }
+      const les = uniq(words.map(q => q.les));
+      const lr = el("div", "row"); lr.append(el("span", "", mix ? "類別" : "課次"));
+      const all = les.every(l => pick.les.has(l)), ab = el("button", "btn dash", all ? "全部取消" : "全選"); ab.type = "button"; ab.onclick = () => { pick.les = new Set(all ? [] : les); draw(); };
+      les.forEach(l => { const on = pick.les.has(l), b = el("button", "btn " + (on ? "cream" : ""), mix ? l : `第 ${l} 課`); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = () => { on ? pick.les.delete(l) : pick.les.add(l); draw(); }; lr.append(b); }); lr.append(ab);
+      // 同一冊有課本和補充兩種詞時，讓老師自己勾，可以只選一種或兩種都選
+      const has = ["課本", "補充"].filter(k => words.some(q => q.k === k)), kr = el("div", "row"); kr.append(el("span", "", "詞語"));
+      if (!has.some(k => pick.kinds.has(k))) pick.kinds = new Set([has[0]]);
+      has.forEach(k => { const on = pick.kinds.has(k), c = words.filter(q => q.k === k && pick.les.has(q.les)).length, b = el("button", "btn " + (on ? "mint" : ""), `${on ? "✓ " : ""}${k === "課本" ? "課本語詞" : "補充詞語"}${pick.les.size ? " " + c : ""}`); b.type = "button"; b.setAttribute("aria-pressed", on);
+        b.onclick = () => { on ? pick.kinds.delete(k) : pick.kinds.add(k); if (!pick.kinds.size) pick.kinds.add(k); draw(); }; kr.append(b); });
+      const n = words.filter(q => pick.les.has(q.les) && pick.kinds.has(q.k)).length, go = el("button", "btn mint", n ? `用這 ${n} 題出題` : mix ? "先選類別" : "先選課次"); go.type = "button"; go.disabled = !n;
+      go.onclick = () => { BOOK = { file: book.file, name: mix ? book.pub : `${book.pub}${NG[book.grade]}${book.term}`, mix, les: les.filter(l => pick.les.has(l)), kinds: has.filter(k => pick.kinds.has(k)) }; saveBook(); usePool(); onUse(); };
+      box.replaceChildren(row("年級", uniq(list.map(b => b.grade)).sort((a, b) => (a || 9) - (b || 9)).map(v => [v, v ? NG[v] + "年級" : "綜合題庫"]), "grade", "peach"), ...(mix ? [] : [row("版本", pubs.map(v => [v, v]), "pub", "blue"), row("學期", terms.map(v => [v, v + "學期"]), "term", "aqua")]), lr, ...(has.length > 1 ? [kr] : []), go, el("p", "soft", mix ? "不分年級，和一字千金共用" : `${book.year} 學年度版本${book.note ? "，" + book.note : ""}`));
+    };
+    return draw();
+  }).catch(() => box.replaceChildren(el("p", "soft", "共用題庫要從網址打開遊戲才能使用。")));
+  return box;
+}
+const LENS = [2, 3, 4];
+// 各組顏色（粉嫩色系，字一律用深咖啡色）
+const TEAM_COLORS = ["#F9C6D4", "#C9DDF7", "#CDEFD9", "#FBE49A", "#FDD5BE", "#C4E8EE", "#E2D4F5", "#F4E3B8", "#D9EFC4", "#F6D3E6"];
+const TEAM_NAMES = ["第一組", "第二組", "第三組", "第四組", "第五組", "第六組", "第七組", "第八組", "第九組", "第十組"];
+const KEY = "zhuyin-game-v5";
+const $ = id => document.getElementById(id);
+
+/* ===== 音樂與音效（用瀏覽器即時合成，不需要音檔） =====
+   SND.play("名稱") 播放音效；SND.setMusic(true/false) 開關背景音樂。
+   想換旋律：改 MEL（主旋律）和 BASS（低音），數字是鋼琴鍵號，0 代表休息。 */
+const SND = (() => {
+  let ctx = null, music = null, sfx = null, loop = null, step = 0, nextT = 0;
+  let musicOn = false, sfxOn = true;
+  try { const s = JSON.parse(localStorage.getItem("zhuyin-sound") || "{}"); musicOn = !!s.music; sfxOn = s.sfx !== false; } catch {}
+  const save = () => { try { localStorage.setItem("zhuyin-sound", JSON.stringify({ music: musicOn, sfx: sfxOn })); } catch {} };
+  function ac() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const master = ctx.createGain(); master.gain.value = .8; master.connect(ctx.destination);
+      music = ctx.createGain(); music.gain.value = .16; music.connect(master);  // 背景音樂音量
+      sfx = ctx.createGain(); sfx.gain.value = .55; sfx.connect(master);       // 音效音量
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  const N = n => 440 * Math.pow(2, (n - 69) / 12);
+  function tone(f, t, dur, type, vol, dest, slideTo) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .03);
+  }
+  // 新曲：活潑的 F 大調跳跳曲，有大鼓和小鼓，32 個八分音符一輪
+  let noiseBuf = null;
+  function drum(t, snare) {
+    if (snare) {
+      if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * .2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const n = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      n.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = 1500;
+      g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+      n.connect(f); f.connect(g); g.connect(music); n.start(t); n.stop(t + .15);
+    } else tone(140, t, .14, "sine", .9, music, 45);
+  }
+  const MEL = [72,74,72,69, 65,0,69,72, 70,72,70,67, 64,0,67,70, 69,70,69,65, 62,0,65,69, 67,0,64,67, 65,0,72,0];
+  const BASS = [41,48,41,48, 46,53,46,53, 41,48,38,45, 43,48,41,48];
+  const STEP = 60 / 116 / 2;
+  function schedule() {
+    while (nextT < ctx.currentTime + .2) {
+      const i = step % 32, m = MEL[i];
+      if (m) tone(N(m), nextT, STEP * 1.2, "square", .22, music);
+      if (i % 2 === 0) tone(N(BASS[(i / 2) % 16]), nextT, STEP * 1.6, "triangle", .6, music);
+      if (i % 8 === 0) drum(nextT, false);
+      if (i % 8 === 4) drum(nextT, true);
+      nextT += STEP; step++;
+    }
+  }
+  function startMusic() { ac(); if (loop) return; nextT = ctx.currentTime + .08; step = 0; loop = setInterval(schedule, 50); }
+  function stopMusic() { clearInterval(loop); loop = null; }
+  const seq = (t, notes, gap, dur, type, vol) => notes.forEach((n, i) => tone(N(n), t + i * gap, dur, type, vol, sfx));
+  const FX = {
+    start:   t => seq(t, [72, 79], .09, .14, "square", .2),
+    tick:    t => tone(1320, t, .05, "square", .12, sfx),
+    timeup:  t => seq(t, [76, 72, 67, 60], .14, .22, "square", .22),
+    hint:    t => seq(t, [84, 88, 91, 96], .05, .14, "triangle", .3),
+    reveal:  t => { seq(t, [67, 72, 76], .09, .12, "square", .2); tone(N(79), t + .27, .45, "triangle", .35, sfx); },
+    correct: t => { seq(t, [72, 76, 79, 84], .08, .16, "square", .22); tone(N(88), t + .32, .4, "triangle", .3, sfx); },
+    wrong:   t => { tone(230, t, .16, "sawtooth", .18, sfx, 170); tone(170, t + .17, .28, "sawtooth", .18, sfx, 110); },
+    point:   t => seq(t, [88, 93], .07, .16, "square", .2),
+    minus:   t => tone(N(67), t, .2, "triangle", .28, sfx, N(58)),
+    next:    t => tone(520, t, .1, "triangle", .28, sfx, 980),
+    hit:     t => seq(t, [79, 84, 88], .06, .12, "square", .18),
+    miss:    t => tone(330, t, .16, "triangle", .22, sfx, 210),
+    win:     t => { seq(t, [72, 72, 72, 76, 79, 76, 79, 84], .11, .14, "square", .2); tone(N(84), t + .9, .6, "triangle", .3, sfx); }
+  };
+  return {
+    play(name) { if (!sfxOn) return; try { ac(); FX[name] && FX[name](ctx.currentTime + .01); } catch {} },
+    setMusic(on) { musicOn = on; try { on ? startMusic() : stopMusic(); } catch {} save(); },
+    setSfx(on) { sfxOn = on; save(); },
+    unlock() { try { ac(); if (musicOn) startMusic(); } catch {} },
+    get music() { return musicOn; }, get sfx() { return sfxOn; }
+  };
+})();
+
+const checked = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
+function updatePoolInfo() {}
+function chip(box, value, label, on) {
+  const l = document.createElement("label"); l.className = "chip";
+  l.innerHTML = `<input type="checkbox"><span></span>`;
+  const i = l.querySelector("input"); i.value = value; i.checked = on; i.id = box.id + "-" + value;
+  l.querySelector("span").textContent = label; box.appendChild(l);
+}
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function showMsg(t, err) { const m = $("msg"); m.textContent = t; m.classList.toggle("err", !!err); }
+$("toggleSetup").onclick = () => { const s = $("setup"); s.hidden = !s.hidden; $("toggleSetup").textContent = s.hidden ? "⚙️ 遊戲設定" : "⚙️ 收起設定"; };
+document.addEventListener("keydown", e => {
+  if (!$("keyHelp").hidden) { if (e.key === "Escape") closeHelp(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.matches("textarea, input, select")) return;
+  bKey(e);   // 一叫高下的鍵盤控制在下面 bKey()
+});
+
+// 選好題庫按「用這幾題出題」：開新局、收起設定
+$("bookHost").append(bookBox(() => { newRound(true); $("setup").hidden = true; $("toggleSetup").textContent = "⚙️ 遊戲設定"; }));
+
+/* ===== 一叫高下ㄅㄆㄇ ===== */
+const ZY = ["ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏ", "ㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ", "ㄧㄨㄩ", "ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ", "ˉˊˇˋ˙"];
+const TONES = "ˊˇˋ˙";
+const TONE_NAME = { "ˉ": "一聲", "ˊ": "二聲", "ˇ": "三聲", "ˋ": "四聲", "˙": "輕聲" };
+const toneOf = s => [...s].find(c => TONES.includes(c)) || "ˉ";
+const MAX_ROUNDS = 2, CHANCES = 5;
+const B_NAMES = ["紅隊", "藍隊", "綠隊", "黃隊", "紫隊", "橘隊"];
+const B = { teams: [], called: {}, turn: 0, round: 1, wins: [], over: false, guessing: null, showAll: false };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const alive = t => t.players.some(p => !p.out);
+function speaker(t) {
+  const ps = t.players;
+  for (let k = 0; k < ps.length; k++) { const i = (t.next + k) % ps.length; if (!ps[i].out) return i; }
+  return -1;
+}
+
+function setBMsg(t, err) { const m = $("bMsg"); m.textContent = t; m.classList.toggle("err", !!err); }
+function bPool(len, need) {
+
+  const byLen = q => len === "mix" || q.chars.length === +len || (+len === 4 && q.chars.length > 4);
+  let p = POOL.filter(byLen);
+  if (p.length < need) p = POOL.slice();   // 這個字數不夠，就不限字數
+  return p;
+}
+function newRound(resetWins) {
+  const nt = clamp(parseInt($("bTeams").value) || 2, 2, 6); $("bTeams").value = nt;
+  const n = clamp(parseInt($("bPlayers").value) || 3, 1, 6); $("bPlayers").value = n;
+  const pool = shuffle(bPool($("bLen").value, n * nt));
+  B.hard = $("bDiff").value === "hard";
+  if (pool.length < n * nt) { setBMsg(`題目不夠：需要 ${n * nt} 題，目前只有 ${pool.length} 題。請到「⚙️ 遊戲設定」多選幾課或幾個類別，或減少人數。`, true); return; }
+  if (resetWins || B.wins.length !== nt) { B.round = 1; B.wins = Array(nt).fill(0); }
+  const names = B.teams.map(t => t.name);
+  B.teams = Array.from({ length: nt }, (_, t) => ({
+    name: names[t] || B_NAMES[t], chances: CHANCES, kills: 0, next: 0,
+    players: pool.slice(t * n, t * n + n).map(q => ({ q, out: false }))
+  }));
+  B.called = {}; B.turn = (B.round - 1) % nt; B.over = false; B.guessing = null; B.showAll = false;
+  $("guessBox").hidden = true; $("bRevealAll").textContent = "公布全部答案"; $("bEndRound").textContent = "結束本回合";
+  setBMsg("");
+  drawB(); bStartTurn();
+}
+// ===== 每次限時（預設 30 秒），時間到換下一組 =====
+function bSecs() { return clamp(parseInt($("bSecs").value) || 30, 5, 120); }
+function bStartTurn() {
+  clearInterval(B.tick); B.tick = null; B.left = bSecs(); B.paused = false;
+  if (!B.over && !$("gameB").hidden) B.tick = setInterval(bTickFn, 1000);
+  drawBTimer();
+}
+function bTickFn() {
+  if (B.paused || B.over) return;
+  B.left--;
+  if (B.left <= 0) {
+    B.left = 0; SND.play("timeup");
+    setBMsg(`時間到！${who()} 沒有作答，換下一組`, true);
+    nextTurn(); return;
+  }
+  if (B.left <= 5) SND.play("tick");
+  drawBTimer();
+}
+function bTogglePause() {
+  if (B.over) return;
+  if (!B.tick) { B.tick = setInterval(bTickFn, 1000); B.paused = false; }
+  else B.paused = !B.paused;
+  drawBTimer();
+}
+function drawBTimer() {
+  const el = $("bTimer");
+  el.textContent = B.over ? "—" : (B.paused ? "⏸ " : "⏱ ") + B.left + " 秒";
+  el.classList.toggle("urgent", !B.over && !B.paused && B.left <= 5);
+  el.classList.toggle("paused", !!B.paused);
+  $("bPause").textContent = B.paused ? "▶ 繼續" : "⏸ 暫停";
+}
+// 可以猜的玩家（別組、還沒淘汰）
+function bTargets() {
+  const out = [];
+  if (B.over || B.teams[B.turn].chances <= 0) return out;
+  B.teams.forEach((t, ti) => { if (ti !== B.turn) t.players.forEach((p, pi) => { if (!p.out) out.push({ ti, pi }); }); });
+  return out;
+}
+// ===== 一叫高下鍵盤：大千注音鍵位 =====
+const DACHEN = {
+  Digit1:"ㄅ", KeyQ:"ㄆ", KeyA:"ㄇ", KeyZ:"ㄈ", Digit2:"ㄉ", KeyW:"ㄊ", KeyS:"ㄋ", KeyX:"ㄌ",
+  KeyE:"ㄍ", KeyD:"ㄎ", KeyC:"ㄏ", KeyR:"ㄐ", KeyF:"ㄑ", KeyV:"ㄒ", Digit5:"ㄓ", KeyT:"ㄔ",
+  KeyG:"ㄕ", KeyB:"ㄖ", KeyY:"ㄗ", KeyH:"ㄘ", KeyN:"ㄙ", KeyU:"ㄧ", KeyJ:"ㄨ", KeyM:"ㄩ",
+  Digit8:"ㄚ", KeyI:"ㄛ", KeyK:"ㄜ", Comma:"ㄝ", Digit9:"ㄞ", KeyO:"ㄟ", KeyL:"ㄠ", Period:"ㄡ",
+  Digit0:"ㄢ", KeyP:"ㄣ", Semicolon:"ㄤ", Slash:"ㄥ", Minus:"ㄦ",
+  Space:"ˉ", Digit6:"ˊ", Digit3:"ˇ", Digit4:"ˋ", Digit7:"˙"
+};
+const KEY_LABEL = {};
+for (const [code, z] of Object.entries(DACHEN)) KEY_LABEL[z] = code === "Space" ? "空白" : code.replace(/^(Key|Digit)/, "").replace("Comma", ",").replace("Period", ".").replace("Semicolon", ";").replace("Slash", "/").replace("Minus", "-");
+function bKey(e) {
+  if (!B.teams.length) return;   // 題庫還沒讀好
+  if (e.code === "Backquote") { e.preventDefault(); bTogglePause(); return; }
+  if (e.key === "Escape") { B.guessing = null; $("guessBox").hidden = true; return; }
+  if (/^Arrow/.test(e.key)) {
+    e.preventDefault();
+    const list = bTargets(); if (!list.length) return;
+    let i = B.sel ? list.findIndex(x => x.ti === B.sel.ti && x.pi === B.sel.pi) : -1;
+    i = i < 0 ? 0 : (i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1) + list.length) % list.length;
+    B.sel = list[i]; drawB(); return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    const list = bTargets(); if (!list.length) return;
+    const ok = B.sel && list.some(x => x.ti === B.sel.ti && x.pi === B.sel.pi);
+    if (!ok) { B.sel = list[0]; drawB(); }
+    openGuess(B.sel.ti, B.sel.pi); return;
+  }
+  const z = DACHEN[e.code];
+  if (z) { e.preventDefault(); callSym(z); }
+}
+function drawB() {
+  $("bRound").textContent = `第 ${B.round} / ${MAX_ROUNDS} 回合　比分　` + B.teams.map((t, i) => `${t.name} ${B.wins[i]}`).join("　");
+  const cur = B.teams[B.turn], sp = speaker(cur);
+  const tEl = $("bTurn");
+  tEl.textContent = B.over ? "本回合結束" : `輪到 ${cur.name}・玩家 ${sp + 1}`;
+  tEl.style.setProperty("--c", B.over ? "var(--tile)" : TEAM_COLORS[B.turn]);
+
+  const box = $("teamsB"); box.innerHTML = "";
+  B.teams.forEach((t, ti) => {
+    const col = document.createElement("div");
+    col.className = "tcol" + (!B.over && ti === B.turn ? " active" : "") + (alive(t) ? "" : " dead");
+    col.style.setProperty("--c", TEAM_COLORS[ti]);
+    const head = document.createElement("div"); head.className = "thead";
+    const inp = document.createElement("input"); inp.id = "bteam-" + ti; inp.value = t.name; inp.setAttribute("aria-label", "組名");
+    inp.onchange = () => { t.name = inp.value || t.name; drawB(); };
+    const ch = document.createElement("div"); ch.className = "chances"; ch.title = `剩 ${t.chances} 次猜題機會`;
+    for (let i = 0; i < CHANCES; i++) { const d = document.createElement("span"); if (i < t.chances) d.className = "on"; ch.appendChild(d); }
+    head.append(inp, ch); col.appendChild(head);
+    const tsp = speaker(t);
+
+    t.players.forEach((p, pi) => {
+      const card = document.createElement("div");
+      card.className = "pcard" + (p.out ? " out" : "") + (!B.over && ti === B.turn && pi === tsp ? " now" : "") + (B.sel && B.sel.ti === ti && B.sel.pi === pi && !p.out && ti !== B.turn ? " sel" : "");
+      const top = document.createElement("div"); top.className = "ptop";
+      const lab = document.createElement("span"); lab.className = "plab"; lab.textContent = `玩家 ${pi + 1}`; top.appendChild(lab);
+      if ($("bShowCat").checked) { const c = document.createElement("span"); c.className = "pcat"; c.textContent = p.q.label || p.q.cat; top.appendChild(c); }
+      card.appendChild(top);
+      const word = document.createElement("div"); word.className = "word";
+      const show = p.out || B.showAll;
+      p.q.syl.forEach((s, si) => {
+        const parts = [...s].filter(c => !TONES.includes(c));
+        const tone = toneOf(s);
+        if (B.hard && !show) {
+          const hb = document.createElement("div"); hb.className = "hbox";
+          parts.concat(tone).forEach(c => {
+            const by = B.called[c]; if (by === undefined) return;
+            const sp = document.createElement("span"); sp.textContent = c; sp.style.setProperty("--c", TEAM_COLORS[by]); hb.appendChild(sp);
+          });
+          if (!hb.children.length) hb.classList.add("empty");
+          word.appendChild(hb); return;
+        }
+        const g = document.createElement("div"); g.className = "syl";
+        const cells = document.createElement("div"); cells.className = "cells";
+        parts.forEach(c => {
+          const cell = document.createElement("span"); const by = B.called[c];
+          if (show || by !== undefined) { cell.className = "cell open"; cell.textContent = c; if (by !== undefined) cell.style.setProperty("--c", TEAM_COLORS[by]); }
+          else cell.className = "cell";
+          cells.appendChild(cell);
+        });
+        const tn = document.createElement("span"); const tby = B.called[tone];
+        if (show || tby !== undefined) { tn.className = "tcell open"; tn.textContent = tone; tn.title = TONE_NAME[tone]; if (tby !== undefined) tn.style.setProperty("--c", TEAM_COLORS[tby]); }
+        else tn.className = "tcell";
+        g.append(cells, tn);
+        if (show) { const hz = document.createElement("div"); hz.className = "hz"; hz.textContent = p.q.chars[si]; g.appendChild(hz); }
+        word.appendChild(g);
+      });
+      card.appendChild(word);
+      if (!p.out && !B.over && ti !== B.turn && cur.chances > 0) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "gbtn"; b.textContent = "猜這題";
+        b.onclick = () => openGuess(ti, pi); card.appendChild(b);
+      }
+      col.appendChild(card);
+    });
+    box.appendChild(col);
+  });
+
+  const kb = $("keysB"); kb.innerHTML = "";
+  ZY.forEach(s => {
+    const row = document.createElement("div"); row.className = "krow";
+    [...s].forEach(c => {
+      const b = document.createElement("button"); b.type = "button";
+      if (TONE_NAME[c]) { b.className = "key tkey"; b.innerHTML = `<b></b><small></small>`; b.querySelector("b").textContent = c; b.querySelector("small").textContent = TONE_NAME[c]; b.setAttribute("aria-label", TONE_NAME[c]); }
+      else { b.className = "key"; b.textContent = c; }
+      if (KEY_LABEL[c]) { const sp = document.createElement("sup"); sp.textContent = KEY_LABEL[c]; b.appendChild(sp); }
+      const by = B.called[c];
+      if (by !== undefined) { b.disabled = true; b.classList.add("used"); b.style.setProperty("--c", TEAM_COLORS[by]); }
+      if (B.over) b.disabled = true;
+      b.onclick = () => callSym(c); row.appendChild(b);
+    });
+    kb.appendChild(row);
+  });
+}
+const who = () => { const t = B.teams[B.turn]; return `${t.name}・玩家 ${speaker(t) + 1}`; };
+function callSym(c) {
+  if (B.over || B.called[c] !== undefined) return;
+  B.called[c] = B.turn;
+  const hits = B.teams.map(t => {
+    let h = 0;
+    t.players.forEach(p => { if (!p.out) p.q.syl.forEach(s => { h += TONE_NAME[c] ? (toneOf(s) === c ? 1 : 0) : [...s].filter(x => x === c).length; }); });
+    return h;
+  });
+  const label = TONE_NAME[c] || c;
+  const list = B.teams.map((t, i) => hits[i] ? `${t.name} ${hits[i]} 個` : "").filter(Boolean);
+  SND.play(list.length ? "hit" : "miss");
+  setBMsg(list.length ? `${who()} 叫「${label}」：翻開 ${list.join("、")}` : `${who()} 叫「${label}」：大家都沒有這個${TONE_NAME[c] ? "聲調" : "注音"}`);
+  nextTurn();
+}
+function nextTurn() {
+  const t = B.teams[B.turn], s = speaker(t);
+  if (s >= 0) t.next = s + 1;
+  const nt = B.teams.length;
+  for (let k = 1; k <= nt; k++) { const j = (B.turn + k) % nt; if (alive(B.teams[j])) { B.turn = j; break; } }
+  B.guessing = null; $("guessBox").hidden = true; B.sel = null;
+  if (document.activeElement === $("guessInput")) $("guessInput").blur();   // 讓鍵盤回到遊戲控制
+  drawB(); bStartTurn();
+}
+function openGuess(ti, pi) {
+  B.guessing = { ti, pi };
+  $("guessTitle").textContent = `${who()} 猜 ${B.teams[ti].name}・玩家 ${pi + 1} 的答案（${B.teams[B.turn].name} 剩 ${B.teams[B.turn].chances} 次機會）`;
+  $("guessInput").value = ""; $("guessBox").hidden = false; $("guessInput").focus();
+}
+const norm = s => s.replace(/\s/g, "").replace(/臺/g, "台");
+function submitGuess() {
+  if (!B.guessing) return;
+  const raw = $("guessInput").value.trim(), g = norm(raw); if (!g) return;
+  const { ti, pi } = B.guessing, p = B.teams[ti].players[pi], me = B.teams[B.turn], w = who();
+  if (g === norm(p.q.chars.join(""))) {
+    p.out = true; me.kills++; SND.play("correct");
+    let m = `答對！${w} 淘汰了 ${B.teams[ti].name}・玩家 ${pi + 1}（${p.q.chars.join("")}）`;
+    if (!alive(B.teams[ti])) m += `，${B.teams[ti].name} 全員淘汰！`;
+    setBMsg(m);
+    const left = B.teams.map((t, i) => alive(t) ? i : -1).filter(i => i >= 0);
+    if (left.length === 1) { endRound(left[0], m); return; }
+  } else {
+    me.chances--; SND.play("wrong");
+    setBMsg(`「${raw}」不對，${me.name} 還剩 ${me.chances} 次機會`, true);
+  }
+  nextTurn();
+}
+function best(arr) { const mx = Math.max(...arr); return arr.filter(v => v === mx).length === 1 ? arr.indexOf(mx) : -1; }
+function endRound(w, prefix) {
+  B.over = true; B.guessing = null; $("guessBox").hidden = true; clearInterval(B.tick); B.tick = null;
+  if (w === undefined) w = best(B.teams.map(t => t.kills));
+  if (w >= 0) B.wins[w]++;
+  let m = (prefix ? prefix + "　" : "") + (w >= 0 ? `${B.teams[w].name} 贏得第 ${B.round} 回合！` : `第 ${B.round} 回合平手`);
+  if (B.round >= MAX_ROUNDS) {
+    const r = best(B.wins);
+    m += r >= 0 ? `　最後由 ${B.teams[r].name} 獲勝！` : "　最後平手！";
+    $("bEndRound").textContent = "重新開始";
+  } else $("bEndRound").textContent = "下一回合";
+  setBMsg(m); drawB(); drawBTimer(); SND.play("win");
+}
+$("bEndRound").onclick = () => {
+  if (!B.over) endRound();
+  else if (B.round < MAX_ROUNDS) { B.round++; newRound(false); }
+  else newRound(true);
+};
+$("bNew").onclick = () => newRound(true);
+$("bShowCat").onchange = drawB;
+function setDiff(v) {
+  $("bDiff").value = v;
+  $("diffEasy").setAttribute("aria-selected", v === "easy"); $("diffHard").setAttribute("aria-selected", v === "hard");
+  try { localStorage.setItem("zhuyin-bdiff", v); } catch {}
+}
+$("diffEasy").onclick = () => { setDiff("easy"); newRound(true); };
+$("diffHard").onclick = () => { setDiff("hard"); newRound(true); };
+try { if (localStorage.getItem("zhuyin-bdiff") === "hard") setDiff("hard"); } catch {}
+$("bRevealAll").onclick = () => { B.showAll = !B.showAll; $("bRevealAll").textContent = B.showAll ? "蓋回答案" : "公布全部答案"; drawB(); };
+$("guessOk").onclick = submitGuess;
+$("guessCancel").onclick = () => { B.guessing = null; $("guessBox").hidden = true; };
+$("guessInput").addEventListener("keydown", e => {
+  if (e.isComposing) return;   // 注音輸入法選字中，先不要送出
+  if (e.key === "Enter") submitGuess();
+  else if (e.key === "Escape") { B.guessing = null; $("guessBox").hidden = true; $("guessInput").blur(); }
+});
+$("bPause").onclick = bTogglePause;
+$("bSecs").onchange = () => { $("bSecs").value = bSecs(); bStartTurn(); };
+
+// 讀好題庫再開新局；一打開先暫停，準備好再開始計時
+loadSelected().then(ok => {
+  if (!ok) { setBMsg("共用題庫要從百寶箱網址打開才能使用。", true); return; }
+  newRound(true);
+  if (!B.teams.length) return;
+  B.paused = true; drawBTimer();
+  setBMsg("準備好了就按「▶ 繼續」或 ` 鍵開始計時，也可以直接叫第一個注音");
+});
+
+/* ===== 鍵盤說明視窗 ===== */
+function openHelp() { $("keyHelp").hidden = false; $("khClose").focus(); }
+function closeHelp() { $("keyHelp").hidden = true; $("helpBtn").focus(); }
+$("helpBtn").onclick = openHelp;
+$("khClose").onclick = closeHelp;
+$("keyHelp").addEventListener("click", e => { if (e.target.id === "keyHelp") closeHelp(); });
+
+/* ===== 音樂、音效按鈕 ===== */
+function syncSoundBtns() {
+  $("musicBtn").setAttribute("aria-pressed", SND.music); $("musicBtn").textContent = SND.music ? "🎵 音樂開" : "🎵 音樂關";
+  $("sfxBtn").setAttribute("aria-pressed", SND.sfx); $("sfxBtn").textContent = SND.sfx ? "🔔 音效開" : "🔔 音效關";
+}
+function toggleMusic() { SND.setMusic(!SND.music); syncSoundBtns(); }
+$("musicBtn").onclick = toggleMusic;
+$("sfxBtn").onclick = () => { SND.setSfx(!SND.sfx); syncSoundBtns(); SND.play("point"); };
+syncSoundBtns();
+// 瀏覽器規定要等使用者第一次點擊或按鍵後才能出聲
+const unlockOnce = () => { SND.unlock(); removeEventListener("pointerdown", unlockOnce, true); removeEventListener("keydown", unlockOnce, true); };
+addEventListener("pointerdown", unlockOnce, true);
+addEventListener("keydown", unlockOnce, true);
+</script>
+</body>
+</html>

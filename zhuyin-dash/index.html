@@ -1,6 +1,10 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>注音衝衝衝</title>
-<meta name="claude:search" content="仿綜藝節目的注音猜詞遊戲，畫面亮出每個字的第一個注音讓學生搶答，可計時、提示、輸入答案和分組計分，另有分組輪流叫注音的「一叫高下ㄅㄆㄇ」模式。可愛新粗獷風：淡藍星星背景、白色粗框卡片與膠囊按鈕，附背景音樂與音效，可用鍵盤主持。">
+<meta name="claude:search" content="仿綜藝節目的注音猜詞遊戲，畫面亮出每個字的第一個注音讓學生搶答，可計時、詞義例句提示、輸入答案和分組計分。另有問答模式：一位同學用手機掃 QR code 或輸入代碼看答案，其他人問他問題來猜。題目來自百寶箱共用題庫，可選綜合題庫的類別或課本的課次。可愛新粗獷風，附背景音樂、音效和鍵盤操作。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,7 +39,8 @@ body {
   background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cdefs%3E%3Cpolygon id='s' points='0,-8 2.4,-2.5 7.6,-2.5 3.5,1 5,6.5 0,3.2 -5,6.5 -3.5,1 -7.6,-2.5 -2.4,-2.5'/%3E%3C/defs%3E%3Cuse href='%23s' fill='%23F7D56A' transform='translate(30 40) scale(1.2)'/%3E%3Cuse href='%23s' fill='%23FFFFFF' transform='translate(150 24) scale(.8)'/%3E%3Cuse href='%23s' fill='%23F9C6D4' transform='translate(220 110) scale(1)'/%3E%3Cuse href='%23s' fill='%23FFFFFF' transform='translate(80 150) scale(.6)'/%3E%3Cuse href='%23s' fill='%23F7D56A' transform='translate(190 210) scale(.7)'/%3E%3Cuse href='%23s' fill='%23F9C6D4' transform='translate(40 230) scale(.6)'/%3E%3Ccircle cx='120' cy='90' r='2.5' fill='%23FFFFFF'/%3E%3Ccircle cx='250' cy='200' r='2' fill='%23F7D56A'/%3E%3C/svg%3E") repeat;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 16px 32px;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
 }
 .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 #gameA, #gameB { max-width: none; width: 100%; }
@@ -191,231 +196,95 @@ textarea { width: 100%; min-height: 220px; font: 700 17px/1.8 var(--font); backg
 .tkey b { font-size: 15px; }
 .tkey small { font-size: 10px; }
 .bbtns button { font-size: 17px; }
+
+[hidden] { display: none !important; }
+img { max-width: 100%; }
+/* 字義提示泡泡 */
+.hintbox { max-width: 640px; background: #FFFDF5; border: 3px dashed var(--ink); border-radius: 20px; padding: 10px 18px; font-size: clamp(20px, 2.6vw, 26px); line-height: 1.5; }
+.hintbox b { color: var(--accent-pink); margin-right: 6px; }
+.tile.onechar { background: #fff; }
+.tile.onechar .ch { color: var(--accent-pink); }
+/* 題庫區 */
+.bankbox { background: var(--pick-aqua); border: 3px solid var(--ink); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.bankbox .src { font-size: 18px; }
+.bankbox input[type=url] { flex: 1; min-width: 200px; font: inherit; font-size: 16px; padding: 8px 14px; min-height: 48px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); }
+.bankbox details summary { cursor: pointer; color: var(--ink); font-size: 17px; }
+.bankbox pre { margin: 6px 0 0; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px; font: 700 15px/1.6 var(--font); overflow-x: auto; white-space: pre; }
+.filebtn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.filebtn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* 鍵盤說明視窗 */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(90,66,52,.45); display: grid; place-items: center; padding: 16px; }
+.mcard { background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); width: min(760px, 100%); max-height: 90vh; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mhead h2 { margin: 0; font-size: 28px; }
+.mcard h3 { align-self: flex-start; margin: 0; background: var(--accent-pink); color: #fff; border: 3px solid var(--ink); border-radius: 999px; padding: 2px 16px; font-size: 18px; }
+.klist { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: center; font-size: 18px; }
+kbd { display: inline-block; min-width: 1.8em; text-align: center; font: 900 15px/1.6 var(--font); background: var(--pick-cream); border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 8px; padding: 0 6px; margin: 1px 2px; }
+.mnote { color: var(--ink-soft); font-size: 16px; margin: 0; line-height: 1.6; }
+/* 一叫高下：計時、選取、鍵位標籤 */
+.btimer { font-weight: 900; font-size: clamp(22px, 3vw, 30px); font-variant-numeric: tabular-nums; background: var(--pick-blue); border: 3px solid var(--ink); border-radius: 999px; padding: 2px 18px; box-shadow: 0 4px 0 var(--ink); min-width: 4.2em; }
+.btimer.urgent { background: var(--accent-pink); color: #fff; animation: wob .5s infinite; }
+.btimer.paused { background: #fff; border-style: dashed; box-shadow: none; }
+.pcard.sel { outline: 4px solid var(--accent-pink); outline-offset: 2px; }
+.key { position: relative; }
+.key sup { position: absolute; top: 1px; right: 3px; font-size: 9px; line-height: 1; color: var(--ink-soft); font-weight: 900; }
+.tkey sup { top: 1px; right: 3px; }
+/* 問答模式 */
+.cgrid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; width: 100%; }
+@media (max-width: 800px) { .cgrid { grid-template-columns: minmax(0, 1fr); } }
+.cboard { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.cboard .row { gap: 12px; }
+.cqr { background: var(--pick-mint); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); padding: 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.qrbox { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 6px; line-height: 0; position: relative; min-width: 120px; min-height: 120px; }
+.qrbox canvas { display: block; max-width: 100%; height: auto; }
+.qrbox.covered canvas { filter: blur(16px); opacity: .2; }
+.qrbox.covered::after { content: "🙈 已遮住"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; line-height: 1.2; }
+.crow { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ccode { font-size: 40px; font-weight: 900; letter-spacing: .14em; font-variant-numeric: tabular-nums; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 0 8px 0 14px; }
+.tile.qmark .ini { color: var(--ink-soft); }
+.bankbox .mnote { margin: 0; }
+.bankbox input[type=url] { flex: 1; }
+/* 手機答案卡 */
+.aview { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow: auto; display: grid; place-items: start center;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.acard { width: min(560px, 100%); background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.acard h2 { margin: 0; }
+.acard .tiles .tile { width: clamp(64px, 20vw, 120px); }
+.blurred { filter: blur(18px); }
+.scores { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.team input { min-width: 4.5em; }
+.acard .ansmsg:empty { display: none; }
+/* 選題庫（和一字千金的選課畫面一樣） */
+.word { border: 3px solid var(--ink); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; background: #fff; }
+.word .row > span:first-child { font-size: 18px; min-width: 2.5em; }
+.soft { color: var(--ink-soft); font-size: 18px; margin: 0; }
+.err { color: #B3324F; margin: 0; }
+button.btn { white-space: nowrap; }
+button.blue { background: var(--pick-blue); } button.cream { background: var(--pick-cream); } button.mint { background: var(--pick-mint); }
+button.peach { background: var(--pick-peach); } button.aqua { background: var(--pick-aqua); }
+button.dash { border-style: dashed; }
+button:disabled { opacity: .45; cursor: default; }
+.hintbox .ex { margin-top: 6px; font-size: .9em; }
 @media (max-width: 600px) { .key { width: 32px; height: 32px; min-height: 32px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
-<style media="not all">
-/* （舊版深色主題，已停用）Layout: game-show stage — category marquee on top, a row of lit initial tiles in the middle, host controls and a team scoreboard below. Deliberate single dark "studio" theme for projectors. */
-:root {
-  --stage: #0d1a3a;
-  --stage-2: #15265a;
-  --panel: #1c3170;
-  --line: #2d4590;
-  --text: #f4f6ff;
-  --muted: #a9b6e3;
-  --tile: #ffd23f;
-  --tile-ink: #1a1440;
-  --hot: #ff4f6d;
-  --mint: #3fe0b5;
-  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-html, body { min-height: 100%; }
-body {
-  margin: 0; font-family: var(--font); color: var(--text);
-  background: radial-gradient(ellipse at 50% -10%, #2a4bb0 0%, var(--stage) 55%) fixed, var(--stage);
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 16px 32px;
-}
-.wrap { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.logo { font-weight: 900; font-size: clamp(22px, 4vw, 32px); letter-spacing: .04em; }
-.logo span { color: var(--tile); }
-.progress { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
-button {
-  font: inherit; font-weight: 700; border-radius: 12px; cursor: pointer;
-  padding: 10px 16px; background: var(--panel); color: var(--text); border: 1px solid var(--line);
-}
-button:hover { filter: brightness(1.15); }
-button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--tile); outline-offset: 2px; }
-button.primary { background: var(--tile); color: var(--tile-ink); border-color: var(--tile); }
-button.hot { background: var(--hot); border-color: var(--hot); }
-.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-/* Setup panel */
-.setup { background: var(--stage-2); border: 2px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
-.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.tabs button[aria-selected="true"] { background: var(--tile); color: var(--tile-ink); border-color: var(--tile); }
-.field { display: flex; flex-direction: column; gap: 8px; }
-.field > .lbl { color: var(--muted); font-weight: 700; font-size: 14px; letter-spacing: .06em; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { position: relative; }
-.chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.chip span { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--stage); font-weight: 700; }
-.chip input:checked + span { background: var(--hot); border-color: var(--hot); }
-.chip input:focus-visible + span { outline: 3px solid var(--tile); outline-offset: 2px; }
-.num { width: 84px; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--stage); color: var(--text); }
-.setup p { margin: 0; color: var(--muted); line-height: 1.7; max-width: 70ch; }
-.setup code { background: var(--panel); padding: 1px 6px; border-radius: 6px; color: var(--tile); }
-textarea { width: 100%; min-height: 220px; font: 500 16px/1.8 var(--font); background: var(--stage); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px; resize: vertical; }
-.msg { color: var(--mint); font-weight: 700; min-height: 1.4em; }
-.msg.err { color: var(--hot); }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 
-/* Stage */
-.stage {
-  background: linear-gradient(180deg, var(--stage-2), var(--stage));
-  border: 2px solid var(--line); border-radius: 24px;
-  padding: clamp(16px, 4vw, 40px); display: flex; flex-direction: column; align-items: center; gap: 24px; text-align: center;
-}
-.cat { display: inline-flex; gap: 10px; align-items: center; font-weight: 900; font-size: clamp(18px, 3.2vw, 28px); padding: 8px 22px; border-radius: 999px; background: var(--hot); letter-spacing: .08em; }
-.cat small { font-size: .65em; opacity: .85; letter-spacing: .1em; }
-.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(8px, 1.6vw, 18px); }
-.tile {
-  width: clamp(64px, 13vw, 140px); aspect-ratio: 3/4; max-width: 100%;
-  background: var(--tile); color: var(--tile-ink); border-radius: 16px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  box-shadow: 0 6px 0 #c99b00, 0 0 28px rgba(255,210,63,.35); animation: pop .35s ease-out both;
-}
-.tile .ini { font-weight: 900; font-size: clamp(36px, 8vw, 84px); line-height: 1; }
-.tile .full { font-weight: 700; font-size: clamp(11px, 1.8vw, 18px); min-height: 1.3em; opacity: .85; }
-.tile.hinted { background: #fff3c2; }
-.tile.revealed { background: var(--mint); box-shadow: 0 6px 0 #1fa07e, 0 0 28px rgba(63,224,181,.4); }
-.tile .ch { font-weight: 900; font-size: clamp(30px, 6.5vw, 70px); line-height: 1; }
-@keyframes pop { from { transform: scale(.6) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
-.timer { font-weight: 900; font-size: clamp(28px, 5vw, 44px); font-variant-numeric: tabular-nums; color: var(--tile); }
-.timer.urgent { color: var(--hot); animation: blink .5s steps(2) infinite; }
-.timer.done { color: var(--hot); }
-@keyframes blink { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .tile, .timer.urgent { animation: none; } }
-.controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.ansrow { display: flex; gap: 10px; width: 100%; max-width: 520px; }
-.ansin { flex: 1; min-width: 0; font: inherit; font-size: clamp(20px, 3vw, 28px); font-weight: 700; padding: 10px 14px; border-radius: 14px; border: 2px solid var(--tile); background: var(--stage); color: var(--text); text-align: center; }
-.ansmsg { min-height: 1.5em; font-weight: 900; font-size: clamp(18px, 2.6vw, 24px); }
-.ansmsg.ok { color: var(--mint); }
-.ansmsg.no { color: var(--hot); }
-.shake { animation: shake .35s; }
-@keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
-@media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
-.keys { color: var(--muted); font-size: 13px; }
-
-/* Scoreboard */
-.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.team { background: var(--stage-2); border: 2px solid var(--line); border-top: 6px solid var(--c); border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.team input { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: 18px; background: transparent; border: 0; color: var(--text); }
-.team .pts { font-weight: 900; font-size: 34px; color: var(--tile); min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
-.team button { padding: 4px 10px; }
-.team.lead { box-shadow: 0 0 0 2px var(--tile); }
-.team.bump { animation: bump .45s ease-out; }
-.team.bumpdown { animation: bumpdown .45s ease-out; }
-@keyframes bump { 0% { transform: scale(1); background: var(--tile); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
-@keyframes bumpdown { 0% { background: var(--hot); } 100% { } }
-@media (prefers-reduced-motion: reduce) { .team.bump, .team.bumpdown { animation: none; } }
-.team::before { content: attr(data-key); font-weight: 900; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
-#gameA, #gameB { max-width: none; width: 100%; }
-#gameA[hidden], #gameB[hidden] { display: none; }
-
-/* 一叫高下 */
-.center { justify-content: center; }
-.bbar { display: flex; flex-direction: column; gap: 10px; background: var(--stage-2); border: 2px solid var(--line); border-radius: 18px; padding: 14px 18px; }
-.lbl2 { color: var(--muted); font-weight: 700; }
-.note { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0; max-width: 75ch; }
-select.num { width: auto; }
-.bstatus { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.round { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
-.turn { font-weight: 900; font-size: clamp(26px, 4.5vw, 42px); color: var(--c, var(--tile)); }
-.bmsg { font-weight: 700; min-height: 1.5em; color: var(--mint); font-size: clamp(15px, 2.2vw, 20px); }
-.bmsg.err { color: var(--hot); }
-.guess { background: var(--stage-2); border: 2px solid var(--tile); border-radius: 18px; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
-.guess-title { font-weight: 900; font-size: 18px; }
-.gin { flex: 1; min-width: 0; font: inherit; font-size: 22px; font-weight: 700; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--tile); background: var(--stage); color: var(--text); }
-.teamsB { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
-.tcol { background: var(--stage-2); border: 2px solid var(--line); border-top: 8px solid var(--c); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.tcol.active { box-shadow: 0 0 0 3px var(--c), 0 0 30px color-mix(in srgb, var(--c) 40%, transparent); }
-.thead { display: flex; align-items: center; gap: 10px; }
-.thead input { flex: 1; min-width: 0; font: inherit; font-weight: 900; font-size: 22px; background: transparent; border: 0; color: var(--text); }
-.chances { display: flex; gap: 5px; }
-.chances span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c); }
-.chances span.on { background: var(--c); }
-.pcard { background: var(--stage); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-.pcard.out { opacity: .5; }
-.pcard.out .plab::after { content: "　已淘汰"; color: var(--hot); }
-.ptop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.plab { font-weight: 900; }
-.pcat { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--panel); color: var(--muted); }
-.word { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
-.syl { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 2px; row-gap: 4px; }
-.cells { display: flex; flex-direction: column; gap: 3px; }
-.cell { width: 36px; height: 36px; border-radius: 8px; border: 2px dashed var(--line); display: grid; place-items: center; font-weight: 900; font-size: 22px; }
-.cell.open { border: 2px solid var(--c, var(--tile)); background: var(--tile); color: var(--tile-ink); }
-.tcell { width: 22px; height: 36px; border-radius: 6px; border: 2px dashed var(--line); display: grid; place-items: center; font-weight: 900; font-size: 20px; }
-.tcell.open { border: 2px solid var(--c, var(--tile)); background: var(--tile); color: var(--tile-ink); }
-.tkey { width: 64px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; gap: 2px; }
-.tkey small { font-size: 12px; font-weight: 700; }
-.hz { grid-column: 1 / -1; text-align: center; font-weight: 900; font-size: 22px; }
-.gbtn { align-self: flex-start; padding: 6px 14px; background: var(--hot); border-color: var(--hot); }
-.kb { background: var(--stage-2); border: 2px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.keysB { display: flex; flex-direction: column; gap: 8px; }
-.krow { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.key { width: 46px; height: 46px; padding: 0; font-size: 22px; font-weight: 900; background: var(--tile); color: var(--tile-ink); border-color: var(--tile); }
-.key.used { background: transparent; color: var(--muted); border: 2px solid var(--c); opacity: .6; }
-.key:disabled { cursor: default; filter: none; }
-
-/* 緊湊版：題目在左、注音鍵盤在右，同一個畫面 */
-#gameB { gap: 10px; }
-.bmain { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(250px, 330px); grid-template-areas: "teams guess" "teams kb" "teams btns"; grid-template-rows: auto auto 1fr; align-items: start; }
-.bmain .teamsB { grid-area: teams; }
-.bmain .guess { grid-area: guess; }
-.bmain .kb { grid-area: kb; }
-.bmain .bbtns { grid-area: btns; }
-@media (max-width: 760px) { .bmain { grid-template-columns: minmax(0, 1fr); grid-template-areas: "guess" "teams" "kb" "btns"; grid-template-rows: none; } }
-.bbar { padding: 8px 12px; gap: 6px; }
-.rules summary { cursor: pointer; color: var(--muted); font-weight: 700; font-size: 14px; }
-.rules .note { margin-top: 6px; }
-.bstatus { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 16px; }
-.turn { font-size: clamp(20px, 3vw, 28px); }
-.bmsg { font-size: 15px; min-height: 1.4em; flex-basis: 100%; }
-.teamsB { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 520px) { .teamsB { grid-template-columns: minmax(0, 1fr); } }
-.tcol { padding: 8px; gap: 6px; border-top-width: 6px; }
-.thead input { font-size: 18px; }
-.pcard { padding: 6px 8px; gap: 6px 8px; flex-direction: row; flex-wrap: wrap; align-items: center; }
-.ptop { flex-direction: column; align-items: flex-start; gap: 2px; min-width: 52px; }
-.plab { font-size: 14px; }
-.pcat { font-size: 11px; padding: 1px 6px; }
-.word { gap: 8px; flex: 1; min-width: 0; }
-.cells { gap: 2px; }
-.cell { width: 26px; height: 26px; font-size: 17px; border-radius: 6px; }
-.tcell { width: 16px; height: 26px; font-size: 16px; border-radius: 5px; }
-.hz { font-size: 17px; }
-.gbtn { padding: 4px 10px; font-size: 14px; }
-.kb { padding: 10px; gap: 6px; }
-.keysB { gap: 3px; }
-.krow { gap: 3px; }
-.key { width: 28px; height: 28px; font-size: 15px; border-radius: 6px; border-width: 1px; }
-.tkey { width: 38px; gap: 0; }
-.tkey b { font-size: 13px; }
-.tkey small { font-size: 9px; }
-.bmain { grid-template-columns: minmax(0, 1fr); grid-template-areas: "guess" "teams" "kb" "btns"; grid-template-rows: none; }
-.keysB { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 14px; }
-.guess { padding: 10px; gap: 8px; }
-.guess-title { font-size: 15px; }
-.gin { font-size: 18px; padding: 8px; }
-.bbtns button { padding: 8px 12px; font-size: 14px; }
-.catwrap { display: flex; flex-direction: column; gap: 10px; }
-.catgroup { display: flex; flex-direction: column; gap: 6px; }
-.catlab { font-size: 13px; font-weight: 700; color: var(--tile); }
-.hbox { min-width: 44px; height: 44px; padding: 0 6px; border-radius: 8px; border: 2px solid var(--line); background: var(--panel); display: flex; align-items: center; justify-content: center; gap: 1px; }
-.hbox span { font-weight: 900; font-size: 18px; color: var(--tile); text-shadow: 0 0 0 var(--c); border-bottom: 3px solid var(--c); line-height: 1.1; }
-.hbox.empty::after { content: "？"; color: var(--muted); font-weight: 900; font-size: 18px; }
-.teamsB { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.tcol.dead { opacity: .45; }
-.pcard.now { outline: 3px solid var(--c); outline-offset: 1px; background: color-mix(in srgb, var(--c) 18%, var(--stage)); }
-</style>
-
+</head>
+<body>
 <div class="wrap">
   <header>
     <div class="logo">注音<span>衝衝衝</span></div>
     <div class="tabs" role="tablist" aria-label="遊戲模式">
       <button type="button" role="tab" id="modeA" aria-selected="true">猜注音</button>
-      <button type="button" role="tab" id="modeB" aria-selected="false">一叫高下ㄅㄆㄇ</button>
+      <button type="button" role="tab" id="modeC" aria-selected="false">🙋 問答模式</button>
     </div>
     <div class="row">
       <span class="progress" id="progress"></span>
       <button id="musicBtn" class="snd" type="button" aria-pressed="false" title="背景音樂（M 鍵）">🎵 音樂</button>
       <button id="sfxBtn" class="snd" type="button" aria-pressed="true" title="音效">🔔 音效</button>
+      <button id="phoneBtn" type="button" title="在手機上用代碼看答案">📱 看答案</button>
+      <button id="helpBtn" type="button">⌨️ 鍵盤說明</button>
       <button id="toggleSetup" type="button">⚙️ 遊戲設定</button>
     </div>
   </header>
@@ -439,8 +308,12 @@ select.num { width: auto; }
 
     <div id="paneAuto" class="grid2" style="display:grid">
       <div class="field" style="grid-column: 1 / -1">
-        <span class="lbl">題目類別（可複選）</span>
-        <div id="catChips" class="catwrap"></div>
+        <section class="bankbox" aria-label="題庫">
+      <span class="lbl">題庫（和一字千金共用）</span>
+      <div class="src" id="bankSrc">讀取中…</div>
+      <div id="bookHost"></div>
+      <p class="mnote">題庫在百寶箱的 bank 資料夾，選好按「用這幾題出題」。注音衝衝衝和一叫高下會記住同一個選擇。</p>
+    </section>
       </div>
       <div class="field">
         <span class="lbl">題數</span>
@@ -453,10 +326,20 @@ select.num { width: auto; }
     </div>
 
     <div id="paneCustom" class="field" hidden>
-      <p>一行一題：<code>類別｜答案｜每個字的注音（空白分開）</code>，例：<code>動物｜長頸鹿｜ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ</code>。也可以只打開頭符號：<code>動物｜長頸鹿｜ㄔ ㄐ ㄌ</code></p>
+      <p>一行一題：<code>類別｜答案｜每個字的注音（空白分開）｜字義</code>，字義可以不寫。例：<code>動物｜長頸鹿｜ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ｜脖子超長的動物</code></p>
       <textarea id="bank" spellcheck="false" placeholder="動物｜長頸鹿｜ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ"></textarea>
       <label class="row"><input type="checkbox" id="mixAuto"> 和自動出題的題目混在一起</label>
     </div>
+
+
+    <section class="bankbox" aria-label="問答模式的手機網址">
+      <span class="lbl">問答模式的手機網址</span>
+      <p class="mnote">QR code 會打開這個網址。通常不用改，會自動用這個網頁的網址。</p>
+      <div class="row">
+        <input type="url" id="phoneUrl" placeholder="自動" aria-label="問答模式的手機網址">
+        <button id="phoneSave" type="button">儲存網址</button>
+      </div>
+    </section>
 
     <div class="row">
       <button class="primary" id="go" type="button">產生題目並開始</button>
@@ -466,8 +349,9 @@ select.num { width: auto; }
 
   <div id="gameA" class="wrap">
   <section class="stage" aria-live="polite">
-    <div class="cat"><small>類別</small><span id="catText"></span></div>
+    <div class="cat"><small id="catTag">類別</small><span id="catText"></span></div>
     <div class="tiles" id="tiles"></div>
+    <div class="hintbox" id="hintBox" hidden></div>
     <div class="timer" id="timer"></div>
     <form class="ansrow" id="ansForm" autocomplete="off">
       <input id="ansInput" class="ansin" placeholder="在這裡輸入答案" aria-label="輸入答案">
@@ -476,111 +360,1455 @@ select.num { width: auto; }
     <div class="ansmsg" id="ansMsg" aria-live="polite"></div>
     <div class="controls">
       <button class="primary" id="startBtn" type="button">開始計時</button>
-      <button id="hintBtn" type="button">提示</button>
+      <button id="hintBtn" type="button">💡 提示：字義</button>
       <button class="hot" id="revealBtn" type="button">揭曉答案</button>
       <button id="prevBtn" type="button">上一題</button>
       <button id="nextBtn" type="button">下一題</button>
       <button id="reroll" type="button">換一批題目</button>
     </div>
-    <div class="keys">鍵盤：空白鍵 開始/暫停　H 提示　Enter 揭曉　← → 換題　數字鍵 1–9 幫該組加分（0 是第十組）、Shift＋數字 扣分　M 背景音樂開關　（在答案欄裡按 Enter 是送出答案）</div>
   </section>
 
-  <section class="scores" id="scores"></section>
   </div>
 
-  <div id="gameB" class="wrap" hidden>
-    <section class="bbar">
-      <div class="row">
-        <label class="lbl2" for="bTeams">組數</label>
-        <input type="number" class="num" id="bTeams" min="2" max="6" value="2">
-        <label class="lbl2" for="bPlayers">每組人數</label>
-        <input type="number" class="num" id="bPlayers" min="1" max="6" value="3">
-        <label class="lbl2" for="bLen">字數</label>
-        <select id="bLen" class="num"><option value="mix">混合</option><option value="2">2 字</option><option value="3" selected>3 字</option><option value="4">4 字以上</option></select>
-        <span class="lbl2">難易度</span>
-        <div class="tabs" role="tablist" aria-label="難易度">
-          <button type="button" role="tab" id="diffEasy" aria-selected="true">簡單版（顯示格數）</button>
-          <button type="button" role="tab" id="diffHard" aria-selected="false">困難版（只顯示字數）</button>
+  <div id="gameC" class="wrap" hidden>
+  <section class="stage">
+    <div class="cgrid">
+      <div class="cboard">
+        <div class="row center"><span class="cat">🙋 問答模式</span><span class="progress" id="cProg"></span></div>
+        <div class="tiles" id="cTiles"></div>
+        <div class="hintbox" id="cAnsBox" hidden></div>
+        <form class="ansrow" id="cForm" autocomplete="off">
+          <input id="cInput" class="ansin" placeholder="猜到了就輸入答案" aria-label="輸入答案">
+          <button class="primary" type="submit">送出答案</button>
+        </form>
+        <div class="ansmsg" id="cMsg" aria-live="polite"></div>
+        <div class="controls">
+          <button class="hot" id="cRevealBtn" type="button">揭曉答案</button>
+          <button id="cPrev" type="button">上一題</button>
+          <button class="primary" id="cNext" type="button">下一題</button>
         </div>
-        <input type="hidden" id="bDiff" value="easy">
-        <label class="row lbl2"><input type="checkbox" id="bShowCat" checked> 顯示類別</label>
-        <button class="primary" id="bNew" type="button">開新局</button>
+        <label class="row lbl2"><input type="checkbox" id="cShowIni" checked> 顯示每個字的第一個注音</label>
       </div>
-      <details class="rules"><summary>遊戲規則</summary><p class="note">每人一個詞，連自己也看不到。各組輪流，組內也依序輪流由一位隊員發言（畫面上框起來的就是現在輪到的人）。輪到時可以叫一個注音或聲調（所有人牌上的這個符號都會翻開），或猜別組某位隊員的詞。猜中就淘汰他，猜錯扣一次機會（每組每回合 5 次）。被淘汰的隊員之後跳過不發言，全員被淘汰的組也跳過。最後只剩一組還有人時，那組贏得該回合，共兩回合。題目類別沿用「遊戲設定」裡勾選的類別。難易度：簡單版用簡單題庫，每個字會顯示有幾格注音；困難版用困難題庫，只顯示有幾個字，叫中的注音會出現在那個字的格子裡，但看不出還缺幾個符號。</p></details>
-    </section>
-
-    <section class="bstatus" aria-live="polite">
-      <div class="round" id="bRound"></div>
-      <div class="turn" id="bTurn"></div>
-      <div class="bmsg" id="bMsg"></div>
-    </section>
-
-    <div class="bmain">
-    <section class="guess" id="guessBox" hidden>
-      <div class="guess-title" id="guessTitle"></div>
-      <div class="row">
-        <input id="guessInput" class="gin" autocomplete="off" placeholder="輸入學生說的答案">
-        <button class="primary" id="guessOk" type="button">確定</button>
-        <button id="guessCancel" type="button">取消</button>
-      </div>
-    </section>
-
-    <section class="teamsB" id="teamsB"></section>
-
-    <section class="kb">
-      <div class="lbl2">叫注音（輪到的隊伍點一個符號）</div>
-      <div id="keysB" class="keysB"></div>
-    </section>
-
-    <div class="row center bbtns">
-      <button id="bEndRound" type="button">結束本回合</button>
-      <button id="bRevealAll" type="button">公布全部答案</button>
+      <aside class="cqr" aria-label="看答案">
+        <span class="lbl">知道答案的人看這裡</span>
+        <div id="cQR" class="qrbox"></div>
+        <div class="mnote">用手機掃 QR code 看答案</div>
+        <div id="cCodeRow" class="crow"><span class="mnote">或在手機按「📱 看答案」輸入代碼</span><span class="ccode" id="cCode">0000</span></div>
+        <button id="cHideQR" type="button">🙈 遮住 QR code</button>
+      </aside>
     </div>
+  </section>
+  </div>
+
+  <section class="scores" id="scores"></section>
+</div>
+
+<div class="modal" id="keyHelp" hidden role="dialog" aria-modal="true" aria-labelledby="khTitle">
+  <div class="mcard">
+    <div class="mhead"><h2 id="khTitle">⌨️ 鍵盤說明</h2><button id="khClose" type="button">✕ 關閉</button></div>
+    <h3>猜注音</h3>
+    <p class="mnote">題目在「⚙️ 遊戲設定」的題庫選：綜合題庫選類別，課本選年級、版本、學期和課次。</p>
+    <div class="klist">
+      <span><kbd>空白鍵</kbd></span><span>開始／暫停計時（換題時會自動開始）</span>
+      <span><kbd>H</kbd></span><span>提示：第一次顯示詞義和例句，第二次打開一個字</span>
+      <span><kbd>Enter</kbd></span><span>揭曉答案（在答案欄裡按是送出答案）</span>
+      <span><kbd>←</kbd><kbd>→</kbd></span><span>上一題／下一題</span>
+      <span><kbd>1</kbd>～<kbd>9</kbd> <kbd>0</kbd></span><span>第 1～9 組加一分，0 是第 10 組</span>
+      <span><kbd>Shift</kbd>＋數字</span><span>該組扣一分</span>
+      <span><kbd>M</kbd></span><span>背景音樂開／關</span>
+    </div>
+    <h3>🙋 問答模式</h3>
+    <p class="mnote">一位同學用手機掃 QR code 看答案（或在手機打開遊戲，按「📱 看答案」輸入代碼），其他人輪流問他問題來猜。</p>
+    <div class="klist">
+      <span><kbd>Enter</kbd></span><span>揭曉答案</span>
+      <span><kbd>←</kbd><kbd>→</kbd></span><span>上一題／下一題</span>
+      <span><kbd>Q</kbd></span><span>遮住／顯示 QR code</span>
+      <span><kbd>1</kbd>～<kbd>9</kbd> <kbd>0</kbd></span><span>幫該組加一分，<kbd>Shift</kbd>＋數字扣分</span>
+      <span><kbd>M</kbd></span><span>背景音樂開／關</span>
     </div>
   </div>
 </div>
 
+<div class="aview" id="answerView" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle">
+  <div class="acard">
+    <h2 id="aTitle" class="lbl">🤫 只有你知道的答案</h2>
+    <div class="tiles" id="aTiles"></div>
+    <div class="hintbox" id="aMean" hidden></div>
+    <div class="ansmsg no" id="aErr"></div>
+    <p class="mnote">其他人會輪流問你問題，你可以回答，但不能說出答案裡的字喔！</p>
+    <button id="aHide" type="button">🙈 蓋住答案</button>
+    <form class="ansrow" id="aCodeForm" autocomplete="off">
+      <input id="aCode" class="ansin" inputmode="numeric" placeholder="輸入代碼" aria-label="輸入代碼">
+      <button class="primary" type="submit">看答案</button>
+    </form>
+    <button id="aClose" type="button">回到遊戲</button>
+  </div>
+</div>
+
 <script>
-const BANK = {
-  "動物": "長頸鹿 ㄔㄤˊ ㄐㄧㄥˇ ㄌㄨˋ|無尾熊 ㄨˊ ㄨㄟˇ ㄒㄩㄥˊ|大象 ㄉㄚˋ ㄒㄧㄤˋ|企鵝 ㄑㄧˋ ㄜˊ|袋鼠 ㄉㄞˋ ㄕㄨˇ|貓頭鷹 ㄇㄠ ㄊㄡˊ ㄧㄥ|河馬 ㄏㄜˊ ㄇㄚˇ|斑馬 ㄅㄢ ㄇㄚˇ|烏龜 ㄨ ㄍㄨㄟ|台灣黑熊 ㄊㄞˊ ㄨㄢ ㄏㄟ ㄒㄩㄥˊ|梅花鹿 ㄇㄟˊ ㄏㄨㄚ ㄌㄨˋ|蝴蝶 ㄏㄨˊ ㄉㄧㄝˊ|螃蟹 ㄆㄤˊ ㄒㄧㄝˋ|熊貓 ㄒㄩㄥˊ ㄇㄠ|老虎 ㄌㄠˇ ㄏㄨˇ|猴子 ㄏㄡˊ ˙ㄗ|兔子 ㄊㄨˋ ˙ㄗ|獅子 ㄕ ˙ㄗ|鱷魚 ㄜˋ ㄩˊ|海豚 ㄏㄞˇ ㄊㄨㄣˊ|鯨魚 ㄐㄧㄥ ㄩˊ|章魚 ㄓㄤ ㄩˊ|水母 ㄕㄨㄟˇ ㄇㄨˇ|蜜蜂 ㄇㄧˋ ㄈㄥ|螞蟻 ㄇㄚˇ ㄧˇ|蜻蜓 ㄑㄧㄥ ㄊㄧㄥˊ|青蛙 ㄑㄧㄥ ㄨㄚ|蝸牛 ㄨㄛ ㄋㄧㄡˊ|孔雀 ㄎㄨㄥˇ ㄑㄩㄝˋ|鴕鳥 ㄊㄨㄛˊ ㄋㄧㄠˇ|鸚鵡 ㄧㄥ ㄨˇ|松鼠 ㄙㄨㄥ ㄕㄨˇ|刺蝟 ㄘˋ ㄨㄟˋ|駱駝 ㄌㄨㄛˋ ㄊㄨㄛˊ|犀牛 ㄒㄧ ㄋㄧㄡˊ|蝙蝠 ㄅㄧㄢ ㄈㄨˊ|海龜 ㄏㄞˇ ㄍㄨㄟ|金魚 ㄐㄧㄣ ㄩˊ|恐龍 ㄎㄨㄥˇ ㄌㄨㄥˊ|穿山甲 ㄔㄨㄢ ㄕㄢ ㄐㄧㄚˇ|變色龍 ㄅㄧㄢˋ ㄙㄜˋ ㄌㄨㄥˊ|啄木鳥 ㄓㄨㄛˊ ㄇㄨˋ ㄋㄧㄠˇ",
-  "水果蔬菜": "奇異果 ㄑㄧˊ ㄧˋ ㄍㄨㄛˇ|西瓜 ㄒㄧ ㄍㄨㄚ|香蕉 ㄒㄧㄤ ㄐㄧㄠ|鳳梨 ㄈㄥˋ ㄌㄧˊ|草莓 ㄘㄠˇ ㄇㄟˊ|芒果 ㄇㄤˊ ㄍㄨㄛˇ|火龍果 ㄏㄨㄛˇ ㄌㄨㄥˊ ㄍㄨㄛˇ|芭樂 ㄅㄚ ㄌㄜˋ|蘋果 ㄆㄧㄥˊ ㄍㄨㄛˇ|百香果 ㄅㄞˇ ㄒㄧㄤ ㄍㄨㄛˇ|釋迦 ㄕˋ ㄐㄧㄚ|木瓜 ㄇㄨˋ ㄍㄨㄚ|柳丁 ㄌㄧㄡˇ ㄉㄧㄥ|橘子 ㄐㄩˊ ˙ㄗ|檸檬 ㄋㄧㄥˊ ㄇㄥˊ|荔枝 ㄌㄧˋ ㄓ|龍眼 ㄌㄨㄥˊ ㄧㄢˇ|櫻桃 ㄧㄥ ㄊㄠˊ|哈密瓜 ㄏㄚ ㄇㄧˋ ㄍㄨㄚ|水蜜桃 ㄕㄨㄟˇ ㄇㄧˋ ㄊㄠˊ|蓮霧 ㄌㄧㄢˊ ㄨˋ|椰子 ㄧㄝˊ ˙ㄗ|柚子 ㄧㄡˋ ˙ㄗ|藍莓 ㄌㄢˊ ㄇㄟˊ|高麗菜 ㄍㄠ ㄌㄧˋ ㄘㄞˋ|玉米 ㄩˋ ㄇㄧˇ|番茄 ㄈㄢ ㄑㄧㄝˊ|南瓜 ㄋㄢˊ ㄍㄨㄚ|茄子 ㄑㄧㄝˊ ˙ㄗ|洋蔥 ㄧㄤˊ ㄘㄨㄥ|青椒 ㄑㄧㄥ ㄐㄧㄠ|花椰菜 ㄏㄨㄚ ㄧㄝˊ ㄘㄞˋ|地瓜 ㄉㄧˋ ㄍㄨㄚ|馬鈴薯 ㄇㄚˇ ㄌㄧㄥˊ ㄕㄨˇ|小黃瓜 ㄒㄧㄠˇ ㄏㄨㄤˊ ㄍㄨㄚ|香菇 ㄒㄧㄤ ㄍㄨ",
-  "食物": "珍珠奶茶 ㄓㄣ ㄓㄨ ㄋㄞˇ ㄔㄚˊ|臭豆腐 ㄔㄡˋ ㄉㄡˋ ㄈㄨˇ|牛肉麵 ㄋㄧㄡˊ ㄖㄡˋ ㄇㄧㄢˋ|滷肉飯 ㄌㄨˇ ㄖㄡˋ ㄈㄢˋ|小籠包 ㄒㄧㄠˇ ㄌㄨㄥˊ ㄅㄠ|蔥油餅 ㄘㄨㄥ ㄧㄡˊ ㄅㄧㄥˇ|漢堡 ㄏㄢˋ ㄅㄠˇ|冰淇淋 ㄅㄧㄥ ㄑㄧˊ ㄌㄧㄣˊ|三明治 ㄙㄢ ㄇㄧㄥˊ ㄓˋ|炒米粉 ㄔㄠˇ ㄇㄧˇ ㄈㄣˇ|鳳梨酥 ㄈㄥˋ ㄌㄧˊ ㄙㄨ|巧克力 ㄑㄧㄠˇ ㄎㄜˋ ㄌㄧˋ|水餃 ㄕㄨㄟˇ ㄐㄧㄠˇ|饅頭 ㄇㄢˊ ˙ㄊㄡ|包子 ㄅㄠ ˙ㄗ|蛋糕 ㄉㄢˋ ㄍㄠ|披薩 ㄆㄧ ㄙㄚˋ|薯條 ㄕㄨˇ ㄊㄧㄠˊ|炸雞 ㄓㄚˊ ㄐㄧ|壽司 ㄕㄡˋ ㄙ|火鍋 ㄏㄨㄛˇ ㄍㄨㄛ|湯圓 ㄊㄤ ㄩㄢˊ|豆漿 ㄉㄡˋ ㄐㄧㄤ|油條 ㄧㄡˊ ㄊㄧㄠˊ|蛋餅 ㄉㄢˋ ㄅㄧㄥˇ|布丁 ㄅㄨˋ ㄉㄧㄥ|果凍 ㄍㄨㄛˇ ㄉㄨㄥˋ|餅乾 ㄅㄧㄥˇ ㄍㄢ|爆米花 ㄅㄠˋ ㄇㄧˇ ㄏㄨㄚ|棉花糖 ㄇㄧㄢˊ ㄏㄨㄚ ㄊㄤˊ|鹹酥雞 ㄒㄧㄢˊ ㄙㄨ ㄐㄧ|肉圓 ㄖㄡˋ ㄩㄢˊ|鍋貼 ㄍㄨㄛ ㄊㄧㄝ|酸辣湯 ㄙㄨㄢ ㄌㄚˋ ㄊㄤ|三杯雞 ㄙㄢ ㄅㄟ ㄐㄧ|玉米濃湯 ㄩˋ ㄇㄧˇ ㄋㄨㄥˊ ㄊㄤ",
-  "交通工具": "腳踏車 ㄐㄧㄠˇ ㄊㄚˋ ㄔㄜ|摩托車 ㄇㄛˊ ㄊㄨㄛ ㄔㄜ|救護車 ㄐㄧㄡˋ ㄏㄨˋ ㄔㄜ|消防車 ㄒㄧㄠ ㄈㄤˊ ㄔㄜ|直升機 ㄓˊ ㄕㄥ ㄐㄧ|火車 ㄏㄨㄛˇ ㄔㄜ|高鐵 ㄍㄠ ㄊㄧㄝˇ|飛機 ㄈㄟ ㄐㄧ|捷運 ㄐㄧㄝˊ ㄩㄣˋ|潛水艇 ㄑㄧㄢˊ ㄕㄨㄟˇ ㄊㄧㄥˇ|熱氣球 ㄖㄜˋ ㄑㄧˋ ㄑㄧㄡˊ|公車 ㄍㄨㄥ ㄔㄜ|計程車 ㄐㄧˋ ㄔㄥˊ ㄔㄜ|警車 ㄐㄧㄥˇ ㄔㄜ|垃圾車 ㄌㄜˋ ㄙㄜˋ ㄔㄜ|卡車 ㄎㄚˇ ㄔㄜ|遊覽車 ㄧㄡˊ ㄌㄢˇ ㄔㄜ|輪船 ㄌㄨㄣˊ ㄔㄨㄢˊ|帆船 ㄈㄢ ㄔㄨㄢˊ|獨木舟 ㄉㄨˊ ㄇㄨˋ ㄓㄡ|太空梭 ㄊㄞˋ ㄎㄨㄥ ㄙㄨㄛ|火箭 ㄏㄨㄛˇ ㄐㄧㄢˋ|纜車 ㄌㄢˇ ㄔㄜ|滑板 ㄏㄨㄚˊ ㄅㄢˇ|貨車 ㄏㄨㄛˋ ㄔㄜ|郵輪 ㄧㄡˊ ㄌㄨㄣˊ|推土機 ㄊㄨㄟ ㄊㄨˇ ㄐㄧ|嬰兒車 ㄧㄥ ㄦˊ ㄔㄜ",
-  "學校生活": "鉛筆盒 ㄑㄧㄢ ㄅㄧˇ ㄏㄜˊ|橡皮擦 ㄒㄧㄤˋ ㄆㄧˊ ㄘㄚ|聯絡簿 ㄌㄧㄢˊ ㄌㄨㄛˋ ㄅㄨˋ|黑板 ㄏㄟ ㄅㄢˇ|圖書館 ㄊㄨˊ ㄕㄨ ㄍㄨㄢˇ|操場 ㄘㄠ ㄔㄤˇ|營養午餐 ㄧㄥˊ ㄧㄤˇ ㄨˇ ㄘㄢ|畢業典禮 ㄅㄧˋ ㄧㄝˋ ㄉㄧㄢˇ ㄌㄧˇ|校長 ㄒㄧㄠˋ ㄓㄤˇ|削鉛筆機 ㄒㄧㄠ ㄑㄧㄢ ㄅㄧˇ ㄐㄧ|粉筆 ㄈㄣˇ ㄅㄧˇ|課本 ㄎㄜˋ ㄅㄣˇ|作業簿 ㄗㄨㄛˋ ㄧㄝˋ ㄅㄨˋ|書包 ㄕㄨ ㄅㄠ|直尺 ㄓˊ ㄔˇ|剪刀 ㄐㄧㄢˇ ㄉㄠ|膠水 ㄐㄧㄠ ㄕㄨㄟˇ|立可帶 ㄌㄧˋ ㄎㄜˇ ㄉㄞˋ|量角器 ㄌㄧㄤˊ ㄐㄧㄠˇ ㄑㄧˋ|圓規 ㄩㄢˊ ㄍㄨㄟ|教室 ㄐㄧㄠˋ ㄕˋ|下課 ㄒㄧㄚˋ ㄎㄜˋ|升旗典禮 ㄕㄥ ㄑㄧˊ ㄉㄧㄢˇ ㄌㄧˇ|運動會 ㄩㄣˋ ㄉㄨㄥˋ ㄏㄨㄟˋ|保健室 ㄅㄠˇ ㄐㄧㄢˋ ㄕˋ|福利社 ㄈㄨˊ ㄌㄧˋ ㄕㄜˋ|音樂課 ㄧㄣ ㄩㄝˋ ㄎㄜˋ|美勞課 ㄇㄟˇ ㄌㄠˊ ㄎㄜˋ|考試 ㄎㄠˇ ㄕˋ|寒假 ㄏㄢˊ ㄐㄧㄚˋ|暑假 ㄕㄨˇ ㄐㄧㄚˋ|班長 ㄅㄢ ㄓㄤˇ|值日生 ㄓˊ ㄖˋ ㄕㄥ|打掃時間 ㄉㄚˇ ㄙㄠˇ ㄕˊ ㄐㄧㄢ|午休 ㄨˇ ㄒㄧㄡ",
-  "運動": "籃球 ㄌㄢˊ ㄑㄧㄡˊ|羽毛球 ㄩˇ ㄇㄠˊ ㄑㄧㄡˊ|游泳 ㄧㄡˊ ㄩㄥˇ|跳繩 ㄊㄧㄠˋ ㄕㄥˊ|棒球 ㄅㄤˋ ㄑㄧㄡˊ|桌球 ㄓㄨㄛ ㄑㄧㄡˊ|大隊接力 ㄉㄚˋ ㄉㄨㄟˋ ㄐㄧㄝ ㄌㄧˋ|拔河 ㄅㄚˊ ㄏㄜˊ|足球 ㄗㄨˊ ㄑㄧㄡˊ|躲避球 ㄉㄨㄛˇ ㄅㄧˋ ㄑㄧㄡˊ|排球 ㄆㄞˊ ㄑㄧㄡˊ|網球 ㄨㄤˇ ㄑㄧㄡˊ|跳高 ㄊㄧㄠˋ ㄍㄠ|跳遠 ㄊㄧㄠˋ ㄩㄢˇ|賽跑 ㄙㄞˋ ㄆㄠˇ|溜冰 ㄌㄧㄡ ㄅㄧㄥ|滑雪 ㄏㄨㄚˊ ㄒㄩㄝˇ|爬山 ㄆㄚˊ ㄕㄢ|跆拳道 ㄊㄞˊ ㄑㄩㄢˊ ㄉㄠˋ|柔道 ㄖㄡˊ ㄉㄠˋ|體操 ㄊㄧˇ ㄘㄠ|射箭 ㄕㄜˋ ㄐㄧㄢˋ|舉重 ㄐㄩˇ ㄓㄨㄥˋ|衝浪 ㄔㄨㄥ ㄌㄤˋ|呼拉圈 ㄏㄨ ㄌㄚ ㄑㄩㄢ|扯鈴 ㄔㄜˇ ㄌㄧㄥˊ|保齡球 ㄅㄠˇ ㄌㄧㄥˊ ㄑㄧㄡˊ|高爾夫球 ㄍㄠ ㄦˇ ㄈㄨ ㄑㄧㄡˊ|馬拉松 ㄇㄚˇ ㄌㄚ ㄙㄨㄥ",
-  "成語": "一石二鳥 ㄧ ㄕˊ ㄦˋ ㄋㄧㄠˇ|三心二意 ㄙㄢ ㄒㄧㄣ ㄦˋ ㄧˋ|畫蛇添足 ㄏㄨㄚˋ ㄕㄜˊ ㄊㄧㄢ ㄗㄨˊ|守株待兔 ㄕㄡˇ ㄓㄨ ㄉㄞˋ ㄊㄨˋ|井底之蛙 ㄐㄧㄥˇ ㄉㄧˇ ㄓ ㄨㄚ|對牛彈琴 ㄉㄨㄟˋ ㄋㄧㄡˊ ㄊㄢˊ ㄑㄧㄣˊ|亡羊補牢 ㄨㄤˊ ㄧㄤˊ ㄅㄨˇ ㄌㄠˊ|半途而廢 ㄅㄢˋ ㄊㄨˊ ㄦˊ ㄈㄟˋ|自言自語 ㄗˋ ㄧㄢˊ ㄗˋ ㄩˇ|七上八下 ㄑㄧ ㄕㄤˋ ㄅㄚ ㄒㄧㄚˋ|狐假虎威 ㄏㄨˊ ㄐㄧㄚˇ ㄏㄨˇ ㄨㄟ|九牛一毛 ㄐㄧㄡˇ ㄋㄧㄡˊ ㄧ ㄇㄠˊ|一舉兩得 ㄧ ㄐㄩˇ ㄌㄧㄤˇ ㄉㄜˊ|胸有成竹 ㄒㄩㄥ ㄧㄡˇ ㄔㄥˊ ㄓㄨˊ|杞人憂天 ㄑㄧˇ ㄖㄣˊ ㄧㄡ ㄊㄧㄢ|刻舟求劍 ㄎㄜˋ ㄓㄡ ㄑㄧㄡˊ ㄐㄧㄢˋ|塞翁失馬 ㄙㄞˋ ㄨㄥ ㄕ ㄇㄚˇ|指鹿為馬 ㄓˇ ㄌㄨˋ ㄨㄟˊ ㄇㄚˇ|望梅止渴 ㄨㄤˋ ㄇㄟˊ ㄓˇ ㄎㄜˇ|愚公移山 ㄩˊ ㄍㄨㄥ ㄧˊ ㄕㄢ|鶴立雞群 ㄏㄜˋ ㄌㄧˋ ㄐㄧ ㄑㄩㄣˊ|青出於藍 ㄑㄧㄥ ㄔㄨ ㄩˊ ㄌㄢˊ|杯弓蛇影 ㄅㄟ ㄍㄨㄥ ㄕㄜˊ ㄧㄥˇ|一心一意 ㄧ ㄒㄧㄣ ㄧ ㄧˋ|十全十美 ㄕˊ ㄑㄩㄢˊ ㄕˊ ㄇㄟˇ|五顏六色 ㄨˇ ㄧㄢˊ ㄌㄧㄡˋ ㄙㄜˋ|四面八方 ㄙˋ ㄇㄧㄢˋ ㄅㄚ ㄈㄤ|千言萬語 ㄑㄧㄢ ㄧㄢˊ ㄨㄢˋ ㄩˇ|百發百中 ㄅㄞˇ ㄈㄚ ㄅㄞˇ ㄓㄨㄥˋ|大同小異 ㄉㄚˋ ㄊㄨㄥˊ ㄒㄧㄠˇ ㄧˋ|自由自在 ㄗˋ ㄧㄡˊ ㄗˋ ㄗㄞˋ|東張西望 ㄉㄨㄥ ㄓㄤ ㄒㄧ ㄨㄤˋ|手忙腳亂 ㄕㄡˇ ㄇㄤˊ ㄐㄧㄠˇ ㄌㄨㄢˋ|興高采烈 ㄒㄧㄥ ㄍㄠ ㄘㄞˇ ㄌㄧㄝˋ|目不轉睛 ㄇㄨˋ ㄅㄨˋ ㄓㄨㄢˇ ㄐㄧㄥ|津津有味 ㄐㄧㄣ ㄐㄧㄣ ㄧㄡˇ ㄨㄟˋ|不約而同 ㄅㄨˋ ㄩㄝ ㄦˊ ㄊㄨㄥˊ|全神貫注 ㄑㄩㄢˊ ㄕㄣˊ ㄍㄨㄢˋ ㄓㄨˋ|異口同聲 ㄧˋ ㄎㄡˇ ㄊㄨㄥˊ ㄕㄥ|一模一樣 ㄧ ㄇㄨˊ ㄧ ㄧㄤˋ|天長地久 ㄊㄧㄢ ㄔㄤˊ ㄉㄧˋ ㄐㄧㄡˇ|人山人海 ㄖㄣˊ ㄕㄢ ㄖㄣˊ ㄏㄞˇ|滿頭大汗 ㄇㄢˇ ㄊㄡˊ ㄉㄚˋ ㄏㄢˋ|有說有笑 ㄧㄡˇ ㄕㄨㄛ ㄧㄡˇ ㄒㄧㄠˋ",
-  "台灣地名": "宜蘭 ㄧˊ ㄌㄢˊ|花蓮 ㄏㄨㄚ ㄌㄧㄢˊ|台北 ㄊㄞˊ ㄅㄟˇ|高雄 ㄍㄠ ㄒㄩㄥˊ|台中 ㄊㄞˊ ㄓㄨㄥ|台南 ㄊㄞˊ ㄋㄢˊ|澎湖 ㄆㄥˊ ㄏㄨˊ|日月潭 ㄖˋ ㄩㄝˋ ㄊㄢˊ|阿里山 ㄚ ㄌㄧˇ ㄕㄢ|太魯閣 ㄊㄞˋ ㄌㄨˇ ㄍㄜˊ|羅東夜市 ㄌㄨㄛˊ ㄉㄨㄥ ㄧㄝˋ ㄕˋ|龜山島 ㄍㄨㄟ ㄕㄢ ㄉㄠˇ|冬山河 ㄉㄨㄥ ㄕㄢ ㄏㄜˊ|九份老街 ㄐㄧㄡˇ ㄈㄣˋ ㄌㄠˇ ㄐㄧㄝ|墾丁 ㄎㄣˇ ㄉㄧㄥ|玉山 ㄩˋ ㄕㄢ|蘇澳冷泉 ㄙㄨ ㄠˋ ㄌㄥˇ ㄑㄩㄢˊ|礁溪溫泉 ㄐㄧㄠ ㄒㄧ ㄨㄣ ㄑㄩㄢˊ|雪山隧道 ㄒㄩㄝˇ ㄕㄢ ㄙㄨㄟˋ ㄉㄠˋ|故宮博物院 ㄍㄨˋ ㄍㄨㄥ ㄅㄛˊ ㄨˋ ㄩㄢˋ|野柳 ㄧㄝˇ ㄌㄧㄡˇ|赤崁樓 ㄔˋ ㄎㄢˋ ㄌㄡˊ|新竹 ㄒㄧㄣ ㄓㄨˊ|苗栗 ㄇㄧㄠˊ ㄌㄧˋ|彰化 ㄓㄤ ㄏㄨㄚˋ|南投 ㄋㄢˊ ㄊㄡˊ|雲林 ㄩㄣˊ ㄌㄧㄣˊ|嘉義 ㄐㄧㄚ ㄧˋ|屏東 ㄆㄧㄥˊ ㄉㄨㄥ|台東 ㄊㄞˊ ㄉㄨㄥ|基隆 ㄐㄧ ㄌㄨㄥˊ|桃園 ㄊㄠˊ ㄩㄢˊ|金門 ㄐㄧㄣ ㄇㄣˊ|馬祖 ㄇㄚˇ ㄗㄨˇ|綠島 ㄌㄩˋ ㄉㄠˇ",
-  "職業": "消防員 ㄒㄧㄠ ㄈㄤˊ ㄩㄢˊ|警察 ㄐㄧㄥˇ ㄔㄚˊ|醫生 ㄧ ㄕㄥ|護理師 ㄏㄨˋ ㄌㄧˇ ㄕ|老師 ㄌㄠˇ ㄕ|廚師 ㄔㄨˊ ㄕ|太空人 ㄊㄞˋ ㄎㄨㄥ ㄖㄣˊ|郵差 ㄧㄡˊ ㄔㄞ|農夫 ㄋㄨㄥˊ ㄈㄨ|工程師 ㄍㄨㄥ ㄔㄥˊ ㄕ|司機 ㄙ ㄐㄧ|獸醫 ㄕㄡˋ ㄧ|魔術師 ㄇㄛˊ ㄕㄨˋ ㄕ|建築師 ㄐㄧㄢˋ ㄓㄨˊ ㄕ|救生員 ㄐㄧㄡˋ ㄕㄥ ㄩㄢˊ|牙醫 ㄧㄚˊ ㄧ|律師 ㄌㄩˋ ㄕ|外交官 ㄨㄞˋ ㄐㄧㄠ ㄍㄨㄢ|指揮家 ㄓˇ ㄏㄨㄟ ㄐㄧㄚ|攝影師 ㄕㄜˋ ㄧㄥˇ ㄕ|科學家 ㄎㄜ ㄒㄩㄝˊ ㄐㄧㄚ|畫家 ㄏㄨㄚˋ ㄐㄧㄚ|作家 ㄗㄨㄛˋ ㄐㄧㄚ|歌手 ㄍㄜ ㄕㄡˇ|演員 ㄧㄢˇ ㄩㄢˊ|記者 ㄐㄧˋ ㄓㄜˇ|法官 ㄈㄚˇ ㄍㄨㄢ|飛行員 ㄈㄟ ㄒㄧㄥˊ ㄩㄢˊ|空服員 ㄎㄨㄥ ㄈㄨˊ ㄩㄢˊ|店員 ㄉㄧㄢˋ ㄩㄢˊ|漁夫 ㄩˊ ㄈㄨ|理髮師 ㄌㄧˇ ㄈㄚˇ ㄕ|麵包師 ㄇㄧㄢˋ ㄅㄠ ㄕ|清潔隊員 ㄑㄧㄥ ㄐㄧㄝˊ ㄉㄨㄟˋ ㄩㄢˊ",
-  "節日": "中秋節 ㄓㄨㄥ ㄑㄧㄡ ㄐㄧㄝˊ|端午節 ㄉㄨㄢ ㄨˇ ㄐㄧㄝˊ|元宵節 ㄩㄢˊ ㄒㄧㄠ ㄐㄧㄝˊ|聖誕節 ㄕㄥˋ ㄉㄢˋ ㄐㄧㄝˊ|兒童節 ㄦˊ ㄊㄨㄥˊ ㄐㄧㄝˊ|教師節 ㄐㄧㄠˋ ㄕ ㄐㄧㄝˊ|母親節 ㄇㄨˇ ㄑㄧㄣ ㄐㄧㄝˊ|父親節 ㄈㄨˋ ㄑㄧㄣ ㄐㄧㄝˊ|春節 ㄔㄨㄣ ㄐㄧㄝˊ|清明節 ㄑㄧㄥ ㄇㄧㄥˊ ㄐㄧㄝˊ|萬聖節 ㄨㄢˋ ㄕㄥˋ ㄐㄧㄝˊ|情人節 ㄑㄧㄥˊ ㄖㄣˊ ㄐㄧㄝˊ|紅包 ㄏㄨㄥˊ ㄅㄠ|粽子 ㄗㄨㄥˋ ˙ㄗ|月餅 ㄩㄝˋ ㄅㄧㄥˇ|放鞭炮 ㄈㄤˋ ㄅㄧㄢ ㄆㄠˋ|除夕 ㄔㄨˊ ㄒㄧ|圍爐 ㄨㄟˊ ㄌㄨˊ|划龍舟 ㄏㄨㄚˊ ㄌㄨㄥˊ ㄓㄡ|猜燈謎 ㄘㄞ ㄉㄥ ㄇㄧˊ|烤肉 ㄎㄠˇ ㄖㄡˋ|賞月 ㄕㄤˇ ㄩㄝˋ|掃墓 ㄙㄠˇ ㄇㄨˋ|壓歲錢 ㄧㄚ ㄙㄨㄟˋ ㄑㄧㄢˊ|年夜飯 ㄋㄧㄢˊ ㄧㄝˋ ㄈㄢˋ|春聯 ㄔㄨㄣ ㄌㄧㄢˊ|舞龍舞獅 ㄨˇ ㄌㄨㄥˊ ㄨˇ ㄕ|聖誕老人 ㄕㄥˋ ㄉㄢˋ ㄌㄠˇ ㄖㄣˊ|聖誕樹 ㄕㄥˋ ㄉㄢˋ ㄕㄨˋ|國慶日 ㄍㄨㄛˊ ㄑㄧㄥˋ ㄖˋ",
-  "生活用品": "電冰箱 ㄉㄧㄢˋ ㄅㄧㄥ ㄒㄧㄤ|吹風機 ㄔㄨㄟ ㄈㄥ ㄐㄧ|牙刷 ㄧㄚˊ ㄕㄨㄚ|雨傘 ㄩˇ ㄙㄢˇ|衛生紙 ㄨㄟˋ ㄕㄥ ㄓˇ|洗衣機 ㄒㄧˇ ㄧ ㄐㄧ|電風扇 ㄉㄧㄢˋ ㄈㄥ ㄕㄢˋ|手機 ㄕㄡˇ ㄐㄧ|鬧鐘 ㄋㄠˋ ㄓㄨㄥ|遙控器 ㄧㄠˊ ㄎㄨㄥˋ ㄑㄧˋ|垃圾桶 ㄌㄜˋ ㄙㄜˋ ㄊㄨㄥˇ|吸塵器 ㄒㄧ ㄔㄣˊ ㄑㄧˋ|萬花筒 ㄨㄢˋ ㄏㄨㄚ ㄊㄨㄥˇ|放大鏡 ㄈㄤˋ ㄉㄚˋ ㄐㄧㄥˋ|滅火器 ㄇㄧㄝˋ ㄏㄨㄛˇ ㄑㄧˋ|地球儀 ㄉㄧˋ ㄑㄧㄡˊ ㄧˊ|釘書機 ㄉㄧㄥ ㄕㄨ ㄐㄧ|計算機 ㄐㄧˋ ㄙㄨㄢˋ ㄐㄧ|平板電腦 ㄆㄧㄥˊ ㄅㄢˇ ㄉㄧㄢˋ ㄋㄠˇ|牙膏 ㄧㄚˊ ㄍㄠ|毛巾 ㄇㄠˊ ㄐㄧㄣ|肥皂 ㄈㄟˊ ㄗㄠˋ|洗髮精 ㄒㄧˇ ㄈㄚˇ ㄐㄧㄥ|拖鞋 ㄊㄨㄛ ㄒㄧㄝˊ|眼鏡 ㄧㄢˇ ㄐㄧㄥˋ|手錶 ㄕㄡˇ ㄅㄧㄠˇ|鑰匙 ㄧㄠˋ ˙ㄕ|冷氣機 ㄌㄥˇ ㄑㄧˋ ㄐㄧ|電視機 ㄉㄧㄢˋ ㄕˋ ㄐㄧ|微波爐 ㄨㄟˊ ㄅㄛ ㄌㄨˊ|電鍋 ㄉㄧㄢˋ ㄍㄨㄛ|筷子 ㄎㄨㄞˋ ˙ㄗ|湯匙 ㄊㄤ ㄔˊ|杯子 ㄅㄟ ˙ㄗ|沙發 ㄕㄚ ㄈㄚ|衣架 ㄧ ㄐㄧㄚˋ|掃把 ㄙㄠˋ ㄅㄚˇ|拖把 ㄊㄨㄛ ㄅㄚˇ",
-  "天氣與大自然": "彩虹 ㄘㄞˇ ㄏㄨㄥˊ|颱風 ㄊㄞˊ ㄈㄥ|地震 ㄉㄧˋ ㄓㄣˋ|閃電 ㄕㄢˇ ㄉㄧㄢˋ|打雷 ㄉㄚˇ ㄌㄟˊ|下雨 ㄒㄧㄚˋ ㄩˇ|雪花 ㄒㄩㄝˇ ㄏㄨㄚ|太陽 ㄊㄞˋ ㄧㄤˊ|滿月 ㄇㄢˇ ㄩㄝˋ|白雲 ㄅㄞˊ ㄩㄣˊ|瀑布 ㄆㄨˋ ㄅㄨˋ|火山 ㄏㄨㄛˇ ㄕㄢ|沙漠 ㄕㄚ ㄇㄛˋ|森林 ㄙㄣ ㄌㄧㄣˊ|海洋 ㄏㄞˇ ㄧㄤˊ|河流 ㄏㄜˊ ㄌㄧㄡˊ|小島 ㄒㄧㄠˇ ㄉㄠˇ|冰山 ㄅㄧㄥ ㄕㄢ|極光 ㄐㄧˊ ㄍㄨㄤ|流星 ㄌㄧㄡˊ ㄒㄧㄥ|銀河 ㄧㄣˊ ㄏㄜˊ|日出 ㄖˋ ㄔㄨ|夕陽 ㄒㄧ ㄧㄤˊ|龍捲風 ㄌㄨㄥˊ ㄐㄩㄢˇ ㄈㄥ|毛毛雨 ㄇㄠˊ ㄇㄠˊ ㄩˇ|大霧 ㄉㄚˋ ㄨˋ|冰雹 ㄅㄧㄥ ㄅㄠˊ|露水 ㄌㄨˋ ㄕㄨㄟˇ|海浪 ㄏㄞˇ ㄌㄤˋ|沙灘 ㄕㄚ ㄊㄢ|山洞 ㄕㄢ ㄉㄨㄥˋ|草原 ㄘㄠˇ ㄩㄢˊ",
-  "身體與動作": "眼睛 ㄧㄢˇ ˙ㄐㄧㄥ|鼻子 ㄅㄧˊ ˙ㄗ|耳朵 ㄦˇ ˙ㄉㄨㄛ|嘴巴 ㄗㄨㄟˇ ˙ㄅㄚ|眉毛 ㄇㄟˊ ㄇㄠˊ|頭髮 ㄊㄡˊ ㄈㄚˇ|肩膀 ㄐㄧㄢ ㄅㄤˇ|膝蓋 ㄒㄧ ㄍㄞˋ|肚子 ㄉㄨˋ ˙ㄗ|手指 ㄕㄡˇ ㄓˇ|腳趾 ㄐㄧㄠˇ ㄓˇ|牙齒 ㄧㄚˊ ㄔˇ|舌頭 ㄕㄜˊ ˙ㄊㄡ|心臟 ㄒㄧㄣ ㄗㄤˋ|肚臍 ㄉㄨˋ ㄑㄧˊ|拍手 ㄆㄞ ㄕㄡˇ|跳舞 ㄊㄧㄠˋ ㄨˇ|唱歌 ㄔㄤˋ ㄍㄜ|睡覺 ㄕㄨㄟˋ ㄐㄧㄠˋ|洗澡 ㄒㄧˇ ㄗㄠˇ|刷牙 ㄕㄨㄚ ㄧㄚˊ|散步 ㄙㄢˋ ㄅㄨˋ|跑步 ㄆㄠˇ ㄅㄨˋ|讀書 ㄉㄨˊ ㄕㄨ|寫字 ㄒㄧㄝˇ ㄗˋ|吃飯 ㄔ ㄈㄢˋ|喝水 ㄏㄜ ㄕㄨㄟˇ|笑嘻嘻 ㄒㄧㄠˋ ㄒㄧ ㄒㄧ",
-  "自然科學": "光合作用 ㄍㄨㄤ ㄏㄜˊ ㄗㄨㄛˋ ㄩㄥˋ|顯微鏡 ㄒㄧㄢˇ ㄨㄟˊ ㄐㄧㄥˋ|望遠鏡 ㄨㄤˋ ㄩㄢˇ ㄐㄧㄥˋ|溫度計 ㄨㄣ ㄉㄨˋ ㄐㄧˋ|地心引力 ㄉㄧˋ ㄒㄧㄣ ㄧㄣˇ ㄌㄧˋ|火山爆發 ㄏㄨㄛˇ ㄕㄢ ㄅㄠˋ ㄈㄚ|電磁鐵 ㄉㄧㄢˋ ㄘˊ ㄊㄧㄝˇ|月全食 ㄩㄝˋ ㄑㄩㄢˊ ㄕˊ|北極星 ㄅㄟˇ ㄐㄧˊ ㄒㄧㄥ|食物鏈 ㄕˊ ㄨˋ ㄌㄧㄢˋ|二氧化碳 ㄦˋ ㄧㄤˇ ㄏㄨㄚˋ ㄊㄢˋ|太陽系 ㄊㄞˋ ㄧㄤˊ ㄒㄧˋ|指南針 ㄓˇ ㄋㄢˊ ㄓㄣ|酸雨 ㄙㄨㄢ ㄩˇ|蒸發 ㄓㄥ ㄈㄚ|磁鐵 ㄘˊ ㄊㄧㄝˇ|電池 ㄉㄧㄢˋ ㄔˊ|燈泡 ㄉㄥ ㄆㄠˋ|實驗 ㄕˊ ㄧㄢˋ|燒杯 ㄕㄠ ㄅㄟ|試管 ㄕˋ ㄍㄨㄢˇ|氧氣 ㄧㄤˇ ㄑㄧˋ|化石 ㄏㄨㄚˋ ㄕˊ|細胞 ㄒㄧˋ ㄅㄠ|種子 ㄓㄨㄥˇ ˙ㄗ|發芽 ㄈㄚ ㄧㄚˊ|水蒸氣 ㄕㄨㄟˇ ㄓㄥ ㄑㄧˋ",
-  "顏色與形狀": "紅色 ㄏㄨㄥˊ ㄙㄜˋ|黃色 ㄏㄨㄤˊ ㄙㄜˋ|藍色 ㄌㄢˊ ㄙㄜˋ|綠色 ㄌㄩˋ ㄙㄜˋ|紫色 ㄗˇ ㄙㄜˋ|橘色 ㄐㄩˊ ㄙㄜˋ|咖啡色 ㄎㄚ ㄈㄟ ㄙㄜˋ|粉紅色 ㄈㄣˇ ㄏㄨㄥˊ ㄙㄜˋ|白色 ㄅㄞˊ ㄙㄜˋ|黑色 ㄏㄟ ㄙㄜˋ|灰色 ㄏㄨㄟ ㄙㄜˋ|金色 ㄐㄧㄣ ㄙㄜˋ|銀色 ㄧㄣˊ ㄙㄜˋ|三角形 ㄙㄢ ㄐㄧㄠˇ ㄒㄧㄥˊ|圓形 ㄩㄢˊ ㄒㄧㄥˊ|正方形 ㄓㄥˋ ㄈㄤ ㄒㄧㄥˊ|長方形 ㄔㄤˊ ㄈㄤ ㄒㄧㄥˊ|愛心 ㄞˋ ㄒㄧㄣ",
-  "家人與朋友": "外婆 ㄨㄞˋ ㄆㄛˊ|外公 ㄨㄞˋ ㄍㄨㄥ|阿姨 ㄚ ㄧˊ|同學 ㄊㄨㄥˊ ㄒㄩㄝˊ|鄰居 ㄌㄧㄣˊ ㄐㄩ|好朋友 ㄏㄠˇ ㄆㄥˊ ˙ㄧㄡ|老公公 ㄌㄠˇ ㄍㄨㄥ ˙ㄍㄨㄥ|小寶寶 ㄒㄧㄠˇ ㄅㄠˇ ˙ㄅㄠ"
+/* QR code 產生器：QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT license. 內嵌在這裡，沒有網路也能用。 */
+const QRGen = (function () {
+  const defs = {"./QR8bitByte": function (module, exports, require) {
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
 };
-const BANK_HARD = {
-  "成語挑戰": "胸有成竹 ㄒㄩㄥ ㄧㄡˇ ㄔㄥˊ ㄓㄨˊ|杞人憂天 ㄑㄧˇ ㄖㄣˊ ㄧㄡ ㄊㄧㄢ|刻舟求劍 ㄎㄜˋ ㄓㄡ ㄑㄧㄡˊ ㄐㄧㄢˋ|揠苗助長 ㄧㄚˋ ㄇㄧㄠˊ ㄓㄨˋ ㄓㄤˇ|塞翁失馬 ㄙㄞˋ ㄨㄥ ㄕ ㄇㄚˇ|臥薪嘗膽 ㄨㄛˋ ㄒㄧㄣ ㄔㄤˊ ㄉㄢˇ|破釜沉舟 ㄆㄛˋ ㄈㄨˇ ㄔㄣˊ ㄓㄡ|名落孫山 ㄇㄧㄥˊ ㄌㄨㄛˋ ㄙㄨㄣ ㄕㄢ|指鹿為馬 ㄓˇ ㄌㄨˋ ㄨㄟˊ ㄇㄚˇ|望梅止渴 ㄨㄤˋ ㄇㄟˊ ㄓˇ ㄎㄜˇ|愚公移山 ㄩˊ ㄍㄨㄥ ㄧˊ ㄕㄢ|夜郎自大 ㄧㄝˋ ㄌㄤˊ ㄗˋ ㄉㄚˋ|鶴立雞群 ㄏㄜˋ ㄌㄧˋ ㄐㄧ ㄑㄩㄣˊ|邯鄲學步 ㄏㄢˊ ㄉㄢ ㄒㄩㄝˊ ㄅㄨˋ|囫圇吞棗 ㄏㄨˊ ㄌㄨㄣˊ ㄊㄨㄣ ㄗㄠˇ|未雨綢繆 ㄨㄟˋ ㄩˇ ㄔㄡˊ ㄇㄡˊ|青出於藍 ㄑㄧㄥ ㄔㄨ ㄩˊ ㄌㄢˊ|杯弓蛇影 ㄅㄟ ㄍㄨㄥ ㄕㄜˊ ㄧㄥˇ",
-  "自然科學": "光合作用 ㄍㄨㄤ ㄏㄜˊ ㄗㄨㄛˋ ㄩㄥˋ|顯微鏡 ㄒㄧㄢˇ ㄨㄟˊ ㄐㄧㄥˋ|望遠鏡 ㄨㄤˋ ㄩㄢˇ ㄐㄧㄥˋ|溫度計 ㄨㄣ ㄉㄨˋ ㄐㄧˋ|地心引力 ㄉㄧˋ ㄒㄧㄣ ㄧㄣˇ ㄌㄧˋ|火山爆發 ㄏㄨㄛˇ ㄕㄢ ㄅㄠˋ ㄈㄚ|電磁鐵 ㄉㄧㄢˋ ㄘˊ ㄊㄧㄝˇ|月全食 ㄩㄝˋ ㄑㄩㄢˊ ㄕˊ|北極星 ㄅㄟˇ ㄐㄧˊ ㄒㄧㄥ|食物鏈 ㄕˊ ㄨˋ ㄌㄧㄢˋ|二氧化碳 ㄦˋ ㄧㄤˇ ㄏㄨㄚˋ ㄊㄢˋ|太陽系 ㄊㄞˋ ㄧㄤˊ ㄒㄧˋ|指南針 ㄓˇ ㄋㄢˊ ㄓㄣ|酸雨 ㄙㄨㄢ ㄩˇ|蒸發 ㄓㄥ ㄈㄚ",
-  "特別動植物": "穿山甲 ㄔㄨㄢ ㄕㄢ ㄐㄧㄚˇ|變色龍 ㄅㄧㄢˋ ㄙㄜˋ ㄌㄨㄥˊ|啄木鳥 ㄓㄨㄛˊ ㄇㄨˋ ㄋㄧㄠˇ|寄居蟹 ㄐㄧˋ ㄐㄩ ㄒㄧㄝˋ|獨角仙 ㄉㄨˊ ㄐㄧㄠˇ ㄒㄧㄢ|含羞草 ㄏㄢˊ ㄒㄧㄡ ㄘㄠˇ|向日葵 ㄒㄧㄤˋ ㄖˋ ㄎㄨㄟˊ|豬籠草 ㄓㄨ ㄌㄨㄥˊ ㄘㄠˇ|鴨嘴獸 ㄧㄚ ㄗㄨㄟˇ ㄕㄡˋ|台灣藍鵲 ㄊㄞˊ ㄨㄢ ㄌㄢˊ ㄑㄩㄝˋ|黑面琵鷺 ㄏㄟ ㄇㄧㄢˋ ㄆㄧˊ ㄌㄨˋ|帝王斑蝶 ㄉㄧˋ ㄨㄤˊ ㄅㄢ ㄉㄧㄝˊ",
-  "台灣景點": "九份老街 ㄐㄧㄡˇ ㄈㄣˋ ㄌㄠˇ ㄐㄧㄝ|墾丁 ㄎㄣˇ ㄉㄧㄥ|玉山 ㄩˋ ㄕㄢ|蘇澳冷泉 ㄙㄨ ㄠˋ ㄌㄥˇ ㄑㄩㄢˊ|礁溪溫泉 ㄐㄧㄠ ㄒㄧ ㄨㄣ ㄑㄩㄢˊ|蘭陽博物館 ㄌㄢˊ ㄧㄤˊ ㄅㄛˊ ㄨˋ ㄍㄨㄢˇ|雪山隧道 ㄒㄩㄝˇ ㄕㄢ ㄙㄨㄟˋ ㄉㄠˋ|故宮博物院 ㄍㄨˋ ㄍㄨㄥ ㄅㄛˊ ㄨˋ ㄩㄢˋ|野柳女王頭 ㄧㄝˇ ㄌㄧㄡˇ ㄋㄩˇ ㄨㄤˊ ㄊㄡˊ|赤崁樓 ㄔˋ ㄎㄢˋ ㄌㄡˊ",
-  "美食料理": "鹹酥雞 ㄒㄧㄢˊ ㄙㄨ ㄐㄧ|潤餅 ㄖㄨㄣˋ ㄅㄧㄥˇ|肉圓 ㄖㄡˋ ㄩㄢˊ|宮保雞丁 ㄍㄨㄥ ㄅㄠˇ ㄐㄧ ㄉㄧㄥ|麻婆豆腐 ㄇㄚˊ ㄆㄛˊ ㄉㄡˋ ㄈㄨˇ|佛跳牆 ㄈㄛˊ ㄊㄧㄠˋ ㄑㄧㄤˊ|鍋貼 ㄍㄨㄛ ㄊㄧㄝ|酸辣湯 ㄙㄨㄢ ㄌㄚˋ ㄊㄤ|東坡肉 ㄉㄨㄥ ㄆㄛ ㄖㄡˋ|三杯雞 ㄙㄢ ㄅㄟ ㄐㄧ",
-  "職業人物": "考古學家 ㄎㄠˇ ㄍㄨˇ ㄒㄩㄝˊ ㄐㄧㄚ|魔術師 ㄇㄛˊ ㄕㄨˋ ㄕ|建築師 ㄐㄧㄢˋ ㄓㄨˊ ㄕ|氣象主播 ㄑㄧˋ ㄒㄧㄤˋ ㄓㄨˇ ㄅㄛ|救生員 ㄐㄧㄡˋ ㄕㄥ ㄩㄢˊ|牙醫 ㄧㄚˊ ㄧ|律師 ㄌㄩˋ ㄕ|外交官 ㄨㄞˋ ㄐㄧㄠ ㄍㄨㄢ|指揮家 ㄓˇ ㄏㄨㄟ ㄐㄧㄚ|攝影師 ㄕㄜˋ ㄧㄥˇ ㄕ",
-  "物品工具": "吸塵器 ㄒㄧ ㄔㄣˊ ㄑㄧˋ|溜滑梯 ㄌㄧㄡ ㄏㄨㄚˊ ㄊㄧ|萬花筒 ㄨㄢˋ ㄏㄨㄚ ㄊㄨㄥˇ|放大鏡 ㄈㄤˋ ㄉㄚˋ ㄐㄧㄥˋ|滅火器 ㄇㄧㄝˋ ㄏㄨㄛˇ ㄑㄧˋ|紅綠燈 ㄏㄨㄥˊ ㄌㄩˋ ㄉㄥ|地球儀 ㄉㄧˋ ㄑㄧㄡˊ ㄧˊ|降落傘 ㄐㄧㄤˋ ㄌㄨㄛˋ ㄙㄢˇ|釘書機 ㄉㄧㄥ ㄕㄨ ㄐㄧ|計算機 ㄐㄧˋ ㄙㄨㄢˋ ㄐㄧ|平板電腦 ㄆㄧㄥˊ ㄅㄢˇ ㄉㄧㄢˋ ㄋㄠˇ"
+
+module.exports = QR8bitByte;
+
+},
+"./QRBitBuffer": function (module, exports, require) {
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
 };
-const POOL = [];
-const LEVEL_OF = {};
-[[BANK, "easy"], [BANK_HARD, "hard"]].forEach(([bk, lv]) => {
-  for (const [cat, s] of Object.entries(bk)) { LEVEL_OF[cat] = lv; s.split("|").forEach(e => {
-    const [ans, ...syl] = e.split(" "); POOL.push({ cat, chars: [...ans], syl, level: lv });
-  }); }
-});
-const ALL_CATS = Object.keys(BANK).concat(Object.keys(BANK_HARD));
+
+module.exports = QRBitBuffer;
+
+},
+"./QRErrorCorrectLevel": function (module, exports, require) {
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+},
+"./QRMaskPattern": function (module, exports, require) {
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+},
+"./QRMath": function (module, exports, require) {
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+},
+"./QRMode": function (module, exports, require) {
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+},
+"./QRPolynomial": function (module, exports, require) {
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+},
+"./QRRSBlock": function (module, exports, require) {
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+},
+"./QRUtil": function (module, exports, require) {
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+},
+"./index": function (module, exports, require) {
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+}};
+  const cache = {};
+  function req(n) { n = n.replace(/\.js$/, "").replace(/^\.\/(index)?$/, "./index"); if (cache[n]) return cache[n].exports; const m = cache[n] = { exports: {} }; defs[n](m, m.exports, req); return m.exports; }
+  return { QRCode: req("./index"), L: req("./QRErrorCorrectLevel") };
+})();
+</script>
+<script>
+/* ===== 共用題庫：百寶箱最外層的 bank 資料夾（和一字千金、注音衝衝衝、一叫高下共用） =====
+   先讀 bank/index.json 取得清單，選到哪一冊才讀哪個 CSV。
+   CSV 第一列是欄位名稱（課次、詞語、注音、詞義、例句、類別、難度），依名稱讀，順序可以換。
+   grade 是 0 的是「綜合題庫」，用「類別」選題；其他是課本，用 年級→版本→學期→課次 選題，類別是「課本」或「補充」。
+   新增一冊：把 CSV 放進 bank，再到 bank/index.json 加一行，這裡就會自動列出來。
+   BOOK＝{file 檔名, name 顯示名稱, mix 是不是綜合題庫, les 勾選的課次或類別, kinds 課本／補充}；注音衝衝衝和一叫高下共用這個設定。 */
+let POOL = [], BOOKS = null, BOOK = null, pick = null;
+const BOOKQ = {}, BOOK_KEY = "zhuyin-book", NG = ["", "一", "二", "三", "四", "五", "六"];
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+async function getFile(p) { const r = await fetch("../bank/" + encodeURIComponent(p), { cache: "no-cache" }); if (!r.ok) throw Error(r.status); return (await r.text()).replace(/^\uFEFF/, ""); }
+async function loadBooks() { return BOOKS = BOOKS || JSON.parse(await getFile("index.json")); }
+function readCSV(t) { // 支援用引號包住的欄位、空白欄位
+  return t.split(/\r?\n/).filter(l => l.trim()).map(l => {
+    const o = []; let v = "", q = false;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (q) { if (c === '"' && l[i + 1] === '"') { v += c; i++; } else if (c === '"') q = false; else v += c; }
+      else if (c === '"') q = true; else if (c === ",") { o.push(v.trim()); v = ""; } else v += c;
+    }
+    o.push(v.trim()); return o;
+  });
+}
+async function loadBook(file) {
+  if (!BOOKQ[file]) {
+    const [hd, ...rows] = readCSV(await getFile(file)), at = n => hd.indexOf(n);
+    const L = at("課次"), W = at("詞語"), Z = at("注音"), M = at("詞義"), X = at("例句"), K = at("類別"), D = at("難度");
+    const g = c => i => i >= 0 ? (c[i] || "") : "";
+    const mix = (BOOKS || []).some(b => b.file === file && !b.grade);
+    BOOKQ[file] = rows.map((c, row) => {
+      const v = g(c), chars = [...v(W)], syl = v(Z).split(/\s+/).filter(Boolean);
+      // row＝在 CSV 裡的第幾筆，問答模式的代碼會用到
+      return { file, row, les: v(L) || v(K), k: v(K) === "補充" ? "補充" : "課本", cat: mix ? (v(K) || "未分類") : "",
+        chars, syl, meaning: v(M), example: v(X), level: /困難/.test(v(D)) ? "hard" : "easy" };
+    }).filter(q => q.chars.length >= 2 && q.syl.length === q.chars.length);   // 注音組數和字數對不上的詞先跳過
+  }
+  return BOOKQ[file];
+}
+const bookWords = () => BOOK && BOOKQ[BOOK.file] ? BOOKQ[BOOK.file].filter(q => BOOK.les.includes(q.les) && (!BOOK.kinds || BOOK.kinds.includes(q.k))) : [];
+const bookName = () => !BOOK ? "" : BOOK.name + (BOOK.mix ? `：${BOOK.les.length > 3 ? BOOK.les.length + " 類" : BOOK.les.join("、")}` : new Set((BOOKQ[BOOK.file] || []).map(q => q.les)).size === BOOK.les.length ? " 全冊" : ` 第 ${BOOK.les.join("、")} 課`);
+function saveBook() { try { localStorage.setItem(BOOK_KEY, JSON.stringify(BOOK)); } catch {} }
+// 把選到的詞變成這個遊戲的題目，並在每題標上類別或課次
+function usePool() {
+  POOL = bookWords();
+  POOL.forEach(q => q.label = BOOK.mix ? q.cat : `${BOOK.name} 第 ${q.les} 課`);
+  $("bankSrc").textContent = `目前：${bookName()}，共 ${POOL.length} 題`;
+  updatePoolInfo();
+}
+// 讀出上次選的題目；第一次用就選「綜合題庫」的全部類別。讀不到題庫時回傳 false
+async function loadSelected() {
+  try {
+    const list = await loadBooks();
+    try { BOOK = JSON.parse(localStorage.getItem(BOOK_KEY) || "null"); } catch { BOOK = null; }
+    if (!BOOK || !list.some(b => b.file === BOOK.file)) {
+      const b = list.find(x => !x.grade) || list[0], words = await loadBook(b.file);
+      BOOK = { file: b.file, name: b.grade ? `${b.pub}${NG[b.grade]}${b.term}` : b.pub, mix: !b.grade, les: [...new Set(words.map(q => q.les))], kinds: ["課本", "補充"] };
+    }
+    await loadBook(BOOK.file);
+    usePool();
+    return POOL.length > 0;
+  } catch {
+    POOL = []; $("bankSrc").textContent = "共用題庫要從網址打開遊戲才能使用（例如百寶箱網站）。";
+    return false;
+  }
+}
+/* 選題庫：年級 → 版本 → 學期 → 勾課次（綜合題庫勾類別）。和一字千金的選課畫面一樣 */
+function bookBox(onUse) {
+  const box = el("div", "word"); box.append(el("p", "soft", "讀取中…"));
+  loadBooks().then(list => {
+    const last = BOOK && list.find(b => b.file === BOOK.file);
+    pick = pick || (last ? { grade: last.grade, pub: last.pub, term: last.term, les: new Set(BOOK.les), kinds: new Set(BOOK.kinds || ["課本"]) } : { ...list[0], les: new Set(), kinds: new Set(["課本"]) });
+    const uniq = a => [...new Set(a)];
+    const draw = async () => {
+      // 只列出真的有檔案的選項；換上層時，下層自動跳到第一個可用的
+      const g = list.filter(b => b.grade === pick.grade), pubs = uniq(g.map(b => b.pub)); if (!pubs.includes(pick.pub)) pick.pub = pubs[0];
+      const p = g.filter(b => b.pub === pick.pub), terms = uniq(p.map(b => b.term)); if (!terms.includes(pick.term)) pick.term = terms[0];
+      const book = p.find(b => b.term === pick.term), mix = !pick.grade;
+      const row = (t, opts, key, c) => { const d = el("div", "row"); d.append(el("span", "", t)); opts.forEach(([v, x]) => { const on = pick[key] === v, b = el("button", "btn " + (on ? c : ""), x); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = () => { if (on) return; pick[key] = v; pick.les = new Set(); draw(); }; d.append(b); }); return d; };
+      let words; try { words = await loadBook(book.file); } catch (e) { box.replaceChildren(el("p", "err", "這一冊讀不出來，請檢查網路後再試。")); return; }
+      const les = uniq(words.map(q => q.les));
+      const lr = el("div", "row"); lr.append(el("span", "", mix ? "類別" : "課次"));
+      const all = les.every(l => pick.les.has(l)), ab = el("button", "btn dash", all ? "全部取消" : "全選"); ab.type = "button"; ab.onclick = () => { pick.les = new Set(all ? [] : les); draw(); };
+      les.forEach(l => { const on = pick.les.has(l), b = el("button", "btn " + (on ? "cream" : ""), mix ? l : `第 ${l} 課`); b.type = "button"; b.setAttribute("aria-pressed", on); b.onclick = () => { on ? pick.les.delete(l) : pick.les.add(l); draw(); }; lr.append(b); }); lr.append(ab);
+      // 同一冊有課本和補充兩種詞時，讓老師自己勾，可以只選一種或兩種都選
+      const has = ["課本", "補充"].filter(k => words.some(q => q.k === k)), kr = el("div", "row"); kr.append(el("span", "", "詞語"));
+      if (!has.some(k => pick.kinds.has(k))) pick.kinds = new Set([has[0]]);
+      has.forEach(k => { const on = pick.kinds.has(k), c = words.filter(q => q.k === k && pick.les.has(q.les)).length, b = el("button", "btn " + (on ? "mint" : ""), `${on ? "✓ " : ""}${k === "課本" ? "課本語詞" : "補充詞語"}${pick.les.size ? " " + c : ""}`); b.type = "button"; b.setAttribute("aria-pressed", on);
+        b.onclick = () => { on ? pick.kinds.delete(k) : pick.kinds.add(k); if (!pick.kinds.size) pick.kinds.add(k); draw(); }; kr.append(b); });
+      const n = words.filter(q => pick.les.has(q.les) && pick.kinds.has(q.k)).length, go = el("button", "btn mint", n ? `用這 ${n} 題出題` : mix ? "先選類別" : "先選課次"); go.type = "button"; go.disabled = !n;
+      go.onclick = () => { BOOK = { file: book.file, name: mix ? book.pub : `${book.pub}${NG[book.grade]}${book.term}`, mix, les: les.filter(l => pick.les.has(l)), kinds: has.filter(k => pick.kinds.has(k)) }; saveBook(); usePool(); onUse(); };
+      box.replaceChildren(row("年級", uniq(list.map(b => b.grade)).sort((a, b) => (a || 9) - (b || 9)).map(v => [v, v ? NG[v] + "年級" : "綜合題庫"]), "grade", "peach"), ...(mix ? [] : [row("版本", pubs.map(v => [v, v]), "pub", "blue"), row("學期", terms.map(v => [v, v + "學期"]), "term", "aqua")]), lr, ...(has.length > 1 ? [kr] : []), go, el("p", "soft", mix ? "不分年級，和一字千金共用" : `${book.year} 學年度版本${book.note ? "，" + book.note : ""}`));
+    };
+    return draw();
+  }).catch(() => box.replaceChildren(el("p", "soft", "共用題庫要從網址打開遊戲才能使用。")));
+  return box;
+}
 const LENS = [2, 3, 4];
 // 各組顏色（粉嫩色系，字一律用深咖啡色）
 const TEAM_COLORS = ["#F9C6D4", "#C9DDF7", "#CDEFD9", "#FBE49A", "#FDD5BE", "#C4E8EE", "#E2D4F5", "#F4E3B8", "#D9EFC4", "#F6D3E6"];
 const TEAM_NAMES = ["第一組", "第二組", "第三組", "第四組", "第五組", "第六組", "第七組", "第八組", "第九組", "第十組"];
-const KEY = "zhuyin-game-v4";
+const KEY = "zhuyin-game-v5";
 const $ = id => document.getElementById(id);
 
 /* ===== 音樂與音效（用瀏覽器即時合成，不需要音檔） =====
@@ -609,16 +1837,27 @@ const SND = (() => {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + dur);
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .03);
   }
-  // 輕快的 C 大調小曲，32 個八分音符一輪
-  const MEL = [72,0,76,79, 0,76,72,0, 74,0,77,81, 0,79,77,0, 76,0,79,84, 0,83,81,79, 77,76,74,0, 72,0,0,0];
-  const BASS = [48,55,52,55, 50,57,53,57, 52,55,48,55, 43,50,47,50];
-  const STEP = 60 / 128 / 2;
+  // 新曲：活潑的 F 大調跳跳曲，有大鼓和小鼓，32 個八分音符一輪
+  let noiseBuf = null;
+  function drum(t, snare) {
+    if (snare) {
+      if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * .2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const n = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      n.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = 1500;
+      g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
+      n.connect(f); f.connect(g); g.connect(music); n.start(t); n.stop(t + .15);
+    } else tone(140, t, .14, "sine", .9, music, 45);
+  }
+  const MEL = [72,74,72,69, 65,0,69,72, 70,72,70,67, 64,0,67,70, 69,70,69,65, 62,0,65,69, 67,0,64,67, 65,0,72,0];
+  const BASS = [41,48,41,48, 46,53,46,53, 41,48,38,45, 43,48,41,48];
+  const STEP = 60 / 116 / 2;
   function schedule() {
     while (nextT < ctx.currentTime + .2) {
       const i = step % 32, m = MEL[i];
-      if (m) tone(N(m), nextT, STEP * 1.5, "triangle", .5, music);
-      if (i % 2 === 0) tone(N(BASS[(i / 2) % 16]), nextT, STEP * 1.7, "square", .16, music);
-      if (i % 2 === 1) tone(N(100), nextT, .025, "square", .04, music);
+      if (m) tone(N(m), nextT, STEP * 1.2, "square", .22, music);
+      if (i % 2 === 0) tone(N(BASS[(i / 2) % 16]), nextT, STEP * 1.6, "triangle", .6, music);
+      if (i % 8 === 0) drum(nextT, false);
+      if (i % 8 === 4) drum(nextT, true);
       nextT += STEP; step++;
     }
   }
@@ -656,7 +1895,7 @@ function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } ca
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify({
     teamCount: +$("teamCount").value, secs, qCount: +$("qCount").value, mode,
-    cats: checked("catChips"), lens: checked("lenChips").map(Number), bank: $("bank").value, mix: $("mixAuto").checked
+    lens: checked("lenChips").map(Number), bank: $("bank").value, mix: $("mixAuto").checked
   })); } catch {}
 }
 const checked = id => [...$(id).querySelectorAll("input:checked")].map(i => i.value);
@@ -669,10 +1908,10 @@ function chip(box, value, label, on) {
   i.addEventListener("change", updatePoolInfo);
 }
 function filtered() {
-  const cats = checked("catChips"), lens = checked("lenChips").map(Number);
-  return POOL.filter(q => q.level === "easy" && cats.includes(q.cat) && (lens.includes(q.chars.length) || (q.chars.length > 4 && lens.includes(4))));
+  const lens = checked("lenChips").map(Number);
+  return POOL.filter(q => lens.includes(q.chars.length) || (q.chars.length > 4 && lens.includes(4)));
 }
-function updatePoolInfo() { $("poolInfo").textContent = `符合條件的有 ${filtered().length} 題`; }
+function updatePoolInfo() { $("poolInfo").textContent = `符合條件的有 ${filtered().length} 題`; if (window.cReady) cBuild(); }
 
 function parseCustom(text) {
   const out = [], errs = [];
@@ -682,7 +1921,7 @@ function parseCustom(text) {
     if (p.length < 3) { errs.push(`第 ${i + 1} 行少了欄位`); return; }
     const chars = [...p[1]], syl = p[2].split(/\s+/).filter(Boolean);
     if (syl.length !== chars.length) { errs.push(`第 ${i + 1} 行「${p[1]}」字數和注音組數不同`); return; }
-    out.push({ cat: p[0], chars, syl });
+    out.push({ cat: p[0], chars, syl, meaning: p[3] || "", level: "easy" });
   });
   return { out, errs };
 }
@@ -690,7 +1929,7 @@ const initial = s => [...s].find(c => !"ˊˇˋ˙".includes(c)) || s;
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function showMsg(t, err) { const m = $("msg"); m.textContent = t; m.classList.toggle("err", !!err); }
 
-function generate() {
+function generate(autoStart) {
   secs = Math.min(300, Math.max(5, parseInt($("secs").value) || 30)); $("secs").value = secs;
   const n = Math.min(500, Math.max(1, parseInt($("qCount").value) || 15));
   let list = [], note = "";
@@ -703,11 +1942,11 @@ function generate() {
     qs = shuffle(list);
   } else {
     const pool = filtered();
-    if (!pool.length) { showMsg("請至少選一個類別和一種字數", true); return false; }
+    if (!pool.length) { showMsg(POOL.length ? "這些課沒有這個字數的詞，請多勾一種字數" : "請先在「題庫」選好要用的課或類別", true); return false; }
     qs = shuffle(pool).slice(0, n);
     if (pool.length < n) note = `；這些條件只有 ${pool.length} 題`;
   }
-  idx = 0; render(); store();
+  idx = 0; render(autoStart); store();
   showMsg(`已產生 ${qs.length} 題` + note, !!note);
   return true;
 }
@@ -735,14 +1974,20 @@ function drawScores() {
   });
 }
 
-function render() {
+// 字義裡用到答案的字，顯示時遮成 ○
+const maskMeaning = (m, chars) => [...m].map(c => chars.includes(c) ? "○" : c).join("");
+function render(autoStart) {
   clearInterval(tick); tick = null; left = secs; hintN = 0; revealed = false;
-  const q = qs[idx];
-  $("catText").textContent = q.cat;
+  const q = qs[idx]; if (!q) return;
+  q.onePos = Math.floor(Math.random() * q.chars.length);  // 第二個提示要打開的字
+  $("hintBox").hidden = true; updateHintBtn();
+  $("catText").textContent = q.label || q.cat;
+  $("catTag").textContent = q.label && BOOK && !BOOK.mix ? "課本" : "類別";
   $("progress").textContent = `第 ${idx + 1} / ${qs.length} 題`;
   $("startBtn").textContent = "開始計時";
   $("ansInput").value = ""; setAns("");
   drawTiles(); drawTimer();
+  if (autoStart) startTimer();
 }
 function setAns(t, cls) { const m = $("ansMsg"); m.textContent = t; m.className = "ansmsg" + (cls ? " " + cls : ""); }
 function checkAnswer() {
@@ -765,8 +2010,8 @@ function drawTiles() {
     const big = document.createElement("div"), small = document.createElement("div"); small.className = "full";
     if (revealed) { t.classList.add("revealed"); big.className = "ch"; big.textContent = ch; small.textContent = q.syl[i]; }
     else {
-      big.className = "ini"; big.textContent = initial(q.syl[i]);
-      if (i < hintN) { t.classList.add("hinted"); small.textContent = q.syl[i]; }
+      if (hintN >= 2 && i === q.onePos) { t.classList.add("onechar"); big.className = "ch"; big.textContent = ch; small.textContent = q.syl[i]; }
+      else { big.className = "ini"; big.textContent = initial(q.syl[i]); }
     }
     t.append(big, small); box.appendChild(t);
   });
@@ -780,6 +2025,10 @@ function drawTimer() {
 function toggleTimer() {
   if (revealed) return;
   if (tick) { clearInterval(tick); tick = null; $("startBtn").textContent = "繼續計時"; drawTimer(); return; }
+  startTimer();
+}
+function startTimer() {
+  if (revealed || tick || !qs.length) return;
   if (left === 0) left = secs;
   $("startBtn").textContent = "暫停"; SND.play("start");
   tick = setInterval(() => {
@@ -790,10 +2039,39 @@ function toggleTimer() {
   }, 1000);
   drawTimer();
 }
-function hint() { if (!revealed && hintN < qs[idx].chars.length) { hintN++; SND.play("hint"); drawTiles(); } }
+// 提示：第一次顯示字義，第二次打開一個字（沒有字義就直接打開一個字）
+function hint() {
+  const q = qs[idx];
+  if (!q || revealed || hintN >= 2) return;
+  hintN = (hintN === 0 && (q.meaning || q.example)) ? 1 : 2;
+  if (hintN === 1) showMeaning(q, false);
+  SND.play("hint"); updateHintBtn(); drawTiles();
+}
+function updateHintBtn() {
+  const q = qs[idx], b = $("hintBtn"); if (!q) return;
+  const next = hintN === 0 && (q.meaning || q.example) ? 1 : 2;
+  b.disabled = revealed || hintN >= 2;
+  b.textContent = hintN >= 2 ? "💡 提示用完了" : next === 1 ? "💡 提示：字義" : "💡 提示：一個字";
+}
 // quiet = true 時不播揭曉音效（答對時改播答對音效）
-function reveal(quiet) { if (quiet !== true && !revealed) SND.play("reveal"); revealed = true; clearInterval(tick); tick = null; $("startBtn").textContent = "開始計時"; drawTiles(); drawTimer(); }
-function go(d) { idx = (idx + d + qs.length) % qs.length; SND.play("next"); render(); }
+// 顯示詞義和例句；還沒揭曉時，答案的字遮成 ○
+function showMeaning(q, open) {
+  const h = $("hintBox"), ans = q.chars.join("");
+  if (!q.meaning && !q.example) { h.hidden = true; return; }
+  h.innerHTML = "";
+  if (q.meaning) { const d = el("div"); d.innerHTML = "<b>詞義</b>"; d.append(open ? q.meaning : maskMeaning(q.meaning, q.chars)); h.append(d); }
+  if (q.example) { const d = el("div", "ex"); d.innerHTML = "<b>例句</b>"; d.append(open ? q.example.replace(/○+/g, ans) : q.example); h.append(d); }
+  h.hidden = false;
+}
+function reveal(quiet) {
+  if (!qs[idx]) return;
+  if (quiet !== true && !revealed) SND.play("reveal");
+  revealed = true; clearInterval(tick); tick = null; $("startBtn").textContent = "開始計時";
+  const q = qs[idx]; if (!q) return;
+  showMeaning(q, true);
+  updateHintBtn(); drawTiles(); drawTimer();
+}
+function go(d) { if (!qs.length) return; idx = (idx + d + qs.length) % qs.length; SND.play("next"); render(true); }  // 換題就自動開始計時
 function setMode(m) {
   mode = m;
   $("tabAuto").setAttribute("aria-selected", m === "auto"); $("tabCustom").setAttribute("aria-selected", m === "custom");
@@ -806,16 +2084,18 @@ $("hintBtn").onclick = hint;
 $("revealBtn").onclick = () => reveal();
 $("nextBtn").onclick = () => go(1);
 $("prevBtn").onclick = () => go(-1);
-$("reroll").onclick = () => generate();
+$("reroll").onclick = () => generate(true);
 $("tabAuto").onclick = () => setMode("auto");
 $("tabCustom").onclick = () => setMode("custom");
-$("toggleSetup").onclick = () => { const s = $("setup"); s.hidden = !s.hidden; $("toggleSetup").textContent = s.hidden ? "遊戲設定" : "收起設定"; };
+$("toggleSetup").onclick = () => { const s = $("setup"); s.hidden = !s.hidden; $("toggleSetup").textContent = s.hidden ? "⚙️ 遊戲設定" : "⚙️ 收起設定"; };
 $("teamCount").onchange = () => { buildTeams(parseInt($("teamCount").value)); store(); };
-$("go").onclick = () => { if (generate()) { $("setup").hidden = true; $("toggleSetup").textContent = "遊戲設定"; } };
+$("go").onclick = () => { if (generate(true)) { $("setup").hidden = true; $("toggleSetup").textContent = "⚙️ 遊戲設定"; } };
 document.addEventListener("keydown", e => {
+  if (!$("keyHelp").hidden) { if (e.key === "Escape") closeHelp(); return; }
+  if (!$("answerView").hidden) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.matches("textarea, input, select")) return;
-  if (e.key === "m" || e.key === "M") { toggleMusic(); return; }  // M：背景音樂開關
-  if ($("gameA").hidden) return;
+  if (e.code === "KeyM") { toggleMusic(); return; }  // M：背景音樂開關
   const dm = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
   if (dm) {
     const ti = dm[1] === "0" ? 9 : +dm[1] - 1;
@@ -827,6 +2107,7 @@ document.addEventListener("keydown", e => {
     }
     return;
   }
+  if (!$("gameC").hidden) { cKey(e); return; }   // 問答模式的按鍵在下面 cKey()
   if (e.code === "Space") { e.preventDefault(); toggleTimer(); }
   else if (e.key === "h" || e.key === "H") hint();
   else if (e.key === "Enter") { e.preventDefault(); reveal(); }
@@ -836,15 +2117,7 @@ document.addEventListener("keydown", e => {
 
 // init
 const s = load();
-const cats = s.cats?.length ? s.cats : Object.keys(BANK);
 const lens = s.lens?.length ? s.lens : LENS;
-[["catEasy", "猜注音題庫（500 題）", Object.keys(BANK)]].forEach(([id, lab, list]) => {
-  const g = document.createElement("div"); g.className = "catgroup";
-  const h = document.createElement("span"); h.className = "catlab"; h.textContent = lab;
-  const c = document.createElement("div"); c.className = "chips"; c.id = id;
-  g.append(h, c); $("catChips").appendChild(g);
-  list.forEach(n => chip(c, n, n, cats.includes(n)));
-});
 LENS.forEach(n => chip($("lenChips"), n, n === 4 ? "4 字以上" : n + " 字", lens.includes(n)));
 $("qCount").value = s.qCount || 15;
 $("secs").value = s.secs || 30;
@@ -852,218 +2125,181 @@ $("bank").value = s.bank || "";
 $("mixAuto").checked = !!s.mix;
 setMode(s.mode === "custom" && s.bank ? "custom" : "auto");
 buildTeams(s.teamCount || 4);
-updatePoolInfo();
-generate();
-showMsg("");
+// 選好題庫按「用這幾題出題」：重新出題、收起設定
+$("bookHost").append(bookBox(() => { generate(true); if (window.cReady) cBuild(); $("setup").hidden = true; $("toggleSetup").textContent = "⚙️ 遊戲設定"; }));
+loadSelected().then(ok => {
+  if (ok || mode === "custom") { generate(); showMsg(""); }
+  else { $("catText").textContent = "還沒有題目"; setAns("共用題庫要從百寶箱網址打開才能使用，也可以到「⚙️ 遊戲設定」用「自己出題」。", "no"); }
+  if (window.cReady) cBuild();
+  handleHash();
+});
 
-/* ===== 一叫高下ㄅㄆㄇ ===== */
-const ZY = ["ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏ", "ㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ", "ㄧㄨㄩ", "ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ", "ˉˊˇˋ˙"];
-const TONES = "ˊˇˋ˙";
-const TONE_NAME = { "ˉ": "一聲", "ˊ": "二聲", "ˇ": "三聲", "ˋ": "四聲", "˙": "輕聲" };
-const toneOf = s => [...s].find(c => TONES.includes(c)) || "ˉ";
-const MAX_ROUNDS = 2, CHANCES = 5;
-const B_NAMES = ["紅隊", "藍隊", "綠隊", "黃隊", "紫隊", "橘隊"];
-const B = { teams: [], called: {}, turn: 0, round: 1, wins: [], over: false, guessing: null, showAll: false };
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const alive = t => t.players.some(p => !p.out);
-function speaker(t) {
-  const ps = t.players;
-  for (let k = 0; k < ps.length; k++) { const i = (t.next + k) % ps.length; if (!ps[i].out) return i; }
-  return -1;
+/* ===== 問答模式：一個人用手機看答案，其他人問他問題 ===== */
+const PHONE_KEY = "zhuyin-phone-url";
+let cList = [], cIdx = 0, cRevealed = false, cQRHidden = false;
+function phoneBase() {
+  let u = ""; try { u = localStorage.getItem(PHONE_KEY) || ""; } catch {}
+  if (u) return u.split("#")[0];
+  return location.href.split("#")[0];   // 手機打開的就是這個網頁
 }
-
-function setBMsg(t, err) { const m = $("bMsg"); m.textContent = t; m.classList.toggle("err", !!err); }
-function bPool(len, need) {
-  const lv = $("bDiff").value, cats = checked("catChips");
-  const byLen = q => len === "mix" || q.chars.length === +len || (+len === 4 && q.chars.length > 4);
-  let p = POOL.filter(q => q.level === lv && cats.includes(q.cat) && byLen(q));
-  if (p.length < need) p = POOL.filter(q => q.level === lv && byLen(q));
-  if (p.length < need) p = POOL.filter(byLen);
-  return p;
+const toHex = str => Array.from(new TextEncoder().encode(str), b => b.toString(16).padStart(2, "0")).join("");
+const fromHex = hex => new TextDecoder().decode(Uint8Array.from((hex.match(/[0-9a-f]{2}/gi) || []).map(h => parseInt(h, 16))));
+// 共用題庫的題目：QR code 只放代碼（第幾冊＋CSV 第幾筆），手機自己去 bank 資料夾找答案
+const sharedBank = q => !!(q && q.file && BOOKS);
+const codeOf = q => String(BOOKS.findIndex(b => b.file === q.file) + 1) + String(q.row + 1).padStart(3, "0");
+function answerURL(q) {
+  return phoneBase() + (sharedBank(q) ? "#k-" + codeOf(q) : "#a-" + toHex([q.chars.join(""), q.syl.join(" "), q.meaning || ""].join("|")));
 }
-function newRound(resetWins) {
-  const nt = clamp(parseInt($("bTeams").value) || 2, 2, 6); $("bTeams").value = nt;
-  const n = clamp(parseInt($("bPlayers").value) || 3, 1, 6); $("bPlayers").value = n;
-  const pool = shuffle(bPool($("bLen").value, n * nt));
-  B.hard = $("bDiff").value === "hard";
-  if (pool.length < n * nt) { setBMsg(`題目不夠：需要 ${n * nt} 題，目前只有 ${pool.length} 題。請到「遊戲設定」多勾幾個類別、換字數，或減少人數。`, true); return; }
-  if (resetWins || B.wins.length !== nt) { B.round = 1; B.wins = Array(nt).fill(0); }
-  const names = B.teams.map(t => t.name);
-  B.teams = Array.from({ length: nt }, (_, t) => ({
-    name: names[t] || B_NAMES[t], chances: CHANCES, kills: 0, next: 0,
-    players: pool.slice(t * n, t * n + n).map(q => ({ q, out: false }))
-  }));
-  B.called = {}; B.turn = (B.round - 1) % nt; B.over = false; B.guessing = null; B.showAll = false;
-  $("guessBox").hidden = true; $("bRevealAll").textContent = "公布全部答案"; $("bEndRound").textContent = "結束本回合";
-  setBMsg("");
-  drawB();
+// 問答模式不顯示類別：用題庫裡選好的題目（依設定的字數）
+function cBuild() {
+  const lens = checked("lenChips").map(Number);
+  let list = POOL.filter(q => lens.includes(q.chars.length) || (q.chars.length > 4 && lens.includes(4)));
+  if (!list.length) list = POOL.slice();
+  cList = shuffle(list); cIdx = 0;
+  if (!$("gameC").hidden) cRender();
 }
-function drawB() {
-  $("bRound").textContent = `第 ${B.round} / ${MAX_ROUNDS} 回合　比分　` + B.teams.map((t, i) => `${t.name} ${B.wins[i]}`).join("　");
-  const cur = B.teams[B.turn], sp = speaker(cur);
-  const tEl = $("bTurn");
-  tEl.textContent = B.over ? "本回合結束" : `輪到 ${cur.name}・玩家 ${sp + 1}`;
-  tEl.style.setProperty("--c", B.over ? "var(--tile)" : TEAM_COLORS[B.turn]);
-
-  const box = $("teamsB"); box.innerHTML = "";
-  B.teams.forEach((t, ti) => {
-    const col = document.createElement("div");
-    col.className = "tcol" + (!B.over && ti === B.turn ? " active" : "") + (alive(t) ? "" : " dead");
-    col.style.setProperty("--c", TEAM_COLORS[ti]);
-    const head = document.createElement("div"); head.className = "thead";
-    const inp = document.createElement("input"); inp.id = "bteam-" + ti; inp.value = t.name; inp.setAttribute("aria-label", "組名");
-    inp.onchange = () => { t.name = inp.value || t.name; drawB(); };
-    const ch = document.createElement("div"); ch.className = "chances"; ch.title = `剩 ${t.chances} 次猜題機會`;
-    for (let i = 0; i < CHANCES; i++) { const d = document.createElement("span"); if (i < t.chances) d.className = "on"; ch.appendChild(d); }
-    head.append(inp, ch); col.appendChild(head);
-    const tsp = speaker(t);
-
-    t.players.forEach((p, pi) => {
-      const card = document.createElement("div");
-      card.className = "pcard" + (p.out ? " out" : "") + (!B.over && ti === B.turn && pi === tsp ? " now" : "");
-      const top = document.createElement("div"); top.className = "ptop";
-      const lab = document.createElement("span"); lab.className = "plab"; lab.textContent = `玩家 ${pi + 1}`; top.appendChild(lab);
-      if ($("bShowCat").checked) { const c = document.createElement("span"); c.className = "pcat"; c.textContent = p.q.cat; top.appendChild(c); }
-      card.appendChild(top);
-      const word = document.createElement("div"); word.className = "word";
-      const show = p.out || B.showAll;
-      p.q.syl.forEach((s, si) => {
-        const parts = [...s].filter(c => !TONES.includes(c));
-        const tone = toneOf(s);
-        if (B.hard && !show) {
-          const hb = document.createElement("div"); hb.className = "hbox";
-          parts.concat(tone).forEach(c => {
-            const by = B.called[c]; if (by === undefined) return;
-            const sp = document.createElement("span"); sp.textContent = c; sp.style.setProperty("--c", TEAM_COLORS[by]); hb.appendChild(sp);
-          });
-          if (!hb.children.length) hb.classList.add("empty");
-          word.appendChild(hb); return;
-        }
-        const g = document.createElement("div"); g.className = "syl";
-        const cells = document.createElement("div"); cells.className = "cells";
-        parts.forEach(c => {
-          const cell = document.createElement("span"); const by = B.called[c];
-          if (show || by !== undefined) { cell.className = "cell open"; cell.textContent = c; if (by !== undefined) cell.style.setProperty("--c", TEAM_COLORS[by]); }
-          else cell.className = "cell";
-          cells.appendChild(cell);
-        });
-        const tn = document.createElement("span"); const tby = B.called[tone];
-        if (show || tby !== undefined) { tn.className = "tcell open"; tn.textContent = tone; tn.title = TONE_NAME[tone]; if (tby !== undefined) tn.style.setProperty("--c", TEAM_COLORS[tby]); }
-        else tn.className = "tcell";
-        g.append(cells, tn);
-        if (show) { const hz = document.createElement("div"); hz.className = "hz"; hz.textContent = p.q.chars[si]; g.appendChild(hz); }
-        word.appendChild(g);
-      });
-      card.appendChild(word);
-      if (!p.out && !B.over && ti !== B.turn && cur.chances > 0) {
-        const b = document.createElement("button"); b.type = "button"; b.className = "gbtn"; b.textContent = "猜這題";
-        b.onclick = () => openGuess(ti, pi); card.appendChild(b);
-      }
-      col.appendChild(card);
-    });
-    box.appendChild(col);
-  });
-
-  const kb = $("keysB"); kb.innerHTML = "";
-  ZY.forEach(s => {
-    const row = document.createElement("div"); row.className = "krow";
-    [...s].forEach(c => {
-      const b = document.createElement("button"); b.type = "button";
-      if (TONE_NAME[c]) { b.className = "key tkey"; b.innerHTML = `<b></b><small></small>`; b.querySelector("b").textContent = c; b.querySelector("small").textContent = TONE_NAME[c]; b.setAttribute("aria-label", TONE_NAME[c]); }
-      else { b.className = "key"; b.textContent = c; }
-      const by = B.called[c];
-      if (by !== undefined) { b.disabled = true; b.classList.add("used"); b.style.setProperty("--c", TEAM_COLORS[by]); }
-      if (B.over) b.disabled = true;
-      b.onclick = () => callSym(c); row.appendChild(b);
-    });
-    kb.appendChild(row);
+function cRender() {
+  const q = cList[cIdx]; if (!q) return;
+  cRevealed = false; cQRHidden = false;
+  $("cProg").textContent = `第 ${cIdx + 1} / ${cList.length} 題`;
+  $("cInput").value = ""; setCMsg(""); $("cAnsBox").hidden = true;
+  $("cRevealBtn").disabled = false;
+  cDrawTiles();
+  drawQR($("cQR"), answerURL(q));
+  $("cCodeRow").hidden = !sharedBank(q);
+  if (sharedBank(q)) $("cCode").textContent = codeOf(q);
+  cSyncQR();
+}
+function cDrawTiles() {
+  const q = cList[cIdx], box = $("cTiles"); box.innerHTML = "";
+  q.chars.forEach((ch, i) => {
+    const t = document.createElement("div"); t.className = "tile"; t.style.animationDelay = (i * 0.06) + "s";
+    const big = document.createElement("div"), small = document.createElement("div"); small.className = "full";
+    if (cRevealed) { t.classList.add("revealed"); big.className = "ch"; big.textContent = ch; small.textContent = q.syl[i]; }
+    else if ($("cShowIni").checked) { big.className = "ini"; big.textContent = initial(q.syl[i]); }
+    else { t.classList.add("qmark"); big.className = "ini"; big.textContent = "？"; }
+    t.append(big, small); box.appendChild(t);
   });
 }
-const who = () => { const t = B.teams[B.turn]; return `${t.name}・玩家 ${speaker(t) + 1}`; };
-function callSym(c) {
-  if (B.over || B.called[c] !== undefined) return;
-  B.called[c] = B.turn;
-  const hits = B.teams.map(t => {
-    let h = 0;
-    t.players.forEach(p => { if (!p.out) p.q.syl.forEach(s => { h += TONE_NAME[c] ? (toneOf(s) === c ? 1 : 0) : [...s].filter(x => x === c).length; }); });
-    return h;
-  });
-  const label = TONE_NAME[c] || c;
-  const list = B.teams.map((t, i) => hits[i] ? `${t.name} ${hits[i]} 個` : "").filter(Boolean);
-  SND.play(list.length ? "hit" : "miss");
-  setBMsg(list.length ? `${who()} 叫「${label}」：翻開 ${list.join("、")}` : `${who()} 叫「${label}」：大家都沒有這個${TONE_NAME[c] ? "聲調" : "注音"}`);
-  nextTurn();
+function setCMsg(t, cls) { const m = $("cMsg"); m.textContent = t; m.className = "ansmsg" + (cls ? " " + cls : ""); }
+function cReveal(quiet) {
+  if (!cList[cIdx]) return;
+  if (quiet !== true && !cRevealed) SND.play("reveal");
+  cRevealed = true; $("cRevealBtn").disabled = true;
+  const q = cList[cIdx];
+  if (q.meaning) { const h = $("cAnsBox"); h.innerHTML = "<b>字義</b>"; h.append(q.meaning); h.hidden = false; }
+  cDrawTiles();
 }
-function nextTurn() {
-  const t = B.teams[B.turn], s = speaker(t);
-  if (s >= 0) t.next = s + 1;
-  const nt = B.teams.length;
-  for (let k = 1; k <= nt; k++) { const j = (B.turn + k) % nt; if (alive(B.teams[j])) { B.turn = j; break; } }
-  B.guessing = null; $("guessBox").hidden = true; drawB();
-}
-function openGuess(ti, pi) {
-  B.guessing = { ti, pi };
-  $("guessTitle").textContent = `${who()} 猜 ${B.teams[ti].name}・玩家 ${pi + 1} 的答案（${B.teams[B.turn].name} 剩 ${B.teams[B.turn].chances} 次機會）`;
-  $("guessInput").value = ""; $("guessBox").hidden = false; $("guessInput").focus();
-}
-const norm = s => s.replace(/\s/g, "").replace(/臺/g, "台");
-function submitGuess() {
-  if (!B.guessing) return;
-  const raw = $("guessInput").value.trim(), g = norm(raw); if (!g) return;
-  const { ti, pi } = B.guessing, p = B.teams[ti].players[pi], me = B.teams[B.turn], w = who();
-  if (g === norm(p.q.chars.join(""))) {
-    p.out = true; me.kills++; SND.play("correct");
-    let m = `答對！${w} 淘汰了 ${B.teams[ti].name}・玩家 ${pi + 1}（${p.q.chars.join("")}）`;
-    if (!alive(B.teams[ti])) m += `，${B.teams[ti].name} 全員淘汰！`;
-    setBMsg(m);
-    const left = B.teams.map((t, i) => alive(t) ? i : -1).filter(i => i >= 0);
-    if (left.length === 1) { endRound(left[0], m); return; }
-  } else {
-    me.chances--; SND.play("wrong");
-    setBMsg(`「${raw}」不對，${me.name} 還剩 ${me.chances} 次機會`, true);
+function cGo(d) { if (!cList.length) return; cIdx = (cIdx + d + cList.length) % cList.length; SND.play("next"); cRender(); }
+function cCheck() {
+  const raw = $("cInput").value.trim(); if (!raw || !cList[cIdx]) return;
+  const ans = cList[cIdx].chars.join(""), n = s => s.replace(/\s/g, "").replace(/臺/g, "台");
+  if (cRevealed) { setCMsg(`答案是「${ans}」`); return; }
+  if (n(raw) === n(ans)) { cReveal(true); SND.play("correct"); setCMsg(`答對了！「${ans}」`, "ok"); }
+  else {
+    setCMsg(`「${raw}」不對，再問問看！`, "no"); SND.play("wrong");
+    const f = $("cForm"); f.classList.remove("shake"); void f.offsetWidth; f.classList.add("shake");
+    $("cInput").select();
   }
-  nextTurn();
 }
-function best(arr) { const mx = Math.max(...arr); return arr.filter(v => v === mx).length === 1 ? arr.indexOf(mx) : -1; }
-function endRound(w, prefix) {
-  B.over = true; B.guessing = null; $("guessBox").hidden = true;
-  if (w === undefined) w = best(B.teams.map(t => t.kills));
-  if (w >= 0) B.wins[w]++;
-  let m = (prefix ? prefix + "　" : "") + (w >= 0 ? `${B.teams[w].name} 贏得第 ${B.round} 回合！` : `第 ${B.round} 回合平手`);
-  if (B.round >= MAX_ROUNDS) {
-    const r = best(B.wins);
-    m += r >= 0 ? `　最後由 ${B.teams[r].name} 獲勝！` : "　最後平手！";
-    $("bEndRound").textContent = "重新開始";
-  } else $("bEndRound").textContent = "下一回合";
-  setBMsg(m); drawB(); SND.play("win");
+function cSyncQR() {
+  $("cQR").classList.toggle("covered", cQRHidden);
+  $("cHideQR").textContent = cQRHidden ? "👀 顯示 QR code" : "🙈 遮住 QR code";
 }
-$("bEndRound").onclick = () => {
-  if (!B.over) endRound();
-  else if (B.round < MAX_ROUNDS) { B.round++; newRound(false); }
-  else newRound(true);
+function cKey(e) {
+  if (e.key === "Enter") { e.preventDefault(); cReveal(); }
+  else if (e.key === "ArrowRight") cGo(1);
+  else if (e.key === "ArrowLeft") cGo(-1);
+  else if (e.code === "KeyQ") { cQRHidden = !cQRHidden; cSyncQR(); }
+}
+// 把網址畫成 QR code（深咖啡色、白底，四周留白讓手機好掃）
+function drawQR(box, text) {
+  box.innerHTML = "";
+  try {
+    const qr = new QRGen.QRCode(-1, QRGen.L.M); qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), quiet = 4, size = 240, dpr = Math.max(1, window.devicePixelRatio || 1);
+    const c = document.createElement("canvas"); c.width = c.height = Math.round(size * dpr);
+    c.style.width = size + "px"; c.setAttribute("role", "img"); c.setAttribute("aria-label", "看答案的 QR code");
+    const g = c.getContext("2d"), cell = c.width / (n + quiet * 2);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#2B1D14";
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k))
+      g.fillRect(Math.floor((k + quiet) * cell), Math.floor((r + quiet) * cell), Math.ceil(cell), Math.ceil(cell));
+    box.appendChild(c);
+  } catch { box.textContent = "QR code 產生失敗，請改用代碼"; }
+}
+$("cForm").addEventListener("submit", e => { e.preventDefault(); cCheck(); });
+$("cRevealBtn").onclick = () => cReveal();
+$("cNext").onclick = () => cGo(1);
+$("cPrev").onclick = () => cGo(-1);
+$("cShowIni").onchange = cDrawTiles;
+$("cHideQR").onclick = () => { cQRHidden = !cQRHidden; cSyncQR(); };
+{
+  let u = ""; try { u = localStorage.getItem(PHONE_KEY) || ""; } catch {}
+  $("phoneUrl").value = u;
+}
+$("phoneSave").onclick = () => {
+  const u = $("phoneUrl").value.trim();
+  try { u ? localStorage.setItem(PHONE_KEY, u) : localStorage.removeItem(PHONE_KEY); } catch {}
+  showMsg(u ? "已儲存手機網址" : "改回自動判斷手機網址");
+  if (!$("gameC").hidden) cRender();
 };
-$("bNew").onclick = () => newRound(true);
-$("bShowCat").onchange = drawB;
-function setDiff(v) {
-  $("bDiff").value = v;
-  $("diffEasy").setAttribute("aria-selected", v === "easy"); $("diffHard").setAttribute("aria-selected", v === "hard");
-  try { localStorage.setItem("zhuyin-bdiff", v); } catch {}
-}
-$("diffEasy").onclick = () => { setDiff("easy"); newRound(true); };
-$("diffHard").onclick = () => { setDiff("hard"); newRound(true); };
-try { if (localStorage.getItem("zhuyin-bdiff") === "hard") setDiff("hard"); } catch {}
-$("bRevealAll").onclick = () => { B.showAll = !B.showAll; $("bRevealAll").textContent = B.showAll ? "蓋回答案" : "公布全部答案"; drawB(); };
-$("guessOk").onclick = submitGuess;
-$("guessCancel").onclick = () => { B.guessing = null; $("guessBox").hidden = true; };
-$("guessInput").addEventListener("keydown", e => { if (e.key === "Enter") submitGuess(); });
 
+/* ===== 手機答案卡：掃 QR code 或輸入代碼後顯示 ===== */
+function showAnswerCard(ans, zy, mean) {
+  const box = $("aTiles"); box.innerHTML = ""; box.classList.remove("blurred"); $("aMean").classList.remove("blurred");
+  $("aErr").textContent = ""; $("aHide").textContent = "🙈 蓋住答案"; $("aHide").hidden = !ans;
+  const syl = (zy || "").split(/\s+/);
+  [...(ans || "")].forEach((ch, i) => {
+    const t = document.createElement("div"); t.className = "tile revealed";
+    const big = document.createElement("div"); big.className = "ch"; big.textContent = ch;
+    const small = document.createElement("div"); small.className = "full"; small.textContent = syl[i] || "";
+    t.append(big, small); box.appendChild(t);
+  });
+  const m = $("aMean");
+  if (mean) { m.innerHTML = "<b>詞義</b>"; m.append(mean); m.hidden = false; } else m.hidden = true;
+  $("answerView").hidden = false;
+}
+// 代碼第一碼是 bank/index.json 裡的第幾冊，後三碼是那一冊 CSV 的第幾筆
+async function lookupCode(code) {
+  code = String(code).replace(/\D/g, "");
+  try {
+    const list = await loadBooks(), b = list[+code[0] - 1];
+    const q = b && code.length >= 4 && (await loadBook(b.file)).find(x => x.row === +code.slice(1) - 1);
+    if (!q) throw 0;
+    showAnswerCard(q.chars.join(""), q.syl.join(" "), q.meaning);
+  } catch { showAnswerCard("", "", ""); $("aErr").textContent = `找不到代碼「${code}」，請再確認一次`; }
+}
+function handleHash() {
+  const h = location.hash;
+  try {
+    if (h.startsWith("#a-")) { const [ans, zy, mean] = fromHex(h.slice(3)).split("|"); showAnswerCard(ans, zy, mean); }
+    else if (h.startsWith("#k-")) lookupCode(h.slice(3));
+  } catch { showAnswerCard("", "", ""); $("aErr").textContent = "這個 QR code 讀不出答案"; }
+}
+addEventListener("hashchange", handleHash);
+$("phoneBtn").onclick = () => { showAnswerCard("", "", ""); $("aCode").focus(); };
+$("aCodeForm").addEventListener("submit", e => { e.preventDefault(); const v = $("aCode").value.trim(); if (v) { lookupCode(v); $("aCode").value = ""; $("aCode").blur(); } });
+$("aHide").onclick = () => { const on = $("aTiles").classList.toggle("blurred"); $("aMean").classList.toggle("blurred", on); $("aHide").textContent = on ? "👀 打開答案" : "🙈 蓋住答案"; };
+$("aClose").onclick = () => { $("answerView").hidden = true; try { history.replaceState(null, "", location.pathname + location.search); } catch { location.hash = ""; } };
+
+/* ===== 切換模式 ===== */
 function setGame(m) {
-  $("gameA").hidden = m !== "A"; $("gameB").hidden = m !== "B"; $("progress").hidden = m !== "A";
-  $("modeA").setAttribute("aria-selected", m === "A"); $("modeB").setAttribute("aria-selected", m === "B");
+  $("gameA").hidden = m !== "A"; $("gameC").hidden = m !== "C"; $("progress").hidden = m !== "A";
+  if (m !== "A") { clearInterval(tick); tick = null; $("startBtn").textContent = left < secs ? "繼續計時" : "開始計時"; drawTimer(); }
+  $("modeA").setAttribute("aria-selected", m === "A"); $("modeC").setAttribute("aria-selected", m === "C");
+  if (m === "C") { if (!cList.length) cBuild(); else cRender(); }
 }
 $("modeA").onclick = () => setGame("A");
-$("modeB").onclick = () => setGame("B");
-newRound(true);
+$("modeC").onclick = () => setGame("C");
+cBuild(); window.cReady = true;
+handleHash();
+
+/* ===== 鍵盤說明視窗 ===== */
+function openHelp() { $("keyHelp").hidden = false; $("khClose").focus(); }
+function closeHelp() { $("keyHelp").hidden = true; $("helpBtn").focus(); }
+$("helpBtn").onclick = openHelp;
+$("khClose").onclick = closeHelp;
+$("keyHelp").addEventListener("click", e => { if (e.target.id === "keyHelp") closeHelp(); });
 
 /* ===== 音樂、音效按鈕 ===== */
 function syncSoundBtns() {
@@ -1079,5 +2315,5 @@ const unlockOnce = () => { SND.unlock(); removeEventListener("pointerdown", unlo
 addEventListener("pointerdown", unlockOnce, true);
 addEventListener("keydown", unlockOnce, true);
 </script>
-
-</body></html>
+</body>
+</html>
