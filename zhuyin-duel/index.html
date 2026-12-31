@@ -230,8 +230,8 @@ kbd { display: inline-block; min-width: 1.8em; text-align: center; font: 900 15p
 .key sup { position: absolute; top: 1px; right: 3px; font-size: 9px; line-height: 1; color: var(--ink-soft); font-weight: 900; }
 .tkey sup { top: 1px; right: 3px; }
 /* 選題庫（和一字千金的選課畫面一樣） */
-.word { border: 3px solid var(--ink); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; background: #fff; }
-.word .row > span:first-child { font-size: 18px; min-width: 2.5em; }
+#bookHost .word { border: 3px solid var(--ink); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; background: #fff; }
+#bookHost .word .row > span:first-child { font-size: 18px; min-width: 2.5em; }
 .soft { color: var(--ink-soft); font-size: 18px; margin: 0; }
 .err { color: #B3324F; margin: 0; }
 button.btn { white-space: nowrap; }
@@ -240,6 +240,16 @@ button.peach { background: var(--pick-peach); } button.aqua { background: var(--
 button.dash { border-style: dashed; }
 button:disabled { opacity: .45; cursor: default; }
 .hintbox .ex { margin-top: 6px; font-size: .9em; }
+/* 手機對戰：加入面板 */
+.join { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; background: #fff; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); padding: 16px 20px; }
+.join h2 { margin: 0; font-size: 28px; font-weight: 900; }
+.jqr { width: min(300px, 70vw); aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 16px; background: #fff; padding: 6px; }
+.jqr canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.jside { display: flex; flex-direction: column; gap: 12px; }
+.jteam { background: var(--c); border: 2px solid var(--ink); border-radius: 16px; padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 18px; }
+.jteam button { min-height: 40px; padding: 2px 14px; font-size: 16px; }
+.jteam button:disabled { opacity: 1; border-style: dashed; box-shadow: none; color: var(--ink-soft); }
+@media (max-width: 700px) { .join { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
 @media (max-width: 600px) { .key { width: 32px; height: 32px; min-height: 32px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -253,6 +263,7 @@ button:disabled { opacity: .45; cursor: default; }
     <div class="row">
       <button id="musicBtn" class="snd" type="button" aria-pressed="false" title="背景音樂">🎵 音樂</button>
       <button id="sfxBtn" class="snd" type="button" aria-pressed="true" title="音效">🔔 音效</button>
+      <button id="phoneBtn" class="primary" type="button">📱 手機對戰</button>
       <button id="helpBtn" type="button">⌨️ 鍵盤說明</button>
       <button id="toggleSetup" type="button">⚙️ 遊戲設定</button>
     </div>
@@ -266,6 +277,22 @@ button:disabled { opacity: .45; cursor: default; }
       <p class="mnote">題庫在百寶箱的 bank 資料夾，選好按「用這幾題出題」。注音衝衝衝和一叫高下會記住同一個選擇。</p>
     </section>
     <div class="msg" id="msg"></div>
+  </section>
+
+  <section class="join" id="join" hidden aria-label="手機對戰">
+    <div class="jqr" id="jQR"></div>
+    <div class="jside">
+      <h2>📱 用手機掃碼加入</h2>
+      <div id="jState" aria-live="polite">連線中…</div>
+      <div class="jside" id="jSeats"></div>
+      <div class="note">掃碼後選自己的位子，輪到時在自己的手機叫注音、猜對方。組數、人數、限時在下面調整。沒有手機的位子，由老師在電腦代按。點已加入的位子可以把它空出來。</div>
+      <div class="row">
+        <button id="jStart" class="hot" type="button">開始對戰</button>
+        <button id="jHide" type="button">收起</button>
+        <button id="jCopy" type="button">複製手機網址</button>
+        <button id="jEnd" type="button">結束手機對戰</button>
+      </div>
+    </div>
   </section>
 
   <div id="gameB" class="wrap">
@@ -288,7 +315,7 @@ button:disabled { opacity: .45; cursor: default; }
         <label class="row lbl2"><input type="checkbox" id="bShowCat" checked> 顯示類別</label>
         <button class="primary" id="bNew" type="button">開新局</button>
       </div>
-      <details class="rules"><summary>遊戲規則</summary><p class="note">每人一個詞，連自己也看不到。各組輪流，每次限時 30 秒（可在上面改），時間到就換下一組；組內也依序輪流由一位隊員發言（畫面上框起來的就是現在輪到的人）。輪到時可以叫一個注音或聲調（所有人牌上的這個符號都會翻開），或猜別組某位隊員的詞。猜中就淘汰他，猜錯扣一次機會（每組每回合 5 次）。被淘汰的隊員之後跳過不發言，全員被淘汰的組也跳過。最後只剩一組還有人時，那組贏得該回合，共兩回合。題目在「⚙️ 遊戲設定」的題庫選：綜合題庫選類別，課本選年級、版本、學期和課次。難易度：簡單版每個字會顯示有幾格注音；困難版只顯示有幾個字，叫中的注音會出現在那個字的格子裡，但看不出還缺幾個符號。</p></details>
+      <details class="rules"><summary>遊戲規則</summary><p class="note">每人一個詞，連自己也看不到。各組輪流，每次限時 30 秒（可在上面改），時間到就換下一組；組內也依序輪流由一位隊員發言（畫面上框起來的就是現在輪到的人）。輪到時可以叫一個注音或聲調（所有人牌上的這個符號都會翻開），或猜別組某位隊員的詞。猜中就淘汰他，猜錯扣一次機會（每組每回合 5 次）。被淘汰的隊員之後跳過不發言，全員被淘汰的組也跳過。最後只剩一組還有人時，那組贏得該回合，共兩回合。題目在「⚙️ 遊戲設定」的題庫選：綜合題庫選類別，課本選年級、版本、學期和課次。難易度：簡單版每個字會顯示有幾格注音；困難版只顯示有幾個字，叫中的注音會出現在那個字的格子裡，但看不出還缺幾個符號。</p><p class="note">手機對戰：按上方「📱 手機對戰」，學生掃 QR code 選位子，輪到時在自己的手機叫注音或猜別組的詞。一組只有一支手機，也可以選「整組共用」。</p></details>
     </section>
 
     <section class="bstatus" aria-live="polite">
@@ -340,6 +367,8 @@ button:disabled { opacity: .45; cursor: default; }
   </div>
 </div>
 
+<script src="qrcode.js"></script>
+<script src="net.js"></script>
 <script>
 /* ===== 共用題庫：百寶箱最外層的 bank 資料夾（和一字千金、注音衝衝衝、一叫高下共用） =====
    先讀 bank/index.json 取得清單，選到哪一冊才讀哪個 CSV。
@@ -549,6 +578,8 @@ const toneOf = s => [...s].find(c => TONES.includes(c)) || "ˉ";
 const MAX_ROUNDS = 2, CHANCES = 5;
 const B_NAMES = ["紅隊", "藍隊", "綠隊", "黃隊", "紫隊", "橘隊"];
 const B = { teams: [], called: {}, turn: 0, round: 1, wins: [], over: false, guessing: null, showAll: false };
+// 手機對戰的狀態：on 有沒有開啟，started 老師按開始了沒，seats["組-人"]＝手機代號，seen[手機代號]＝最後收到訊號的時間
+const NET = { on: false, started: false, link: null, room: null, seats: {}, seen: {}, seq: 0, turnNo: 0 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const alive = t => t.players.some(p => !p.out);
 function speaker(t) {
@@ -557,7 +588,7 @@ function speaker(t) {
   return -1;
 }
 
-function setBMsg(t, err) { const m = $("bMsg"); m.textContent = t; m.classList.toggle("err", !!err); }
+function setBMsg(t, err) { const m = $("bMsg"); m.textContent = t; m.classList.toggle("err", !!err); netPush(); }
 function bPool(len, need) {
 
   const byLen = q => len === "mix" || q.chars.length === +len || (+len === 4 && q.chars.length > 4);
@@ -577,6 +608,7 @@ function newRound(resetWins) {
     name: names[t] || B_NAMES[t], chances: CHANCES, kills: 0, next: 0,
     players: pool.slice(t * n, t * n + n).map(q => ({ q, out: false }))
   }));
+  for (const k in NET.seats) { const [a, b] = k.split("-"); if (a >= nt || b >= n) delete NET.seats[k]; }   // 人數變少，多出來的位子取消
   B.called = {}; B.turn = (B.round - 1) % nt; B.over = false; B.guessing = null; B.showAll = false;
   $("guessBox").hidden = true; $("bRevealAll").textContent = "公布全部答案"; $("bEndRound").textContent = "結束本回合";
   setBMsg("");
@@ -585,7 +617,7 @@ function newRound(resetWins) {
 // ===== 每次限時（預設 30 秒），時間到換下一組 =====
 function bSecs() { return clamp(parseInt($("bSecs").value) || 30, 5, 120); }
 function bStartTurn() {
-  clearInterval(B.tick); B.tick = null; B.left = bSecs(); B.paused = false;
+  clearInterval(B.tick); B.tick = null; B.left = bSecs(); B.paused = NET.on && !NET.started; NET.turnNo++; netPush();
   if (!B.over && !$("gameB").hidden) B.tick = setInterval(bTickFn, 1000);
   drawBTimer();
 }
@@ -602,9 +634,10 @@ function bTickFn() {
 }
 function bTogglePause() {
   if (B.over) return;
+  if (NET.on && !NET.started) { netStart(); return; }   // 手機對戰還在等人加入，繼續＝開始
   if (!B.tick) { B.tick = setInterval(bTickFn, 1000); B.paused = false; }
   else B.paused = !B.paused;
-  drawBTimer();
+  drawBTimer(); netPush();
 }
 function drawBTimer() {
   const el = $("bTimer");
@@ -653,6 +686,7 @@ function bKey(e) {
   if (z) { e.preventDefault(); callSym(z); }
 }
 function drawB() {
+  netPush();
   $("bRound").textContent = `第 ${B.round} / ${MAX_ROUNDS} 回合　比分　` + B.teams.map((t, i) => `${t.name} ${B.wins[i]}`).join("　");
   const cur = B.teams[B.turn], sp = speaker(cur);
   const tEl = $("bTurn");
@@ -676,7 +710,7 @@ function drawB() {
       const card = document.createElement("div");
       card.className = "pcard" + (p.out ? " out" : "") + (!B.over && ti === B.turn && pi === tsp ? " now" : "") + (B.sel && B.sel.ti === ti && B.sel.pi === pi && !p.out && ti !== B.turn ? " sel" : "");
       const top = document.createElement("div"); top.className = "ptop";
-      const lab = document.createElement("span"); lab.className = "plab"; lab.textContent = `玩家 ${pi + 1}`; top.appendChild(lab);
+      const lab = document.createElement("span"); lab.className = "plab"; lab.textContent = `玩家 ${pi + 1}${netSeat(ti, pi) ? (netOff(netSeat(ti, pi)) ? " 📴" : " 📱") : ""}`; top.appendChild(lab);
       if ($("bShowCat").checked) { const c = document.createElement("span"); c.className = "pcat"; c.textContent = p.q.label || p.q.cat; top.appendChild(c); }
       card.appendChild(top);
       const word = document.createElement("div"); word.className = "word";
@@ -764,9 +798,9 @@ function openGuess(ti, pi) {
   $("guessInput").value = ""; $("guessBox").hidden = false; $("guessInput").focus();
 }
 const norm = s => s.replace(/\s/g, "").replace(/臺/g, "台");
-function submitGuess() {
+function submitGuess(word) {   // word：手機送來的答案；沒有就用電腦輸入欄的
   if (!B.guessing) return;
-  const raw = $("guessInput").value.trim(), g = norm(raw); if (!g) return;
+  const raw = typeof word === "string" ? word : $("guessInput").value.trim(), g = norm(raw); if (!g) return;
   const { ti, pi } = B.guessing, p = B.teams[ti].players[pi], me = B.teams[B.turn], w = who();
   if (g === norm(p.q.chars.join(""))) {
     p.out = true; me.kills++; SND.play("correct");
@@ -800,7 +834,7 @@ $("bEndRound").onclick = () => {
   else newRound(true);
 };
 $("bNew").onclick = () => newRound(true);
-$("bShowCat").onchange = drawB;
+$("bShowCat").onchange = () => drawB();
 function setDiff(v) {
   $("bDiff").value = v;
   $("diffEasy").setAttribute("aria-selected", v === "easy"); $("diffHard").setAttribute("aria-selected", v === "hard");
@@ -810,7 +844,7 @@ $("diffEasy").onclick = () => { setDiff("easy"); newRound(true); };
 $("diffHard").onclick = () => { setDiff("hard"); newRound(true); };
 try { if (localStorage.getItem("zhuyin-bdiff") === "hard") setDiff("hard"); } catch {}
 $("bRevealAll").onclick = () => { B.showAll = !B.showAll; $("bRevealAll").textContent = B.showAll ? "蓋回答案" : "公布全部答案"; drawB(); };
-$("guessOk").onclick = submitGuess;
+$("guessOk").onclick = () => submitGuess();
 $("guessCancel").onclick = () => { B.guessing = null; $("guessBox").hidden = true; };
 $("guessInput").addEventListener("keydown", e => {
   if (e.isComposing) return;   // 注音輸入法選字中，先不要送出
@@ -827,7 +861,83 @@ loadSelected().then(ok => {
   if (!B.teams.length) return;
   B.paused = true; drawBTimer();
   setBMsg("準備好了就按「▶ 繼續」或 ` 鍵開始計時，也可以直接叫第一個注音");
+  try { const s = JSON.parse(sessionStorage.getItem("zhuyin-duel-room")); if (s && s.room && s.key) netOpen(s); } catch {}
 });
+
+/* ===== 手機對戰 =====
+   主畫面是裁判：每次有變化就把「目前看得到的牌」送給手機（還沒翻開的答案不會送出去），手機只送回「我叫ㄅ」「我猜○○」。
+   連線在 net.js，手機畫面在 phone.html。房間存在這個分頁，重新整理後手機不用再掃一次。 */
+const netSeat = (ti, pi) => NET.on ? NET.seats[ti + "-" + pi] : undefined;
+const netOff = cid => Date.now() - (NET.seen[cid] || 0) > 25000;
+function netState() {
+  const cat = $("bShowCat").checked;
+  return { t: "s", seq: NET.seq = Math.max(NET.seq + 1, Date.now()), tn: NET.turnNo, lobby: !NET.started, over: B.over, paused: !!B.paused, left: B.left,
+    turn: B.turn, sp: Math.max(0, speaker(B.teams[B.turn])), called: B.called, msg: $("bMsg").textContent,
+    teams: B.teams.map((t, ti) => ({ name: t.name, chances: t.chances, win: B.wins[ti], players: t.players.map((p, pi) => {
+      const show = p.out || B.showAll, vis = c => show || B.called[c] !== undefined, seat = netSeat(ti, pi) || "";
+      return { out: p.out, cat: cat ? p.q.label || p.q.cat : "", seat, off: !!seat && netOff(seat), syl: p.q.syl.map((s, si) => {
+        const parts = [...s].filter(c => !TONES.includes(c)), tone = toneOf(s);
+        if (B.hard && !show) return { h: parts.concat(tone).filter(vis) };
+        return { a: parts.map(c => vis(c) ? c : ""), t: vis(tone) ? tone : "", z: show ? p.q.chars[si] : "" };
+      }) };
+    }) })) };
+}
+function netPush() {   // 同一瞬間的多次變化合併成一次送出
+  if (!NET.on || NET.wait) return;
+  NET.wait = setTimeout(() => { NET.wait = 0; if (NET.on && NET.link && B.teams.length) NET.link.send(netState()); }, 30);
+}
+function netMsg(m) {
+  if (!NET.on || !B.teams.length || typeof m.cid !== "string") return;
+  const back = netOff(m.cid), had = Object.values(NET.seats).includes(m.cid);
+  NET.seen[m.cid] = Date.now();
+  if (m.t === "claim" && B.teams[m.ti] && Array.isArray(m.ps)) {
+    const free = m.ps.filter(pi => { const c = netSeat(m.ti, pi); return B.teams[m.ti].players[pi] && (!c || c === m.cid || netOff(c)); });
+    if (free.length) { netFree(m.cid); free.forEach(pi => NET.seats[m.ti + "-" + pi] = m.cid); SND.play("point"); }
+    netDraw();
+  } else if (m.t === "leave") { netFree(m.cid); netDraw(); }
+  else if (m.t === "call" || m.t === "guess") {
+    // 只接受「現在輪到的那支手機」在這一次發言裡送來的動作
+    if (!NET.started || B.over || B.paused || m.tn !== NET.turnNo || netSeat(B.turn, speaker(B.teams[B.turn])) !== m.cid) { netPush(); return; }
+    if (m.t === "call") { if (Object.values(DACHEN).includes(m.c)) callSym(m.c); }
+    else if (typeof m.w === "string" && m.w.trim() && bTargets().some(x => x.ti === m.ti && x.pi === m.pi)) { B.guessing = { ti: m.ti, pi: m.pi }; submitGuess(m.w.trim().slice(0, 12)); }
+  } else { if (back && had) netDraw(); else netPush(); }
+}
+function netFree(cid) { for (const k in NET.seats) if (NET.seats[k] === cid) delete NET.seats[k]; netSave(); }
+function netSave() { try { NET.on ? sessionStorage.setItem("zhuyin-duel-room", JSON.stringify({ room: NET.room, key: NET.key, seats: NET.seats })) : sessionStorage.removeItem("zhuyin-duel-room"); } catch {} }
+const netUrl = () => new URL("phone.html", location.href).href.replace(/[?#].*$/, "") + "#" + NET.room + "." + NET.key;
+function netDraw() {   // 重畫加入面板和牌面上的 📱
+  netSave();
+  if (!B.teams.length) return;
+  const n = NET.link ? NET.link.online() : 0, all = B.teams.flatMap((t, ti) => t.players.map((p, pi) => netSeat(ti, pi))), on = all.filter(c => c && !netOff(c)).length;
+  $("jState").textContent = !n ? "連線中… 如果一直連不上，可能是學校網路擋住了，請改用手機分享的網路試試。" : `已連線，${all.length} 個位子有 ${on} 個加入`;
+  $("jSeats").replaceChildren(...B.teams.map((t, ti) => {
+    const d = el("div", "jteam", t.name); d.style.setProperty("--c", TEAM_COLORS[ti]);
+    t.players.forEach((p, pi) => { const c = netSeat(ti, pi), b = el("button", "", `玩家 ${pi + 1} ${c ? netOff(c) ? "📴 斷線" : "📱" : "等待中"}`); b.type = "button"; b.disabled = !c; b.title = c ? "把這個位子空出來" : ""; b.onclick = () => { delete NET.seats[ti + "-" + pi]; netDraw(); }; d.append(b); });
+    return d;
+  }));
+  $("jStart").hidden = NET.started;
+  $("phoneBtn").textContent = NET.on ? `📱 手機 ${on}/${all.length}` : "📱 手機對戰";
+  drawB();
+}
+async function netOpen(saved) {
+  if (!window.crypto || !crypto.subtle || !/^http/.test(location.protocol)) { setBMsg("手機對戰要從百寶箱網址打開才能使用。", true); return; }
+  if (!B.teams.length) return;
+  NET.on = true; NET.started = false; NET.room = saved ? saved.room : rid(10); NET.key = saved ? saved.key : newKey(); NET.seats = saved ? saved.seats : {};
+  const q = qrcode(0, "M"); q.addData(netUrl()); q.make();
+  const k = q.getModuleCount(), c = el("canvas"), g = c.getContext("2d"), z = 8; c.width = c.height = (k + 8) * z; g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+  for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * z, (y + 4) * z, z, z);
+  $("jQR").replaceChildren(c); $("join").hidden = false;
+  newRound(true); setBMsg("等大家掃碼加入，按「開始對戰」就開始計時"); netDraw();
+  NET.link = await openRoom(NET.room, NET.key, "host", netMsg, () => { if (NET.on) { netDraw(); netPush(); } });
+  let sig = ""; NET.beat = setInterval(() => { netPush(); const s = Object.values(NET.seats).map(netOff).join(); if (s !== sig) { sig = s; netDraw(); } }, 4000);   // 定時對時，也檢查誰斷線
+}
+function netStart() { NET.started = true; $("join").hidden = true; newRound(true); netDraw(); }
+$("phoneBtn").onclick = () => { if (!NET.on) netOpen(); else $("join").hidden = !$("join").hidden; };
+$("jStart").onclick = netStart;
+$("jHide").onclick = () => { $("join").hidden = true; };
+$("jCopy").onclick = async () => { try { await navigator.clipboard.writeText(netUrl()); $("jCopy").textContent = "已複製"; } catch { prompt("手機網址", netUrl()); } setTimeout(() => { $("jCopy").textContent = "複製手機網址"; }, 2000); };
+$("jEnd").onclick = () => { NET.on = false; netSave(); location.reload(); };   // 重新整理最乾淨，連線全部關掉
+["bTeams", "bPlayers", "bLen"].forEach(id => $(id).addEventListener("change", () => { if (NET.on && !NET.started) { newRound(true); netDraw(); } }));
 
 /* ===== 鍵盤說明視窗 ===== */
 function openHelp() { $("keyHelp").hidden = false; $("khClose").focus(); }

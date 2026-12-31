@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>一叫高下ㄅㄆㄇ 手機</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap">
+<style>
+:root { --ink:#5A4234; --soft:#8A7260; --pink:#F08CA8; --cream:#FBE49A; --c:#fff; color-scheme:light; }
+* { box-sizing:border-box; min-width:0; }
+[hidden] { display:none !important; }
+body { margin:0; background:#E3EEFB; color:var(--ink); font:700 17px/1.5 "jf-openhuninn","Zen Maru Gothic","PingFang TC","Microsoft JhengHei",sans-serif; touch-action:manipulation; padding:0 12px calc(24px + env(safe-area-inset-bottom,0px)); }
+main { max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+button { font:inherit; font-weight:900; color:var(--ink); background:#fff; border:3px solid var(--ink); border-radius:999px; min-height:48px; padding:6px 18px; box-shadow:0 4px 0 var(--ink); touch-action:manipulation; }
+button:active:not(:disabled) { transform:translateY(3px); box-shadow:none; }
+button:disabled { opacity:.45; }
+button.go { background:var(--cream); } button.hot { background:var(--pink); color:#fff; }
+.top { position:sticky; top:0; z-index:5; margin:0 -12px; padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px; background:var(--c); border-bottom:3px solid var(--ink); }
+.top .in { max-width:560px; margin:0 auto; display:flex; align-items:center; gap:10px; }
+.top b { flex:1; font-weight:900; font-size:19px; line-height:1.25; }
+.top small { display:block; font-size:14px; }
+.time { font-weight:900; font-size:22px; background:#fff; border:3px solid var(--ink); border-radius:999px; padding:0 14px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.time.urgent { background:var(--pink); color:#fff; }
+.card { background:#fff; border:3px solid var(--ink); border-radius:20px; box-shadow:0 5px 0 var(--ink); padding:12px; display:flex; flex-direction:column; gap:10px; }
+.card.my { background:#FFF8DC; outline:4px solid var(--pink); outline-offset:2px; }
+h1,h2 { margin:0; font-weight:900; line-height:1.3; } h1 { font-size:26px; } h2 { font-size:19px; }
+p { margin:0; } .note { color:var(--soft); font-size:15px; }
+.row { display:flex; flex-wrap:wrap; gap:10px; }
+.team { border-top:12px solid var(--c); }
+.msg { text-align:center; min-height:1.5em; }
+.keys { display:grid; grid-template-columns:repeat(8,1fr); gap:6px; }
+.keys button { padding:0; min-height:44px; font-size:21px; border-width:2px; border-radius:12px; background:var(--cream); box-shadow:0 3px 0 var(--ink); }
+.keys.tones { grid-template-columns:repeat(5,1fr); } .keys.tones button { background:#C4E8EE; font-size:16px; }
+.keys button.used { background:var(--c); opacity:.45; box-shadow:none; }
+.keys button.sel { background:var(--pink); color:#fff; }
+.act { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .act button { min-height:54px; font-size:19px; padding:6px; }
+.p { border:2px solid var(--ink); border-radius:14px; padding:8px; background:#FFFDF5; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.p.now { background:var(--c); } .p.out { opacity:.55; }
+.p .lab { flex-basis:100%; font-size:15px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.tag { font-size:12px; border:2px solid var(--ink); border-radius:999px; background:#fff; padding:0 8px; }
+.word { display:flex; flex-wrap:wrap; gap:8px; flex:1; }
+.syl { display:grid; grid-template-columns:auto auto; gap:2px; align-items:center; }
+.cells { display:flex; flex-direction:column; gap:2px; }
+.cell { width:28px; height:28px; border:2px dashed var(--soft); border-radius:8px; background:#FDF6DA; display:grid; place-items:center; font-weight:900; font-size:18px; line-height:1; }
+.cell.t { width:20px; font-size:16px; } .cell.on { border-style:solid; border-color:var(--ink); background:var(--c); }
+.hz { grid-column:1/-1; text-align:center; font-weight:900; }
+.box { min-width:46px; min-height:44px; padding:4px; border:2px solid var(--ink); border-radius:12px; background:#FDF6DA; display:flex; gap:2px; align-items:center; justify-content:center; color:var(--soft); }
+.modal { position:fixed; inset:0; z-index:10; background:rgba(90,66,52,.5); padding:calc(16px + env(safe-area-inset-top,0px)) 16px; overflow:auto; }
+.modal .card { max-width:480px; margin:0 auto; }
+input { width:100%; font:inherit; font-weight:900; font-size:24px; text-align:center; min-height:56px; border:3px solid var(--ink); border-radius:999px; background:#FFFDF5; color:var(--ink); padding:4px 16px; }
+:focus-visible { outline:3px solid var(--pink); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top" id="top"><div class="in"><b id="who">一叫高下ㄅㄆㄇ</b><span class="time" id="time" hidden></span></div></div>
+  <section class="card" id="status"><h1 id="stTitle">連線中…</h1><p id="stText">正在找主畫面</p></section>
+
+  <section id="pick" hidden style="display:flex;flex-direction:column;gap:12px">
+    <h1>你是哪一位？</h1><p>點自己的位子。一組只有一支手機，就按「整組共用」。</p>
+    <div id="pickList" style="display:flex;flex-direction:column;gap:12px"></div>
+  </section>
+
+  <section id="play" hidden style="display:flex;flex-direction:column;gap:12px">
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <section class="card" id="pad">
+      <h2 id="padTitle"></h2>
+      <div id="keys" class="keys"></div><div id="tones" class="keys tones"></div>
+      <div class="act"><button id="call" class="go" type="button">先選注音</button><button id="toGuess" class="hot" type="button">🎯 猜對方</button></div>
+    </section>
+    <div id="boards" style="display:flex;flex-direction:column;gap:12px"></div>
+    <button id="leave" type="button">換位子</button>
+  </section>
+</main>
+<div class="modal" id="gm" hidden role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="card">
+    <h1 id="gTitle">你要猜誰？</h1>
+    <div id="gList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="gForm" hidden style="display:flex;flex-direction:column;gap:12px">
+      <div id="gWord"></div>
+      <input id="gIn" maxlength="12" autocomplete="off" enterkeyhint="send" aria-label="答案" placeholder="打出國字">
+      <button id="gOk" class="hot" type="button">送出答案</button>
+    </div>
+    <button id="gNo" type="button">取消</button>
+  </div>
+</div>
+<script src="net.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const btn = (x, c, f) => { const b = el("button", c, x); b.type = "button"; b.onclick = f; return b; };
+const COLORS = ["#F9C6D4", "#C9DDF7", "#CDEFD9", "#FBE49A", "#FDD5BE", "#C4E8EE"];   // 和主畫面的各組顏色一樣
+const ZY = "ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ", TN = { "ˉ": "一聲", "ˊ": "二聲", "ˇ": "三聲", "ˋ": "四聲", "˙": "輕聲" };
+let cid; try { cid = localStorage.getItem("zhuyin-duel-cid"); } catch {}
+if (!cid) { cid = rid(10); try { localStorage.setItem("zhuyin-duel-cid", cid); } catch {} }
+let R = null, S = null, at = 0, sel = null, target = null, busy = 0, wasMine = false, left = 0, note = "";
+
+const mySeats = () => { const o = []; if (S) S.teams.forEach((t, ti) => t.players.forEach((p, pi) => { if (p.seat === cid) o.push([ti, pi]); })); return o; };
+const mine = () => S && !S.lobby && !S.over && !S.paused && S.teams[S.turn].players[S.sp].seat === cid;
+const canAct = () => mine() && !busy;
+function act(o) {   // 送出後先鎖住，等主畫面換人；4 秒沒回應就讓他再按一次
+  R.send({ ...o, cid, tn: S.tn });
+  const b = busy = Date.now(); draw();
+  setTimeout(() => { if (busy === b) { busy = 0; note = "沒有收到回應，請再按一次"; draw(); } }, 4000);
+}
+function closeGuess() { target = null; $("gm").hidden = true; $("gIn").blur(); }
+function wordEl(p) {
+  const w = el("div", "word"), paint = (e, c) => { const by = S.called[c]; e.style.setProperty("--c", by === undefined ? "#fff" : COLORS[by]); return e; };
+  p.syl.forEach(s => {
+    if (s.h) { const b = el("div", "box", s.h.length ? null : "？"); s.h.forEach(c => b.append(paint(el("span", "cell on", c), c))); w.append(b); return; }
+    const g = el("div", "syl"), cs = el("div", "cells");
+    s.a.forEach(c => cs.append(c ? paint(el("span", "cell on", c), c) : el("span", "cell")));
+    g.append(cs, s.t ? paint(el("span", "cell t on", s.t), s.t) : el("span", "cell t"));
+    if (s.z) g.append(el("div", "hz", s.z));
+    w.append(g);
+  });
+  return w;
+}
+const targets = () => { const o = []; S.teams.forEach((t, ti) => { if (ti !== S.turn) t.players.forEach((p, pi) => { if (!p.out) o.push([ti, pi]); }); }); return o; };
+function openGuess(t) {
+  if (!canAct()) return;
+  $("gm").hidden = false; target = t || null; $("gList").replaceChildren(); $("gList").hidden = !!t; $("gForm").hidden = !t;
+  if (t) {
+    const p = S.teams[t[0]].players[t[1]];
+    $("gTitle").textContent = `猜 ${S.teams[t[0]].name}・玩家 ${t[1] + 1}`;
+    $("gWord").replaceChildren(wordEl(p)); $("gIn").value = ""; $("gIn").focus();
+  } else {
+    $("gTitle").textContent = "你要猜誰？";
+    targets().forEach(x => { const p = S.teams[x[0]].players[x[1]], b = el("div", "p"); b.style.setProperty("--c", COLORS[x[0]]); const l = el("div", "lab", `${S.teams[x[0]].name}・玩家 ${x[1] + 1}`); if (p.cat) l.append(el("span", "tag", p.cat)); b.append(l, wordEl(p), btn("猜這題", "hot", () => openGuess(x))); $("gList").append(b); });
+  }
+}
+function sendGuess() {
+  const w = $("gIn").value.trim(); if (!w || !target || !canAct()) return;
+  const [ti, pi] = target; closeGuess(); act({ t: "guess", ti, pi, w });
+}
+function draw() {
+  const lost = !S || Date.now() - at > 15000;
+  $("status").hidden = !lost;
+  if (lost) {
+    const n = R ? R.online() : 0;
+    $("stTitle").textContent = S ? "和主畫面斷線了" : "連線中…";
+    $("stText").textContent = n ? "找不到主畫面。請老師確認遊戲還開著；如果換了新的 QR code，請重新掃一次。" : "還沒連上網路。等太久的話，請換成手機行動網路或別的 Wi-Fi 再試。";
+  }
+  if (!S || lost) { $("pick").hidden = $("play").hidden = true; $("time").hidden = true; closeGuess(); return; }
+  const me = mySeats(), my = mine();
+  $("pick").hidden = !!me.length; $("play").hidden = !me.length;
+  if (!me.length) {
+    closeGuess(); $("who").textContent = "一叫高下ㄅㄆㄇ"; $("top").style.setProperty("--c", "#fff"); $("time").hidden = true; wasMine = false;
+    $("pickList").replaceChildren(...S.teams.map((t, ti) => {
+      const c = el("section", "card team"), r = el("div", "row"), free = t.players.map((p, i) => p.seat && !p.off ? -1 : i).filter(i => i >= 0); c.style.setProperty("--c", COLORS[ti]);
+      t.players.forEach((p, pi) => { const b = btn(`玩家 ${pi + 1}${free.includes(pi) ? "" : "（有人）"}`, "", () => R.send({ t: "claim", cid, ti, ps: [pi] })); b.disabled = !free.includes(pi); r.append(b); });
+      if (t.players.length > 1) { const b = btn("整組共用", "go", () => R.send({ t: "claim", cid, ti, ps: free })); b.disabled = free.length < t.players.length; r.append(b); }
+      c.append(el("h2", "", t.name), r); return c;
+    }));
+    return;
+  }
+  const T = me[0][0], cur = S.teams[S.turn];
+  $("top").style.setProperty("--c", COLORS[T]);
+  $("who").replaceChildren(S.lobby ? "等老師按開始" : S.over ? "本回合結束" : S.paused ? "老師按了暫停" : my ? `輪到你了！${me.length > 1 ? `（玩家 ${S.sp + 1}）` : ""}` : `輪到 ${cur.name}・玩家 ${S.sp + 1}`,
+    el("small", "", `你是 ${S.teams[T].name}・玩家 ${me.map(x => x[1] + 1).join("、")}　比分 ${S.teams.map(t => `${t.name} ${t.win}`).join("／")}`));
+  drawTime();
+  $("msg").textContent = note || S.msg;
+  $("pad").classList.toggle("my", my); $("pad").hidden = S.over || S.lobby;
+  if (S.called[sel] !== undefined) sel = null;
+  $("padTitle").textContent = busy ? "送出中…" : my ? `叫一個注音，或猜對方的詞（還能猜錯 ${cur.chances} 次）` : "還沒輪到你，可以先選好注音";
+  const key = c => { const b = btn(TN[c] ? `${c} ${TN[c]}` : c, c === sel ? "sel" : "", () => { sel = c; draw(); }), by = S.called[c]; if (c === sel) b.setAttribute("aria-pressed", "true"); if (by !== undefined) { b.disabled = true; b.classList.add("used"); b.style.setProperty("--c", COLORS[by]); } return b; };
+  $("keys").replaceChildren(...[...ZY].map(key)); $("tones").replaceChildren(...Object.keys(TN).map(key));
+  $("call").textContent = sel ? `叫「${TN[sel] || sel}」` : "先選注音"; $("call").disabled = !sel || !canAct();
+  $("toGuess").disabled = !canAct() || cur.chances <= 0;
+  $("boards").replaceChildren(...S.teams.map((t, ti) => [t, ti]).sort((a, b) => (a[1] === T) - (b[1] === T)).map(([t, ti]) => {
+    const c = el("section", "card team"); c.style.setProperty("--c", COLORS[ti]);
+    c.append(el("h2", "", t.name + (ti === T ? "（我們這組）" : "")));
+    t.players.forEach((p, pi) => {
+      const b = el("div", "p" + (p.out ? " out" : "") + (!S.over && !S.lobby && ti === S.turn && pi === S.sp ? " now" : ""));
+      const l = el("div", "lab", `玩家 ${pi + 1}${p.seat === cid ? "（你）" : ""}${p.out ? "　已淘汰" : ""}`); if (p.cat) l.append(el("span", "tag", p.cat));
+      b.append(l, wordEl(p));
+      if (canAct() && ti !== S.turn && !p.out && cur.chances > 0) b.append(btn("猜這題", "hot", () => openGuess([ti, pi])));
+      c.append(b);
+    });
+    return c;
+  }));
+  if (!my) closeGuess();
+  if (my && !wasMine) { try { navigator.vibrate && navigator.vibrate([150, 80, 150]); } catch {} scrollTo({ top: 0 }); }
+  wasMine = my;
+}
+function drawTime() {
+  if (!S) return;
+  const t = $("time"); t.hidden = S.over || S.lobby;
+  left = S.paused ? S.left : Math.max(0, Math.ceil(S.left - (Date.now() - at) / 1000));
+  t.textContent = (S.paused ? "⏸ " : "") + left + " 秒"; t.classList.toggle("urgent", !S.paused && left <= 5);
+}
+function onMsg(m) {
+  if (m.t !== "s" || (S && m.seq <= S.seq)) return;
+  const before = S && JSON.stringify({ ...S, seq: 0, left: 0, id: 0 }), stale = Date.now() - at > 15000, turned = !S || S.tn !== m.tn || m.over !== S.over;
+  S = m; at = Date.now();
+  if (turned) { busy = 0; note = ""; closeGuess(); }
+  if (stale || before !== JSON.stringify({ ...S, seq: 0, left: 0, id: 0 })) draw(); else drawTime();   // 沒有變化就不重畫，避免按到一半按鈕換掉
+}
+$("call").onclick = () => { if (sel && canAct()) { const c = sel; sel = null; act({ t: "call", c }); } };
+$("toGuess").onclick = () => openGuess();
+$("gNo").onclick = closeGuess; $("gOk").onclick = sendGuess;
+$("gIn").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) sendGuess(); });
+$("leave").onclick = () => R.send({ t: "leave", cid });
+
+const [room, key] = location.hash.slice(1).split(".");
+if (!room || !key || !window.crypto || !crypto.subtle) { $("stTitle").textContent = "請掃主畫面的 QR code"; $("stText").textContent = "在電腦打開一叫高下ㄅㄆㄇ，按「📱 手機對戰」就會出現。"; }
+else {
+  const hello = () => R && R.send({ t: "hello", cid });
+  openRoom(room, key, "phone", onMsg, () => { hello(); draw(); }).then(r => { R = r; hello(); }).catch(() => { $("stTitle").textContent = "這個 QR code 不完整"; $("stText").textContent = "請重新掃一次主畫面的 QR code。"; });
+  setInterval(hello, 7000);
+  setInterval(() => { if (!S || Date.now() - at > 15000) draw(); else drawTime(); }, 1000);
+  let lock; const awake = async () => { try { lock = await navigator.wakeLock.request("screen"); } catch {} };   // 遊戲中不讓螢幕自動關掉
+  addEventListener("pointerdown", () => { if (!lock || lock.released) awake(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && R) { R.wake(); hello(); } });
+}
+addEventListener("hashchange", () => location.reload());
+</script>
+</body>
+</html>
