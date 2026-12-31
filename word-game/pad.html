@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>一字千金・平板作答</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+@font-face{font-family:"BujianKai";src:url(parts.woff2) format("woff2");font-display:block}
+:root{--bg:#E3EEFB;--ink:#5A4234;--ink-soft:#8A7260;--pick-blue:#C9DDF7;--pick-cream:#FBE49A;--pick-mint:#CDEFD9;--pick-peach:#FDD5BE;--pick-aqua:#C4E8EE;--star-pink:#F9C6D4;--accent-pink:#F08CA8;--highlight:#F9D86B;
+--kai:"BujianKai","TW-Kai","BiauKai","DFKai-SB","標楷體",serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;background:var(--bg);color:var(--ink);font-family:"jf-openhuninn","Zen Maru Gothic","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:700;font-size:22px;line-height:1.4}
+button,input{font:inherit;color:inherit}
+.btn{min-height:56px;padding:6px 24px;background:#fff;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);white-space:nowrap;touch-action:manipulation;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:none}
+.btn:disabled{opacity:.4}
+.mint{background:var(--pick-mint)}.cream{background:var(--pick-cream)}.dash{border-style:dashed}
+.card{background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink)}
+/* 進房間、選組別、等待 */
+#front{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px;text-align:center}
+#front h1{font-size:clamp(34px,7vmin,56px);font-weight:900;line-height:1.2}
+#front h1 b{color:var(--accent-pink);background:linear-gradient(transparent 60%,var(--highlight) 60%)}
+#front p{font-size:26px;max-width:22em}
+#front input{width:240px;height:72px;text-align:center;font-size:42px;letter-spacing:.1em;border:3px solid var(--ink);border-radius:24px;background:#fff;-webkit-user-select:text;user-select:text}
+#pick{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:min(620px,100%)}
+#pick .btn{min-height:96px;border-radius:24px;font-size:30px;padding:4px}
+/* 作答畫面：上面部件、下面寫字 */
+#play{height:100%;display:grid;grid-template-rows:auto minmax(0,36fr) auto minmax(0,64fr) auto;gap:8px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+#top{display:flex;align-items:center;gap:12px}
+#who{padding:2px 18px;border:3px solid var(--ink);border-radius:999px;font-size:24px}
+#bar{flex:1;height:22px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
+#bar i{display:block;height:100%;background:var(--pick-mint);transform-origin:left}
+#clock{min-width:72px;text-align:center;font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+#parts{position:relative;overflow:hidden}
+.part{position:absolute;display:grid;place-items:center;border:3px solid var(--ink);border-radius:18%;background:#fff;font-family:var(--kai);font-weight:400;line-height:1}
+.ch{position:absolute;display:grid;place-items:center;font-family:var(--kai);font-weight:400;line-height:1}
+.gbox{position:absolute;border:3px dashed var(--ink);border-radius:18px;background:#FFF6D6}
+#msg{min-height:30px;text-align:center;font-size:clamp(19px,3vmin,26px)}
+#msg mark{color:inherit;background:linear-gradient(transparent 60%,var(--highlight) 60%)}
+#write{position:relative;touch-action:none;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tools{display:flex;gap:12px}
+#tools .btn{flex:1;padding:6px 4px}#tools #ok{flex:1.6}
+</style>
+</head>
+<body>
+<div id="front"></div>
+<div id="play" hidden>
+  <div id="top"><span id="who"></span><div id="bar"><i></i></div><span id="clock"></span></div>
+  <div id="parts" class="card"></div>
+  <div id="msg" aria-live="polite"></div>
+  <div id="write"><canvas id="cv"></canvas></div>
+  <div id="tools"><button class="btn" id="undo">↩ 上一筆</button><button class="btn dash" id="clear">全部擦掉</button><button class="btn mint" id="ok">✓ 寫好了</button></div>
+</div>
+<script>
+/* 一字千金・平板作答：掃 QR Code 進來，選組別，在下面手寫答案。
+   題目由投影端傳來；答案的詞語在公布以前不會傳到平板。 */
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const COLORS=['--pick-blue','--pick-cream','--pick-mint','--pick-peach','--pick-aqua','--star-pink'];
+const store={get(k){try{return sessionStorage.getItem('pad-'+k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem('pad-'+k,v)}catch(e){}}};
+const dev=store.get('dev')||Math.random().toString(36).slice(2);store.set('dev',dev);
+let room=(new URLSearchParams(location.search).get('r')||'').replace(/\D/g,''),team=null,D=null,endAt=0,state='';
+if(room&&store.get('room')===room&&store.get('team')!=null)team=Number(store.get('team'));   // 重新整理後回到原本那一組
+
+async function api(m){
+  const r=await fetch(window.WG_API,{method:'POST',body:JSON.stringify({r:room,t:team,dev,...m}),credentials:'omit'});
+  return r.json();
+}
+
+/* ---------- 進入畫面 ---------- */
+function front(...nodes){$('#play').hidden=true;$('#front').hidden=false;const h=el('h1');h.append('一字',el('b','','千金'));$('#front').replaceChildren(h,...nodes)}
+function askRoom(note){
+  team=null;const i=el('input');i.inputMode='numeric';i.maxLength=4;i.setAttribute('aria-label','房間號碼');
+  const b=el('button','btn mint','進入');b.onclick=()=>{room=i.value.replace(/\D/g,'');if(room.length===4)enter()};i.onkeydown=e=>{if(e.key==='Enter')b.onclick()};
+  front(el('p','',note||'輸入投影上的房間號碼'),i,b);
+}
+async function enter(){
+  front(el('p','','連線中…'));
+  try{const j=await api({a:'get',t:null});
+    if(j.err)return askRoom('找不到這個房間，請看投影上的號碼');
+    got(j);if(team!=null)loop();else askTeam()}
+  catch(e){const b=el('button','btn mint','再試一次');b.onclick=enter;front(el('p','','連不上，請檢查網路'),b)}
+}
+function askTeam(){
+  const g=el('div');g.id='pick';
+  for(let i=0;i<(D&&D.teams||6);i++){const b=el('button','btn',`第 ${i+1} 組`);b.style.background=`var(${COLORS[i]})`;b.onclick=()=>join(i);g.append(b)}
+  front(el('p','','你們是第幾組？'),g);
+}
+async function join(i,force){
+  team=i;let j;try{j=await api({a:'get',force})}catch(e){team=null;return enter()}
+  if(j.err==='taken'){
+    team=null;const a=el('button','btn mint','改用這台'),b=el('button','btn','選別組');a.onclick=()=>join(i,true);b.onclick=askTeam;
+    const d=el('div');d.style.cssText='display:flex;gap:16px';d.append(a,b);return front(el('p','',`第 ${i+1} 組已經有一台平板了`),d)}
+  if(j.err)return askRoom('房間已經關閉，請重新輸入號碼');
+  store.set('room',room);store.set('team',i);got(j);loop();
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}   // 盡量不要讓螢幕變暗
+}
+
+/* ---------- 定時跟投影同步 ---------- */
+let looping=false,fails=0;
+async function loop(){
+  if(looping)return;looping=true;
+  while(team!=null){
+    try{const j=await api({a:'get'});fails=0;
+      if(j.err==='taken'){team=null;store.set('room','');front(el('p','',`這一組已經改用另一台平板`),(()=>{const b=el('button','btn mint','重新選組');b.onclick=enter;return b})());break}
+      if(j.err==='noroom'){askRoom('房間已經關閉，請重新輸入號碼');break}
+      if(!j.err)got(j)}
+    catch(e){if(++fails===3)say('網路不穩，正在重新連線…')}
+    await new Promise(r=>setTimeout(r,1500+Math.random()*500));
+  }
+  looping=false;
+}
+let key='';
+function got(j){
+  D=j.d;if(D&&D.st==='play')endAt=performance.now()+j.end-j.now;
+  if(team==null)return;
+  if(!D||!D.q||D.st==='idle'){key='';front(el('p','',`第 ${team+1} 組，準備好了！`),el('p','','等老師出題…'));return}
+  const k=JSON.stringify([D.q,D.rd,D.st,D.mean,D.ex,D.group,D.rv,D.word]);if(k===key)return;
+  if(D.q!==ink.q){ink={q:D.q,b:Array.from({length:D.n},()=>[]),order:[]};done=false;fin=''}
+  if(D.st==='play'&&state==='timeup')done=false;          // 老師按了重新計時，可以繼續寫
+  key=k;state=D.st;
+  $('#front').hidden=true;$('#play').hidden=false;
+  $('#who').textContent=`第 ${team+1} 組`;$('#who').style.background=`var(${COLORS[team]})`;
+  say();tools();draw();
+  if(state==='timeup')send(true);                          // 老師提早公布，也要交卷
+}
+function say(t){
+  const m=$('#msg');m.replaceChildren();
+  if(t){m.textContent=t;return}
+  if(state==='done'){m.append('正確答案：',el('mark','',D.word));return}
+  if(state==='timeup'){m.textContent='時間到！看看大家的答案';return}
+  if(state==='pause'){m.textContent='老師按了暫停';return}
+  if(D.mean)m.append(el('mark','',D.mean));if(D.mean&&D.ex)m.append('　');if(D.ex)m.append(el('mark','','例句：'+D.ex));
+  if(!D.mean&&!D.ex)m.textContent=done?'交出去了，時間到之前都可以再改':`把部件拼回去，在下面寫出 ${D.n} 個字`;
+}
+const canWrite=()=>state==='play'&&!done;
+function tools(){
+  const live=state==='play';
+  $('#undo').disabled=$('#clear').disabled=!canWrite()||!ink.order.length;
+  $('#ok').disabled=!live||!ink.order.length;$('#ok').textContent=done&&live?'✎ 再改一下':'✓ 寫好了';
+}
+
+/* ---------- 倒數 ---------- */
+setInterval(()=>{
+  if(!D||$('#play').hidden)return;
+  const left=state==='play'?Math.max(0,endAt-performance.now()):state==='pause'?D.left:0,s=Math.ceil(left/1000);
+  $('#clock').textContent=state==='done'||state==='timeup'?'':s;
+  $('#bar i').style.transform=`scaleX(${Math.min(1,left/(D.sec*1000))})`;$('#bar i').style.background=left<=10000?'var(--accent-pink)':'var(--pick-mint)';
+  if(state==='play'&&left<=0){state='timeup';say();tools();draw();send(true)}   // 時間到，自動交卷
+},100);
+
+/* ---------- 部件 ---------- */
+function bestGrid(n,w,h){let b={s:0};for(let c=1;c<=n;c++){const r=Math.ceil(n/c),s=Math.min(w/c,h/r);if(s>b.s)b={s,c,r}}return b}
+function drawParts(){
+  const P=$('#parts'),W=P.clientWidth,H=P.clientHeight;P.replaceChildren();
+  const lay=(list,x,y,w,h)=>{if(!list.length)return;const g=bestGrid(list.length,w,h);g.s=Math.min(g.s,150);const z=g.s*.86;
+    list.forEach((p,i)=>{const row=Math.floor(i/g.c),inRow=Math.min(g.c,list.length-row*g.c),e=el('div','part',p);
+      Object.assign(e.style,{width:z+'px',height:z+'px',fontSize:z*.8+'px',left:x+(w-inRow*g.s)/2+(i%g.c)*g.s+(g.s-z)/2+'px',top:y+(h-g.r*g.s)/2+row*g.s+(g.s-z)/2+'px'});P.append(e)})};
+  const big=(c,x,y,w,h)=>{const e=el('div','ch',c),z=Math.min(w,h)*.9;Object.assign(e.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',fontSize:z+'px'});P.append(e)};
+  const word=state==='done'?[...D.word]:null;
+  if(D.group||word||D.rv.some(Boolean)){                    // 歸位、揭曉一個字、公布答案：一個字一格
+    const w=(W-16)/D.n,loose=D.group?[]:D.parts.filter(p=>!D.rv[p.g]),bh=loose.length&&!word?(H-12)*.5:H-12;
+    for(let i=0;i<D.n;i++){const b=el('div','gbox');Object.assign(b.style,{left:8+i*w+3+'px',top:'6px',width:w-6+'px',height:bh+'px'});P.append(b);
+      const c=word?word[i]:D.rv[i];if(c)big(c,8+i*w,6,w,bh);else if(D.group)lay(D.parts.filter(p=>p.g===i).map(p=>p.p),8+i*w+6,8,w-12,bh-4)}
+    if(!word)lay(loose.map(p=>p.p),6,bh+8,W-12,H-bh-12);
+  }else lay(D.parts.map(p=>p.p),6,4,W-12,H-8);
+}
+
+/* ---------- 手寫：每個字一格，筆跡用 0～255 的座標記錄 ---------- */
+let ink={q:null,b:[],order:[]},done=false,fin='',boxes=[],cur=null,pen=false;
+const cv=$('#cv'),cx=cv.getContext('2d');
+function draw(){drawParts();drawInk()}
+function drawInk(){
+  const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;if(!W||!D)return;
+  cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);
+  const g=bestGrid(D.n,W,H),z=g.s-10;boxes=[];
+  for(let i=0;i<D.n;i++){const row=Math.floor(i/g.c),inRow=Math.min(g.c,D.n-row*g.c);boxes.push({x:(W-inRow*g.s)/2+(i%g.c)*g.s+5,y:(H-g.r*g.s)/2+row*g.s+5,z})}
+  boxes.forEach((b,i)=>{
+    cx.lineWidth=3;cx.setLineDash([]);cx.strokeStyle='#5A4234';cx.fillStyle=canWrite()?'#fff':'#F3EFE9';cx.beginPath();cx.roundRect?cx.roundRect(b.x,b.y,z,z,18):cx.rect(b.x,b.y,z,z);cx.fill();cx.stroke();
+    cx.lineWidth=1.5;cx.setLineDash([8,8]);cx.strokeStyle='#E3C9B8';cx.beginPath();cx.moveTo(b.x+z/2,b.y+8);cx.lineTo(b.x+z/2,b.y+z-8);cx.moveTo(b.x+8,b.y+z/2);cx.lineTo(b.x+z-8,b.y+z/2);cx.stroke();
+    cx.setLineDash([]);(ink.b[i]||[]).forEach(s=>line(s,b))});
+}
+function line(s,b,from=0){
+  cx.strokeStyle='#5A4234';cx.lineWidth=Math.max(5,b.z*.035);cx.lineCap=cx.lineJoin='round';cx.beginPath();
+  const X=i=>b.x+s[i]/255*b.z,Y=i=>b.y+s[i+1]/255*b.z;cx.moveTo(X(from),Y(from));if(s.length-from<=2)cx.lineTo(X(from)+.1,Y(from));
+  for(let i=from+2;i<s.length;i+=2)cx.lineTo(X(i),Y(i));cx.stroke();
+}
+const at=(e,b)=>{const r=cv.getBoundingClientRect(),f=v=>Math.max(-12,Math.min(267,Math.round(v*255/b.z)));return [f(e.clientX-r.left-b.x),f(e.clientY-r.top-b.y)]};
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen')pen=true;if(pen&&e.pointerType==='touch')return;   // 用觸控筆時忽略手掌
+  if(!canWrite()||cur)return;
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i=boxes.findIndex(b=>x>=b.x&&x<=b.x+b.z&&y>=b.y&&y<=b.y+b.z);if(i<0)return;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}cur={id:e.pointerId,i,s:at(e,boxes[i])};line(cur.s,boxes[i]);
+});
+cv.addEventListener('pointermove',e=>{
+  if(!cur||e.pointerId!==cur.id)return;const b=boxes[cur.i];
+  (e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e]).forEach(v=>{const p=at(v,b),n=cur.s.length;
+    if(Math.hypot(p[0]-cur.s[n-2],p[1]-cur.s[n-1])<3)return;cur.s.push(...p);line(cur.s,b,n-2)});
+});
+const lift=e=>{if(!cur||e.pointerId!==cur.id)return;if(ink.b[cur.i]){ink.b[cur.i].push(cur.s);ink.order.push(cur.i)}cur=null;tools();later()};
+cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
+$('#undo').onclick=()=>{const i=ink.order.pop();if(i!=null)ink.b[i].pop();drawInk();tools();later()};
+$('#clear').onclick=()=>{ink.b=ink.b.map(()=>[]);ink.order=[];drawInk();tools();later()};
+$('#ok').onclick=()=>{done=!done;say();tools();drawInk();send()};
+
+/* ---------- 交筆跡：停筆一秒就先存一次，時間到再交最後一次 ---------- */
+let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(()=>send(state!=='play'),1000)};
+async function send(final){
+  clearTimeout(timer);
+  if(cur&&final){ink.b[cur.i].push(cur.s);ink.order.push(cur.i);cur=null}
+  const id=D.q+'-'+D.rd;if(fin===id)return;
+  const m={a:'ans',q:D.q,rd:D.rd,done,fin:!!final,s:ink.b};
+  for(let i=0;i<4;i++){try{const j=await api(m);if(!j.err||j.err==='old'){if(final)fin=id;return}}catch(e){}await new Promise(r=>setTimeout(r,400))}
+}
+new ResizeObserver(()=>{if(!$('#play').hidden)draw()}).observe($('#play'));
+document.fonts&&document.fonts.ready.then(()=>{if(!$('#play').hidden)draw()});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+if(!window.WG_API)front(el('p','','平板作答還沒有設定好'));else if(room.length===4)enter();else askRoom();
+</script>
+</body>
+</html>
