@@ -47,6 +47,31 @@ button,input{font:inherit;color:inherit}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #tools{display:flex;gap:12px}
 #tools .btn{flex:1;padding:6px 4px}#tools #ok{flex:1.6}
+/* 平板：每格上方有「移動」和「擦掉」 */
+.head{position:absolute;display:flex;gap:8px;height:44px;border-radius:14px}
+.head>*{border:3px solid var(--ink);border-radius:14px;background:#fff;height:44px;font-size:19px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer}
+.head .mv{flex:1;background:var(--pick-cream);touch-action:none}.head .rm{flex:0 0 52px}
+.head.off{visibility:hidden}
+.lift{z-index:5;opacity:.85}.drop,.head.drop .mv{background:var(--pick-peach)!important}
+@media (orientation:portrait){#play{grid-template-rows:auto minmax(0,23fr) auto minmax(0,77fr) auto}}
+/* 手機：不放部件，一次放大一個字；下面（橫拿時在左邊）的小格是整個詞 */
+#strip{display:none}
+.phone #parts{display:none}
+.phone #play{grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:6px;padding:6px 6px max(8px,env(safe-area-inset-bottom))}
+.phone #strip{display:flex;gap:6px;justify-content:center}
+.mini{position:relative;flex:0 1 78px;aspect-ratio:1;min-width:0;border:3px solid var(--ink);border-radius:14px;background:#fff;touch-action:none;cursor:pointer}
+.mini canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mini span{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-soft);opacity:.45;font-size:26px}
+.mini.on{background:var(--pick-cream);box-shadow:0 0 0 3px var(--accent-pink)}
+.phone #top{gap:8px}.phone #who{font-size:18px;padding:0 12px}.phone #bar{height:16px}.phone #clock{font-size:26px;min-width:44px;line-height:1.1}
+.phone #msg{min-height:0;font-size:17px;line-height:1.35}
+.phone #tools{gap:8px}.phone #tools .btn{min-height:48px;font-size:19px;padding:2px}
+@media (orientation:landscape){
+  .phone #play{grid-template:"strip write top" auto "strip write msg" minmax(0,1fr) "strip write tools" auto / auto minmax(0,1fr) 168px;padding:6px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))}
+  .phone #top{grid-area:top;justify-content:space-between}.phone #bar{display:none}.phone #msg{grid-area:msg;text-align:left;overflow:auto}
+  .phone #write{grid-area:write}.phone #tools{grid-area:tools;flex-direction:column}.phone #tools .btn,.phone #tools #ok{flex:none}
+  .phone #strip{grid-area:strip;flex-direction:column;width:min(76px,17vh)}.phone .mini{flex:0 1 auto;width:100%}
+}
 </style>
 </head>
 <body>
@@ -55,7 +80,8 @@ button,input{font:inherit;color:inherit}
   <div id="top"><span id="who"></span><div id="bar"><i></i></div><span id="clock"></span></div>
   <div id="parts" class="card"></div>
   <div id="msg" aria-live="polite"></div>
-  <div id="write"><canvas id="cv" role="img" aria-label="手寫區"></canvas></div>
+  <div id="write"><canvas id="cv" role="img" aria-label="手寫區"></canvas><div id="heads"></div></div>
+  <div id="strip"></div>
   <div id="tools"><button class="btn" id="undo">↩ 上一筆</button><button class="btn dash" id="clear">全部擦掉</button><button class="btn mint" id="ok">✓ 寫好了</button></div>
 </div>
 <script>
@@ -123,7 +149,7 @@ function got(j){
   if(team==null)return;
   if(!D||!D.q||D.st==='idle'){key='';front(el('p','',`第 ${team+1} 組，準備好了！`),el('p','','等老師出題…'));return}
   const k=JSON.stringify([D.q,D.rd,D.st,D.mean,D.ex,D.group,D.rv,D.word]);if(k===key)return;
-  if(D.q!==ink.q){ink={q:D.q,b:Array.from({length:D.n},()=>[]),order:[]};done=false;fin=''}
+  if(D.q!==ink.q){ink={q:D.q,b:Array.from({length:D.n},()=>[]),order:[]};done=false;fin='';cur=null;sel=0}
   if(D.st==='play'&&state==='timeup')done=false;          // 老師按了重新計時，可以繼續寫
   key=k;state=D.st;
   $('#front').hidden=true;$('#play').hidden=false;
@@ -138,12 +164,12 @@ function say(t){
   if(state==='timeup'){m.textContent='時間到！看看大家的答案';return}
   if(state==='pause'){m.textContent='老師按了暫停';return}
   if(D.mean)m.append(el('mark','',D.mean));if(D.mean&&D.ex)m.append('　');if(D.ex)m.append(el('mark','','例句：'+D.ex));
-  if(!D.mean&&!D.ex)m.textContent=done?'交出去了，時間到之前都可以再改':`把部件拼回去，在下面寫出 ${D.n} 個字`;
+  if(!D.mean&&!D.ex)m.textContent=done?'交出去了，時間到之前都可以再改':phone?'點小格換字，拖小格換順序':`把部件拼回去，在下面寫出 ${D.n} 個字`;
 }
 const canWrite=()=>state==='play'&&!done;
 function tools(){
   const live=state==='play';
-  $('#undo').disabled=$('#clear').disabled=!canWrite()||!ink.order.length;
+  $('#undo').disabled=$('#clear').disabled=!canWrite()||!(phone?(ink.b[sel]||[]).length:ink.order.length);$('#clear').textContent=phone?'擦這個字':'全部擦掉';
   $('#ok').disabled=!live||!ink.order.length;$('#ok').textContent=done&&live?'✎ 再改一下':'✓ 寫好了';
 }
 
@@ -174,52 +200,104 @@ function drawParts(){
 }
 
 /* ---------- 手寫：每個字一格，筆跡用 0～255 的座標記錄 ---------- */
-let ink={q:null,b:[],order:[]},done=false,fin='',boxes=[],cur=null,pen=false;
+let ink={q:null,b:[],order:[]},done=false,fin='',boxes=[],cur=null,pen=0;
 const cv=$('#cv'),cx=cv.getContext('2d');
-function draw(){drawParts();drawInk()}
+let phone=false,sel=0,drag=false;                          // phone：手機版面；sel：手機上正在寫第幾個字
+const HD=50;                                               // 平板每格上方按鈕的高度
+function draw(){
+  const f=Math.min(innerWidth,innerHeight)<=500;if(f!==phone){phone=f;document.body.classList.toggle('phone',f);say();tools()}
+  if(!phone)drawParts();drawInk();
+}
 function drawInk(){
-  const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;if(!W||!D)return;
-  cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);
-  const g=bestGrid(D.n,W,H),z=g.s-10;boxes=[];
-  for(let i=0;i<D.n;i++){const row=Math.floor(i/g.c),inRow=Math.min(g.c,D.n-row*g.c);boxes.push({x:(W-inRow*g.s)/2+(i%g.c)*g.s+5,y:(H-g.r*g.s)/2+row*g.s+5,z})}
-  boxes.forEach((b,i)=>{
+  const W=cv.parentNode.clientWidth,H=cv.parentNode.clientHeight,r=devicePixelRatio||1;if(!W||!H||!D)return;
+  cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);boxes=[];
+  if(phone){const z=Math.min(W,H)-4;boxes=[{i:sel,x:(W-z)/2,y:(H-z)/2,z}]}
+  else{let g={s:0};for(let c=1;c<=D.n;c++){const q=Math.ceil(D.n/c),t=Math.min(W/c,H/q-HD);if(t>g.s)g={s:t,c,r:q}}
+    for(let i=0;i<D.n;i++){const row=Math.floor(i/g.c),k=Math.min(g.c,D.n-row*g.c);boxes.push({i,x:(W-k*g.s)/2+(i%g.c)*g.s+5,y:(H-g.r*(g.s+HD))/2+row*(g.s+HD)+HD,z:g.s-10})}}
+  boxes.forEach(b=>{const z=b.z;
     cx.lineWidth=3;cx.setLineDash([]);cx.strokeStyle='#5A4234';cx.fillStyle=canWrite()?'#fff':'#F3EFE9';cx.beginPath();cx.roundRect?cx.roundRect(b.x,b.y,z,z,18):cx.rect(b.x,b.y,z,z);cx.fill();cx.stroke();
     cx.lineWidth=1.5;cx.setLineDash([8,8]);cx.strokeStyle='#E3C9B8';cx.beginPath();cx.moveTo(b.x+z/2,b.y+8);cx.lineTo(b.x+z/2,b.y+z-8);cx.moveTo(b.x+8,b.y+z/2);cx.lineTo(b.x+z-8,b.y+z/2);cx.stroke();
-    cx.setLineDash([]);(ink.b[i]||[]).forEach(s=>line(s,b))});
+    cx.setLineDash([]);(ink.b[b.i]||[]).forEach(s=>line(s,b));if(cur&&cur.i===b.i)line(cur.s,b)});
+  heads();
 }
-function line(s,b,from=0){
-  cx.strokeStyle='#5A4234';cx.lineWidth=Math.max(5,b.z*.035);cx.lineCap=cx.lineJoin='round';cx.beginPath();
+/* 每個字的小格（手機）或格子上方的按鈕（平板） */
+function heads(){
+  if(drag)return;
+  const S=$('#strip'),T=$('#heads');S.replaceChildren();T.replaceChildren();
+  if(phone){for(let i=0;i<D.n;i++){const m=el('div','mini'+(i===sel?' on':'')),c=el('canvas');m.setAttribute('role','button');m.setAttribute('aria-label',`第 ${i+1} 個字`);
+      if(!ink.b[i].length)m.append(el('span','',i+1));m.append(c);S.append(m);mini(i);grip(m,m,i,()=>{sel=i;drawInk();tools()})}}
+  else boxes.forEach(b=>{const h=el('div','head'+(canWrite()?'':' off')),v=el('div','mv','⇄ 移動'),x=el('button','rm','✕');x.setAttribute('aria-label',`擦掉第 ${b.i+1} 個字`);
+    Object.assign(h.style,{left:b.x+'px',top:b.y-HD+'px',width:b.z+'px'});x.onclick=()=>wipe(b.i);h.append(v,x);T.append(h);grip(v,h,b.i)});
+}
+function mini(i){                                          // 重畫一個小格的筆跡
+  const m=$('#strip').children[i];if(!m)return;const c=m.querySelector('canvas'),z=m.clientWidth,r=devicePixelRatio||1,k=c.getContext('2d');c.width=c.height=z*r;k.scale(r,r);
+  const q=m.querySelector('span');if(q)q.hidden=ink.b[i].length>0;ink.b[i].forEach(s=>line(s,{x:4,y:4,z:z-8},0,k,2.5));
+}
+function wipe(i){if(!canWrite())return;ink.b[i]=[];ink.order=ink.order.filter(o=>o!==i);drawInk();tools();later()}
+function move(a,b){                                        // 把第 a 個字移到第 b 個位置，其他字往旁邊讓
+  if(!canWrite()||a===b)return;const o=ink.b.map((_,i)=>i);o.splice(b,0,o.splice(a,1)[0]);
+  ink.b=o.map(i=>ink.b[i]);ink.order=ink.order.map(i=>o.indexOf(i));sel=o.indexOf(sel);tools();later();
+}
+function grip(h,box,i,tap){                                // h：按住的地方；box：跟著手指走的方塊
+  h.onpointerdown=e=>{
+    if(drag||!e.isPrimary)return;e.preventDefault();commit();drag=true;const q=ink.q,all=[...box.parentNode.children],R=all.map(n=>{const c=n.getBoundingClientRect();return [c.left+c.width/2,c.top+c.height/2]});let to=i,far=false;
+    try{h.setPointerCapture(e.pointerId)}catch(_){}
+    h.onpointermove=v=>{const x=v.clientX-e.clientX,y=v.clientY-e.clientY;if(!far&&Math.hypot(x,y)<10||!canWrite())return;far=true;
+      box.classList.add('lift');box.style.transform=`translate(${x}px,${y}px)`;
+      const d=R.map(c=>Math.hypot(c[0]-R[i][0]-x,c[1]-R[i][1]-y));to=d.indexOf(Math.min(...d));all.forEach((n,k)=>n.classList.toggle('drop',k===to&&k!==i))};
+    const end=ok=>{if(!drag)return;drag=false;h.onpointermove=h.onpointerup=h.onpointercancel=h.onlostpointercapture=null;
+      if(ok&&q===ink.q){if(far)move(i,to);else if(tap)tap()}drawInk()};
+    h.onpointerup=()=>end(true);h.onpointercancel=h.onlostpointercapture=()=>end(false)};
+}
+function line(s,b,from=0,cx=cv.getContext('2d'),min=5){
+  cx.strokeStyle='#5A4234';cx.lineWidth=Math.max(min,b.z*.035);cx.lineCap=cx.lineJoin='round';cx.beginPath();
   const X=i=>b.x+s[i]/255*b.z,Y=i=>b.y+s[i+1]/255*b.z;cx.moveTo(X(from),Y(from));if(s.length-from<=2)cx.lineTo(X(from)+.1,Y(from));
   for(let i=from+2;i<s.length;i+=2)cx.lineTo(X(i),Y(i));cx.stroke();
 }
-const at=(e,b)=>{const r=cv.getBoundingClientRect(),f=v=>Math.max(-12,Math.min(267,Math.round(v*255/b.z)));return [f(e.clientX-r.left-b.x),f(e.clientY-r.top-b.y)]};
+const at=(e,b)=>{const r=cv.getBoundingClientRect(),f=v=>Math.round(v*255/b.z);return [f(e.clientX-r.left-b.x),f(e.clientY-r.top-b.y)]};
+const inside=p=>p.every(v=>v>=-6&&v<=261),fit=p=>p.map(v=>Math.max(-6,Math.min(261,v)));
+function commit(){                                         // 把正在寫的這一筆收好
+  if(!cur)return;const {i,s,q}=cur;cur=null;if(q!==ink.q||!s.length)return;
+  ink.b[i].push(s);ink.order.push(i);if(phone)mini(i);tools();later();
+}
 cv.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='pen')pen=true;if(pen&&e.pointerType==='touch')return;   // 用觸控筆時忽略手掌
-  if(!canWrite()||cur)return;
-  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,i=boxes.findIndex(b=>x>=b.x&&x<=b.x+b.z&&y>=b.y&&y<=b.y+b.z);if(i<0)return;
-  try{cv.setPointerCapture(e.pointerId)}catch(_){}cur={id:e.pointerId,i,s:at(e,boxes[i])};line(cur.s,boxes[i]);
+  if(e.pointerType==='pen')pen=performance.now();else if(pen&&performance.now()-pen<1500)return;   // 觸控筆剛寫過時，忽略手掌
+  if(cur){if(!e.isPrimary)return;commit()}                 // 又有新的第一根手指，表示上一筆其實已經離開了，不要卡住
+  if(!canWrite()||drag)return;
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,
+    far=b=>Math.hypot(Math.max(b.x-x,0,x-b.x-b.z),Math.max(b.y-y,0,y-b.y-b.z)),b=[...boxes].sort((m,n)=>far(m)-far(n))[0];
+  if(!b||far(b)>24)return;                                 // 稍微寫在框外也算那一格
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  cur={id:e.pointerId,i:b.i,q:ink.q,s:fit(at(e,b))};line(cur.s,b);
 });
 cv.addEventListener('pointermove',e=>{
-  if(!cur||e.pointerId!==cur.id)return;const b=boxes[cur.i];
-  (e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e]).forEach(v=>{const p=at(v,b),n=cur.s.length;
+  if(!cur||e.pointerId!==cur.id)return;if(e.pointerType==='pen')pen=performance.now();
+  const b=boxes.find(b=>b.i===cur.i);if(!b)return;
+  const L=e.getCoalescedEvents?e.getCoalescedEvents():[];
+  (L.length?L:[e]).forEach(v=>{const p=at(v,b),n=cur.s.length;
+    if(!inside(p)){if(n){const c=cur;line(c.s=c.s.concat(fit(p)),b,n-2);commit();cur={id:c.id,i:c.i,q:c.q,s:[]}}return}   // 寫出框外就斷開，不會黏在框邊
+    if(!n){cur.s=p;return}
     if(Math.hypot(p[0]-cur.s[n-2],p[1]-cur.s[n-1])<3)return;cur.s.push(...p);line(cur.s,b,n-2)});
 });
-const lift=e=>{if(!cur||e.pointerId!==cur.id)return;if(ink.b[cur.i]){ink.b[cur.i].push(cur.s);ink.order.push(cur.i)}cur=null;tools();later()};
-cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
-$('#undo').onclick=()=>{const i=ink.order.pop();if(i!=null)ink.b[i].pop();drawInk();tools();later()};
-$('#clear').onclick=()=>{ink.b=ink.b.map(()=>[]);ink.order=[];drawInk();tools();later()};
-$('#ok').onclick=()=>{done=!done;say();tools();drawInk();send()};
+const lift=e=>{if(cur&&e.pointerId===cur.id)commit()};
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>cv.addEventListener(n,lift));
+addEventListener('blur',commit);document.addEventListener('visibilitychange',commit);
+cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});   // 避免長按放大鏡、返回手勢搶走筆畫
+$('#undo').onclick=()=>{commit();const k=phone?ink.order.lastIndexOf(sel):ink.order.length-1;if(k<0)return;ink.b[ink.order.splice(k,1)[0]].pop();drawInk();tools();later()};
+$('#clear').onclick=()=>{commit();if(phone)return wipe(sel);ink.b=ink.b.map(()=>[]);ink.order=[];drawInk();tools();later()};
+$('#ok').onclick=()=>{commit();done=!done;say();tools();drawInk();send()};
 
 /* ---------- 交筆跡：停筆一秒就先存一次，時間到再交最後一次 ---------- */
 let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(()=>send(state!=='play'),1000)};
 async function send(final){
   clearTimeout(timer);
-  if(cur&&final){ink.b[cur.i].push(cur.s);ink.order.push(cur.i);cur=null}
+  if(final&&cur){commit();clearTimeout(timer)}
   const id=D.q+'-'+D.rd;if(fin===id)return;
   const m={a:'ans',q:D.q,rd:D.rd,done,fin:!!final,s:ink.b};
   for(let i=0;i<4;i++){try{const j=await api(m);if(!j.err||j.err==='old'){if(final)fin=id;return}}catch(e){}await new Promise(r=>setTimeout(r,400))}
 }
 new ResizeObserver(()=>{if(!$('#play').hidden)draw()}).observe($('#play'));
+new ResizeObserver(()=>{if(!$('#play').hidden)drawInk()}).observe($('#write'));   // 提示變長、寫字區變小時跟著重畫
 document.fonts&&document.fonts.ready.then(()=>{if(!$('#play').hidden)draw()});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 if(!window.WG_API)front(el('p','','平板作答還沒有設定好'));else if(room.length===4)enter();else askRoom();
