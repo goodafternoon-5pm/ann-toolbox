@@ -244,6 +244,10 @@ kbd { display: inline-block; min-width: 1.8em; text-align: center; font: 900 15p
 .tile.qmark .ini { color: var(--ink-soft); }
 .bankbox .mnote { margin: 0; }
 .bankbox input[type=url] { flex: 1; }
+.cgrid:has(#cPanel[hidden]) { grid-template-columns: minmax(0, 1fr); }
+#gameC { max-width: none; width: 100%; }   /* 和猜注音一樣撐滿寬度 */
+.pill { font-size: 18px; background: var(--pick-mint); border: 3px solid var(--ink); border-radius: 999px; padding: 4px 16px; box-shadow: 0 3px 0 var(--ink); }
+.netst { font-size: 16px; color: var(--ink); margin: 0; }
 /* 手機答案卡 */
 .aview { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow: auto; display: grid; place-items: start center;
   padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
@@ -375,6 +379,7 @@ button:disabled { opacity: .45; cursor: default; }
     <div class="cgrid">
       <div class="cboard">
         <div class="row center"><span class="cat">🙋 問答模式</span><span class="progress" id="cProg"></span></div>
+        <div class="row center" id="cPhoneRow" hidden><span class="pill" id="cPhoneTxt">📱 手機已連線</span><button id="cShowPanel" type="button" class="snd">顯示 QR code</button></div>
         <div class="tiles" id="cTiles"></div>
         <div class="hintbox" id="cAnsBox" hidden></div>
         <form class="ansrow" id="cForm" autocomplete="off">
@@ -389,12 +394,13 @@ button:disabled { opacity: .45; cursor: default; }
         </div>
         <label class="row lbl2"><input type="checkbox" id="cShowIni" checked> 顯示每個字的第一個注音</label>
       </div>
-      <aside class="cqr" aria-label="看答案">
-        <span class="lbl">知道答案的人看這裡</span>
+      <aside class="cqr" id="cPanel" aria-label="看答案">
+        <span class="lbl">知道答案的人掃這裡</span>
         <div id="cQR" class="qrbox"></div>
-        <div class="mnote">用手機掃 QR code 看答案</div>
-        <div id="cCodeRow" class="crow"><span class="mnote">或在手機按「📱 看答案」輸入代碼</span><span class="ccode" id="cCode">0000</span></div>
-        <button id="cHideQR" type="button">🙈 遮住 QR code</button>
+        <div class="mnote">手機掃一次就好，之後換題會自動更新</div>
+        <div class="netst" id="cNet">連線中…</div>
+        <div id="cCodeRow" class="crow"><span class="mnote">連不上時，在手機按「📱 看答案」輸入代碼</span><span class="ccode" id="cCode">0000</span></div>
+        <button id="cHideQR" type="button">收起</button>
       </aside>
     </div>
   </section>
@@ -418,11 +424,11 @@ button:disabled { opacity: .45; cursor: default; }
       <span><kbd>M</kbd></span><span>背景音樂開／關</span>
     </div>
     <h3>🙋 問答模式</h3>
-    <p class="mnote">一位同學用手機掃 QR code 看答案（或在手機打開遊戲，按「📱 看答案」輸入代碼），其他人輪流問他問題來猜。</p>
+    <p class="mnote">一位同學用手機掃 QR code 看答案，掃一次就好：面板會自動收起，之後換題手機會自動更新。連不上時，在手機打開遊戲按「📱 看答案」輸入代碼。其他人輪流問他問題來猜。</p>
     <div class="klist">
       <span><kbd>Enter</kbd></span><span>揭曉答案</span>
       <span><kbd>←</kbd><kbd>→</kbd></span><span>上一題／下一題</span>
-      <span><kbd>Q</kbd></span><span>遮住／顯示 QR code</span>
+      <span><kbd>Q</kbd></span><span>收起／顯示 QR code 面板</span>
       <span><kbd>1</kbd>～<kbd>9</kbd> <kbd>0</kbd></span><span>幫該組加一分，<kbd>Shift</kbd>＋數字扣分</span>
       <span><kbd>M</kbd></span><span>背景音樂開／關</span>
     </div>
@@ -432,6 +438,7 @@ button:disabled { opacity: .45; cursor: default; }
 <div class="aview" id="answerView" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <div class="acard">
     <h2 id="aTitle" class="lbl">🤫 只有你知道的答案</h2>
+    <p class="netst" id="aLive" hidden></p>
     <div class="tiles" id="aTiles"></div>
     <div class="hintbox" id="aMean" hidden></div>
     <div class="ansmsg no" id="aErr"></div>
@@ -1708,6 +1715,7 @@ module.exports = QRCode;
   return { QRCode: req("./index"), L: req("./QRErrorCorrectLevel") };
 })();
 </script>
+<script src="net.js"></script>
 <script>
 /* ===== 共用題庫：百寶箱最外層的 bank 資料夾（和一字千金、注音衝衝衝、一叫高下共用） =====
    先讀 bank/index.json 取得清單，選到哪一冊才讀哪個 CSV。
@@ -2136,7 +2144,7 @@ loadSelected().then(ok => {
 
 /* ===== 問答模式：一個人用手機看答案，其他人問他問題 ===== */
 const PHONE_KEY = "zhuyin-phone-url";
-let cList = [], cIdx = 0, cRevealed = false, cQRHidden = false;
+let cList = [], cIdx = 0, cRevealed = false, cPanelOpen = true;
 function phoneBase() {
   let u = ""; try { u = localStorage.getItem(PHONE_KEY) || ""; } catch {}
   if (u) return u.split("#")[0];
@@ -2160,15 +2168,15 @@ function cBuild() {
 }
 function cRender() {
   const q = cList[cIdx]; if (!q) return;
-  cRevealed = false; cQRHidden = false;
+  cRevealed = false;
   $("cProg").textContent = `第 ${cIdx + 1} / ${cList.length} 題`;
   $("cInput").value = ""; setCMsg(""); $("cAnsBox").hidden = true;
   $("cRevealBtn").disabled = false;
   cDrawTiles();
-  drawQR($("cQR"), answerURL(q));
+  cNetOpen();   // 第一次進問答模式才開房間、畫 QR code（QR code 之後都不用換）
   $("cCodeRow").hidden = !sharedBank(q);
   if (sharedBank(q)) $("cCode").textContent = codeOf(q);
-  cSyncQR();
+  cSyncPanel(); cPush();
 }
 function cDrawTiles() {
   const q = cList[cIdx], box = $("cTiles"); box.innerHTML = "";
@@ -2202,15 +2210,50 @@ function cCheck() {
     $("cInput").select();
   }
 }
-function cSyncQR() {
-  $("cQR").classList.toggle("covered", cQRHidden);
-  $("cHideQR").textContent = cQRHidden ? "👀 顯示 QR code" : "🙈 遮住 QR code";
+// QR code 面板：手機連上後自動收起，按 Q 或「顯示 QR code」可以再打開（例如換人拿手機）
+function cSyncPanel() { $("cPanel").hidden = !cPanelOpen; $("cPhoneRow").hidden = cPanelOpen; }
+function cTogglePanel() { cPanelOpen = !cPanelOpen; cSyncPanel(); }
+
+/* ===== 手機自動同步：掃一次 QR code，之後換題手機自動更新 =====
+   連線用 net.js（和一叫高下同一套）：透過免費的公共轉送站傳訊息，內容用 QR code 裡的鑰匙加密。
+   房間存在這個分頁，重新整理後手機不用再掃。轉送站連不上時，仍可用代碼。 */
+const CN = { link: null, room: "", key: "", phones: {} };
+const cQRUrl = () => phoneBase() + "#s-" + CN.room + "." + CN.key;
+const cOnline = () => Object.values(CN.phones).filter(t => Date.now() - t < 25000).length;
+async function cNetOpen() {
+  if (CN.room) return;
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem("zhuyin-dash-room") || "null"); } catch {}
+  CN.room = saved ? saved.room : rid(10); CN.key = saved ? saved.key : newKey();
+  try { sessionStorage.setItem("zhuyin-dash-room", JSON.stringify({ room: CN.room, key: CN.key })); } catch {}
+  drawQR($("cQR"), cQRUrl());
+  try { CN.link = await openRoom(CN.room, CN.key, "host", cNetMsg, cNetDraw); }
+  catch { $("cNet").textContent = "這台電腦沒辦法自動同步，請改用代碼"; return; }
+  setInterval(() => { cPush(); cNetDraw(); }, 4000);   // 定時再送一次，手機斷線回來也會更新
+  cNetDraw();
+}
+// 手機每隔幾秒會說一聲「hi」，第一次聽到就收起面板，並把目前的題目送過去
+function cNetMsg(m) {
+  if (m.t !== "hi" || typeof m.cid !== "string") return;
+  const isNew = !CN.phones[m.cid] || Date.now() - CN.phones[m.cid] > 25000;
+  CN.phones[m.cid] = Date.now();
+  if (isNew) { SND.play("point"); cPanelOpen = false; cSyncPanel(); }
+  cPush(); cNetDraw();
+}
+function cNetDraw() {
+  const on = cOnline(), n = CN.link ? CN.link.online() : 0;
+  $("cNet").textContent = !CN.link ? "連線中…" : !n ? "轉送站連線中…（連不上就用代碼）" : on ? `📱 ${on} 支手機已連線` : "✅ 可以掃了";
+  $("cPhoneTxt").textContent = on ? `📱 ${on} 支手機已連線，換題會自動更新` : "📱 手機斷線了，請重新掃 QR code";
+}
+function cPush() {
+  const q = cList[cIdx];
+  if (!CN.link || !q || !cOnline()) return;
+  CN.link.send({ t: "q", n: cIdx + 1, a: q.chars.join(""), z: q.syl.join(" "), m: q.meaning || "" });
 }
 function cKey(e) {
   if (e.key === "Enter") { e.preventDefault(); cReveal(); }
   else if (e.key === "ArrowRight") cGo(1);
   else if (e.key === "ArrowLeft") cGo(-1);
-  else if (e.code === "KeyQ") { cQRHidden = !cQRHidden; cSyncQR(); }
+  else if (e.code === "KeyQ") cTogglePanel();
 }
 // 把網址畫成 QR code（深咖啡色、白底，四周留白讓手機好掃）
 function drawQR(box, text) {
@@ -2232,7 +2275,8 @@ $("cRevealBtn").onclick = () => cReveal();
 $("cNext").onclick = () => cGo(1);
 $("cPrev").onclick = () => cGo(-1);
 $("cShowIni").onchange = cDrawTiles;
-$("cHideQR").onclick = () => { cQRHidden = !cQRHidden; cSyncQR(); };
+$("cHideQR").onclick = cTogglePanel;
+$("cShowPanel").onclick = cTogglePanel;
 {
   let u = ""; try { u = localStorage.getItem(PHONE_KEY) || ""; } catch {}
   $("phoneUrl").value = u;
@@ -2241,13 +2285,15 @@ $("phoneSave").onclick = () => {
   const u = $("phoneUrl").value.trim();
   try { u ? localStorage.setItem(PHONE_KEY, u) : localStorage.removeItem(PHONE_KEY); } catch {}
   showMsg(u ? "已儲存手機網址" : "改回自動判斷手機網址");
-  if (!$("gameC").hidden) cRender();
+  if (CN.room) drawQR($("cQR"), cQRUrl());
 };
 
 /* ===== 手機答案卡：掃 QR code 或輸入代碼後顯示 ===== */
-function showAnswerCard(ans, zy, mean) {
-  const box = $("aTiles"); box.innerHTML = ""; box.classList.remove("blurred"); $("aMean").classList.remove("blurred");
-  $("aErr").textContent = ""; $("aHide").textContent = "🙈 蓋住答案"; $("aHide").hidden = !ans;
+// keepCover＝自動換題時，如果答案原本蓋著就繼續蓋著
+function showAnswerCard(ans, zy, mean, keepCover) {
+  const box = $("aTiles"); box.innerHTML = "";
+  if (!keepCover) { box.classList.remove("blurred"); $("aMean").classList.remove("blurred"); $("aHide").textContent = "🙈 蓋住答案"; }
+  $("aErr").textContent = ""; $("aHide").hidden = !ans;
   const syl = (zy || "").split(/\s+/);
   [...(ans || "")].forEach((ch, i) => {
     const t = document.createElement("div"); t.className = "tile revealed";
@@ -2274,7 +2320,30 @@ function handleHash() {
   try {
     if (h.startsWith("#a-")) { const [ans, zy, mean] = fromHex(h.slice(3)).split("|"); showAnswerCard(ans, zy, mean); }
     else if (h.startsWith("#k-")) lookupCode(h.slice(3));
+    else if (h.startsWith("#s-")) { const [r, k] = h.slice(3).split("."); startLive(r, k); }
   } catch { showAnswerCard("", "", ""); $("aErr").textContent = "這個 QR code 讀不出答案"; }
+}
+// 掃 QR code 進來：連上投影機的房間，老師換題時自動更新
+let live = null;
+async function startLive(room, key) {
+  if (live) return;
+  showAnswerCard("", "", "");
+  const st = $("aLive"), cid = rid(8); let last = "", got = false;
+  st.hidden = false; st.textContent = "連線中…";
+  const hi = () => { if (live && live.online()) live.send({ t: "hi", cid }); };
+  try {
+    live = await openRoom(room, key, "phone", m => {
+      if (m.t !== "q") return;
+      got = true; st.textContent = `✅ 已連線・第 ${m.n} 題，老師換題時會自動更新`;
+      if (m.n + m.a === last) return;
+      last = m.n + m.a;
+      showAnswerCard(m.a, m.z, m.m, true);
+      try { navigator.vibrate && navigator.vibrate(80); } catch {}
+    }, hi);
+  } catch { st.textContent = "這支手機沒辦法自動更新，請老師告訴你代碼，在下面輸入。"; return; }
+  setInterval(() => { if (live.online()) hi(); else live.wake(); }, 8000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { live.wake(); hi(); } });   // 手機螢幕重新打開時馬上重連
+  setTimeout(() => { if (!got) st.textContent = "還沒收到題目：請確認投影畫面在「問答模式」。一直沒有的話，請老師告訴你代碼，在下面輸入。"; }, 12000);
 }
 addEventListener("hashchange", handleHash);
 $("phoneBtn").onclick = () => { showAnswerCard("", "", ""); $("aCode").focus(); };
