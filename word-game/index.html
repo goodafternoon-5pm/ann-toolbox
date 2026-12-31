@@ -101,6 +101,7 @@ h1 small{font-size:.5em;margin-left:.3em}
 /* 平板作答 */
 #padBar{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:14px;font-size:22px}
 #padBar span{white-space:nowrap}
+@media (min-width:761px) and (max-width:1250px) and (min-height:501px){#ctrl:has(#padBar:not([hidden])){flex-wrap:wrap;justify-content:center}#padBar{flex:1 0 100%;order:2}}
 #board{position:absolute;inset:16px 0 0;z-index:8;background:#fff;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;padding:10px 12px}
 #bHead{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;font-size:clamp(20px,3.4vh,28px)}
 #bHead b{font-family:var(--kai);font-weight:400;font-size:clamp(40px,7.5vh,68px);line-height:1;color:var(--accent-pink);letter-spacing:.08em}
@@ -5898,7 +5899,7 @@ function next(){
 function begin(){
   used={};revealed=[];grouped=false;award=[];state='play';PAD.q=Date.now();PAD.rd=0;closeBoard();
   $('#cover').hidden=true;$('#ans').value='';
-  drawer(false);build();setTime(S.sec);say();refresh();try{audio()}catch(e){}snd.deal();
+  drawer(false);build();setTime(S.sec);say();refresh();layout();try{audio()}catch(e){}snd.deal();
 }
 function build(){
   $('#stage').querySelectorAll('.part,.slot').forEach(e=>e.remove());
