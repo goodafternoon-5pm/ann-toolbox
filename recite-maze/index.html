@@ -119,7 +119,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
     <label>標題<input type="text" id="eTitle" maxlength="30" autocomplete="off"></label>
     <label><span id="eLabel"></span><textarea id="eText" spellcheck="false"></textarea></label>
     <div class="row"><button class="btn dash" id="csvBtn">📂 匯入 CSV／文字檔</button><input type="file" id="csv" accept=".csv,.tsv,.txt,text/plain,text/csv" hidden><p>也可以從 Excel、Google 試算表複製後直接貼上</p></div>
-    <div class="row" id="lenRow"><span>每關最多</span><span class="row" id="lens"></span></div>
+    <div class="row" id="lenRow"><span id="lenName">每關最多</span><span class="row" id="lens"></span></div>
     <div class="row"><span>難度</span><span class="row" id="eDiffs"></span></div>
     <div id="check" aria-live="polite"></div>
     <div class="row"><button class="btn" id="tryBtn">▶ 試玩</button><button class="btn on" id="saveBtn">💾 存到我的題庫</button><button class="btn" id="qrBtn">🔗 自由練習 QR</button><button class="btn main" id="asBtn">📮 派任務</button></div>
@@ -176,6 +176,7 @@ const DIFF=['簡單','普通','困難'];
 const GREENS=['#C9EFC4','#7FCF94','#A9E0A6','#66BF8A','#DDF3B4','#93D6B4']; // 英文單字完成後的綠色，依序輪流
 const PARA=64;                     // 「整段」模式：一段放一關，超過這個字數才分開
 const LENS=[15,20,28,PARA];       // 課文每關字數選項
+const DRAW=5;                      // 英文單字「隨機抽」每次抽幾個（題庫的 m 等於這個數字就是隨機抽）
 const WORD_LETTERS=18;            // 英文單字每關大約幾個字母
 const QR_MAX=900;                 // 一張 QR Code 最多放幾個字元
 const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（換行代表分段，標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
@@ -184,6 +185,8 @@ const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（換�
 
 /* ===== 內建題庫：放在同資料夾的 bank.js ===== */
 const BANK=(window.MAZE_BANK||[]).map(b=>({m:PARA,...b}));
+{const k=BANK.findIndex(b=>b.g==='k'); // 單字王最前面加一張「全部 400 字」
+ if(k>=0)BANK.splice(k,0,{g:'k',t:'word',m:DRAW,n:'單字王 全部',s:'400 字裡隨機抽',c:BANK.filter(b=>b.g==='k').map(b=>b.c).join('\n')})}
 
 /* ===== 形近字、同音字表：同一組的字會互相當干擾，可以自己往後加（用空白隔開） ===== */
 const ALIKE='己已巳 人入八 大太犬天夫 木本末未禾 日目白旦曰 月用肉 土士王玉主 刀力刃 千干午牛 田由甲申 石右古 名各多 今令含 末未味 問間聞開關 明朋萌 晴睛清情請靜 青清蜻 跑抱泡飽炮袍 喝渴歇揭 像象向 在再 坐座 做作 的得地 他她它地池 你妳您 那哪 裡理里裏埋 遠園圓院員 近進盡 很恨狠根跟眼 更便使史 找我 思恩想相 忘望忙 頭頸項頂順須 低底抵 床庄麻 光先兄 疑凝擬 霜雪露霧雷電雲雨 前剪箭 舉與興 故敬做 鄉卿郎 春眷看着 眠眼 覺學攪 曉燒澆繞 處虎虛 啼蹄締帝 鳥烏島鳴 夜液衣 風鳳飛 聲聳磬 花化華話 落洛絡路露 知和如 少小沙 依衣伊 山出仙 盡畫書晝 黃橫廣 河何可哥 海每梅悔 流硫梳 欲浴裕 窮躬窗 里量 層曾增贈 樓摟數 紅江工功 豆逗頭 生星姓 南楠喃 國圖圍固 來萊夾 發登 幾機譏 枝技肢 願原源 君群 采彩菜採 此些 物勿吻 最撮 鋤助組 當堂常掌 汗汁汙 滴摘適敵 下卡不 誰推堆准難雖 盤般船 中忠鐘種 粒拉立 皆階楷 辛幸宰 苦若古 絕絡紀 徑經輕莖 蹤縱 滅威 孤狐抓 舟丹 翁公 獨濁燭 釣鈎鉤 寒塞賽 兩雨 個固 鸝麗 翠悴 柳抑仰 行街往 鷺鸕 窗窩 嶺領鄰 秋愁 泊怕拍柏帕伯 東凍柬 吳誤娛 萬邁 滿瞞 楓飄 漁魚 火灰 對封 姑估沽 蘇酥 城成誠 外列 寺時詩持待等 半伴 到倒 客容 朝潮嘲 辭亂 帝蒂 間簡 陵凌稜 還環 岸崖 猿猴 住往注柱 過遇 重童 孩該刻核 點店站 吃汽氣 說悅脫稅 讀賣續買 書畫 字子孔 老考孝者 師帥 校較效交郊 友有 家豕象 門們 心必 手毛 直真具 常嘗 快塊決缺 慢漫 長張帳脹 短矮 高亭 美羊差 愛受 拿拾 放方訪防房 收改攻 打扣 把爸吧爬 拔拋 提題 換喚 掉悼 接按 推拉 撞懂 草早 樹村材 葉菜 林森 果課裸棵 根銀 河湖 湖胡糊 波破披坡 浪狼 洋詳祥 渡度 深探 淺錢 燈登 照昭 熱熟勢 冷泠 暖緩 晚免勉 晨農 昨作 今令 年午 歲威 笑哭 歌歡 唱倡 聽廳德 喜善 怒努 怕伯 傷像 病疼 身射 跳挑桃逃 走起 步涉 坐座 站店 睡垂 醒星 飯飲館 茶荼 糖搪 包句 鞋靴 衣依 帽冒 布市 紅紙 藍籃 綠錄緣 色巴 白百 黑墨 又叉 也他 就鳩 才材 都部 只識 還遠 因困回 為偽 所近 以似 如奴 但坦 而面 且目 從徒 被披 讓嚷 給哈 比此 太大 正止 非韭 再冉 全金 每海 各名 另別 自目 己已 它宅 這道 什計 怎作 麼磨 呢泥 嗎媽馬罵 啊阿 吧把 辯辨瓣 辦辨 戴載栽 即既 燥躁操 冒昌 徽微 候侯 析拆折 拔撥 密蜜 練鍊 記紀計 事是 到道 功工 公共';
@@ -234,6 +237,7 @@ function parseWord(line){
   const en=cells.find(c=>/^[A-Za-z][A-Za-z'’ .\-()]*$/.test(c));if(!en)return null;
   return{en:en.trim(),zh:cells.find(c=>c&&c!==en&&/[^\x00-\x7f]/.test(c))||'',raw:line,letters:en.match(/[A-Za-z]/g)};
 }
+const isDraw=s=>s.t==='word'&&s.m===DRAW;
 function makeLevels(set){
   if(set.t==='text')return textLevels(set.c,set.m||28);
   const lines=set.c.replace(/\r/g,'').split('\n').filter(l=>l.trim());
@@ -241,6 +245,8 @@ function makeLevels(set){
     tokens=en.trim().split(/\s+/).map(w=>w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'')).filter(Boolean);
     return{tokens,full:en.trim()+(zh?'\n'+zh:''),zh,raw:l}}).filter(l=>l.tokens.length>1);
   const ws=lines.map(parseWord).filter(w=>w&&w.letters),out=[];let n=99;
+  if(isDraw(set)&&ws.length>1)out.push(shuffle(ws).slice(0,DRAW)); // 隨機抽：每次開始都重新抽，走成一關
+  else
   for(const w of ws){if(n+w.letters.length>WORD_LETTERS){out.push([]);n=0}out.at(-1).push(w);n+=w.letters.length}
   return out.map(g=>({tokens:g.flatMap(w=>w.letters),words:g,full:g.map(w=>w.en+'　'+w.zh).join('\n'),raw:g.map(w=>w.raw).join('\n')})).filter(l=>l.tokens.length>1);
 }
@@ -369,8 +375,8 @@ function win(){
   setTimeout(()=>{if($('game').hidden||lv!==at||playing)return;
     popup(`<div class="stars" aria-label="${st} 顆星">${'★'.repeat(st)}<span style="color:#fff">${'★'.repeat(3-st)}</span></div><h2>${last?'全部過關！':'過關！'}</h2>
     <div class="full">${esc(levels[lv].full)}</div><div>⏱ ${Math.floor(secs/60)} 分 ${secs%60} 秒　❌ ${errs} 次　💡 ${hints} 次</div>
-    ${task?'<div id="sent" aria-live="polite"></div>':''}<div class="row"><button class="btn" id="again">🔄 再走一次</button>${last?'<button class="btn main" id="done">🏠 完成</button>':'<button class="btn main" id="nx">下一關 ➡</button>'}</div>`,
-    {again:()=>startLevel(lv),...(last?{done:quit}:{nx:()=>startLevel(lv+1)})});sentNote()},650);
+    ${task?'<div id="sent" aria-live="polite"></div>':''}<div class="row"><button class="btn" id="again">🔄 再走一次</button>${last?(isDraw(set)?`<button class="btn on" id="draw">🎲 再抽 ${DRAW} 個</button>`:'')+'<button class="btn main" id="done">🏠 完成</button>':'<button class="btn main" id="nx">下一關 ➡</button>'}</div>`,
+    {again:()=>startLevel(lv),...(last?{done:quit,...(isDraw(set)?{draw:()=>play(set,diff)}:{})}:{nx:()=>startLevel(lv+1)})});sentNote()},650);
 }
 function quit(){playing=false;closePop();if(task)openTask();else if(fromEdit){fromEdit=false;show('edit')}else{home()}}
 $('hint').onclick=()=>{
@@ -431,13 +437,16 @@ function openEdit(s,i=-1){
 function drawEdit(){
   const T=TYPES[E.t];
   seg('types',Object.entries(TYPES).map(([k,v])=>[k,v.name]),E.t,v=>{E.t=v;drawEdit()});
-  seg('lens',LENS.map(n=>[n,n===PARA?'整段（最多 '+n+' 字）':n+' 字']),E.m||28,v=>{E.m=+v;drawEdit()});
+  if(E.t==='text'?!LENS.includes(E.m):E.m!==DRAW)E.m=PARA;
+  $('lenName').textContent=E.t==='word'?'每次練習':'每關最多';
+  seg('lens',E.t==='word'?[[PARA,'全部單字'],[DRAW,`🎲 隨機抽 ${DRAW} 個`]]:LENS.map(n=>[n,n===PARA?'整段（最多 '+n+' 字）':n+' 字']),E.m,v=>{E.m=+v;drawEdit()});
   seg('eDiffs',DIFF.map((d,i)=>[i,d]),E.d??1,v=>{E.d=+v;drawEdit()});
-  $('lenRow').hidden=E.t!=='text';$('eLabel').textContent=T.label;$('eText').placeholder=T.ph;
+  $('lenRow').hidden=E.t==='sent';$('eLabel').textContent=T.label;$('eText').placeholder=T.ph;
   E.n=$('eTitle').value.trim();E.c=$('eText').value;
   const ls=makeLevels(E),ns=ls.map(l=>l.tokens.length),c=$('check');
   let msg=ls.length?`✅ 會產生 ${ls.length} 關，每關 ${Math.min(...ns)===Math.max(...ns)?ns[0]:Math.min(...ns)+'～'+Math.max(...ns)} ${T.unit}`:E.c.trim()?'⚠️ 讀不到題目，請看看題型有沒有選對':'還沒有內容';
-  if(E.t==='word'&&ls.length){const skip=E.c.split('\n').filter(l=>l.trim()&&!parseWord(l));if(skip.length)msg+=`，有 ${skip.length} 行讀不到英文，已跳過`;const nz=ls.flatMap(l=>l.words).filter(w=>!w.zh);if(nz.length)msg+=`；${nz.length} 個單字沒有中文：${nz.slice(0,3).map(w=>w.en).join('、')}`}
+  if(isDraw(E)&&ls.length)msg=`✅ 每次從 ${E.c.split('\n').filter(l=>parseWord(l)).length} 個單字裡隨機抽 ${ls[0].words.length} 個，走成 1 關`;
+  if(E.t==='word'&&ls.length){const skip=E.c.split('\n').filter(l=>l.trim()&&!parseWord(l));if(skip.length)msg+=`，有 ${skip.length} 行讀不到英文，已跳過`;const nz=E.c.split('\n').map(parseWord).filter(Boolean).filter(w=>!w.zh);if(nz.length)msg+=`；${nz.length} 個單字沒有中文：${nz.slice(0,3).map(w=>w.en).join('、')}`}
   c.textContent=msg;c.classList.toggle('no',!ls.length);
   ['tryBtn','saveBtn','qrBtn','asBtn'].forEach(b=>$(b).disabled=!ls.length);
   if(eIdx<0)store('rm-draft',E); // 沒存也不會不見
@@ -447,7 +456,7 @@ $('eText').oninput=$('eTitle').oninput=drawEdit;
 // 把內建題庫帶進來，可以修改、派任務
 $('pickBtn').onclick=()=>{
   popup(`<h2>選一份題庫</h2><select id="pk" aria-label="內建題庫">${TABS.filter(t=>t[0]!=='mine').map(([g,n])=>`<optgroup label="${n}">${BANK.map((b,i)=>b.g===g?`<option value="${i}">${esc(b.n)}・${esc(b.s)}</option>`:'').join('')}</optgroup>`).join('')}</select><div>會取代目前輸入的內容。</div><div class="row"><button class="btn" id="no">取消</button><button class="btn main" id="ok">帶入</button></div>`,
-  {no:closePop,ok(){const b=BANK[$('pk').value];E.t=b.t;E.m=PARA;$('eTitle').value=b.n;$('eText').value=b.c;closePop();drawEdit()}})};
+  {no:closePop,ok(){const b=BANK[$('pk').value];E.t=b.t;E.m=b.m;$('eTitle').value=b.n;$('eText').value=b.c;closePop();drawEdit()}})};
 $('newBtn').onclick=()=>openEdit();$('eBack').onclick=home;
 $('tryBtn').onclick=()=>{fromEdit=true;play(cur(),E.d??1)};
 $('saveBtn').onclick=()=>{
@@ -480,10 +489,12 @@ function decode(h){
 }
 const base=()=>/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?location.origin+location.pathname:SITE;
 function links(s){
+  const b=BANK.find(b=>b.n===s.n&&b.c===s.c&&b.t===s.t);
+  if(b)return[base()+`#b=${s.d??1}/${s.m||28}/${encodeURIComponent(b.n)}`];
   const url=x=>base()+'#q='+encode(x);
   if(url(s).length<=QR_MAX)return[url(s)];
   const j=s.t==='text'?'':'\n',groups=[];
-  for(const l of makeLevels(s)){const g=groups.at(-1);if(g&&url({...s,n:s.n+' 10',c:g+j+l.raw}).length<=QR_MAX)groups[groups.length-1]+=j+l.raw;else groups.push(l.raw)}
+  for(const l of makeLevels(isDraw(s)?{...s,m:PARA}:s)){const g=groups.at(-1);if(g&&url({...s,n:s.n+' 10',c:g+j+l.raw}).length<=QR_MAX)groups[groups.length-1]+=j+l.raw;else groups.push(l.raw)}
   return groups.map((c,i)=>url({...s,n:s.n+(groups.length>1?' '+(i+1):''),c}));
 }
 let qrLib;
@@ -594,6 +605,8 @@ setInterval(()=>{if(view&&!$('tasks').hidden&&!document.hidden)report()},10000);
 function boot(){
   const h=location.hash,tm=h.match(/^#t=([\w-]{20,})\/(\w+)$/);task=null;closePop();home();
   if(tm){task={api:tm[1],id:tm[2]};openTask();return}
+  const bk=h.match(/^#b=([0-2])\/(\d+)\/(.+)$/);
+  if(bk){let b;try{b=BANK.find(b=>b.n===decodeURIComponent(bk[3]))}catch{}if(b){play({...b,m:+bk[2]},+bk[1]);return}}
   if(h.startsWith('#q='))try{const s=decode(h.slice(3));if(!makeLevels(s).length)throw 0;play(s,s.d)}catch{popup('<h2>這個連結不完整</h2><div>請老師重新給一次 QR Code 或連結。</div><div class="row"><button class="btn main" id="ok">回首頁</button></div>',{ok:closePop})}
 }
 addEventListener('hashchange',boot);boot();
