@@ -163,6 +163,9 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 @media (max-width:480px){.wide,#modeRule{display:none}}
 /* 玩法變多了：矮的畫面排成兩列小按鈕，才放得下學生名單 */
 @media (max-height:480px){#modes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#modes button{font-size:15px;padding:4px 2px;min-height:40px;white-space:nowrap}}
+/* 玩法縮圖 */
+#thumb{position:fixed;z-index:6;width:min(336px,80vw);padding:8px;background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:0 6px 0 var(--ink);text-align:center;pointer-events:none}
+#thumb img{display:block;width:100%;aspect-ratio:8/5;object-fit:cover;border-radius:10px}#thumb b{display:block;margin-top:4px}
 
 /* 砸雪球 */
 #vArcade:has(.snow){touch-action:none;user-select:none;-webkit-user-select:none;gap:8px;max-width:none}
@@ -380,6 +383,8 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
   <div class="grid grow" id="hList"></div>
   <div class="bar"><button class="main" id="start" disabled>開始遊戲</button><button class="dash" data-close>關閉遊戲室</button><span class="soft wide">點兩下學生可以請他離開</span></div>
 </div>
+
+<div id="thumb" hidden><img alt=""><b></b></div>
 
 <!-- 老師：在遊戲室裡改題庫 -->
 <div class="view" id="vBank" hidden>
@@ -5705,11 +5710,12 @@ function hostDraw() {
       d.classList.add("sure"); setTimeout(() => d.classList.remove("sure"), 3000);
     });
   } else if (meta.state === "play") {
-    view("vRank");
+    view("vRank"); $("thumb").hidden = true;
     const g = meta.game, box = $("rank"); box.textContent = "";
     $("boss").hidden = g !== "boss"; const up = g === "climb" || g === "stairs"; $("hill").hidden = !up; box.hidden = up;
     if (up) { $("arcHost").hidden = true; hill(); return hostTick(); }
     const own = ARCADE[g] && ARCADE[g].host; $("arcHost").hidden = !own;
+    if (own && arcKey !== code + "_" + meta.round + g) { arcKey = code + "_" + meta.round + g; const o = $("arcHost"); o.replaceWith(o.cloneNode(false)); } // 每場換一個乾淨的畫面，上一款遊戲收拾得慢也不會擦掉新的
     if (own) { box.hidden = true; own.call(ARCADE[g], $("arcHost")); return hostTick(); }
     if (g === "boss") bossDraw();
     byScore().forEach(([id, p]) => {
@@ -5732,10 +5738,29 @@ function hostTick() {
 // 選玩法；也可以在兩場之間換
 // 老師的開關：互動道具沒設定算關，同學互丟沒設定算開
 const optOn = k => { const v = (meta.opt || {})[k]; return k === "pvp" ? v !== 0 : !!v; };
+// 縮圖：滑鼠移到玩法上就出現；平板沒有滑鼠，點選玩法時出現 3 秒。圖片在 thumbs/玩法代號.jpg，還沒有圖的玩法不顯示
+let thumbT = 0;
+function thumbFor(b, k) {
+  const t = $("thumb"), img = t.querySelector("img"), hide = () => { clearTimeout(thumbT); t.hidden = true; delete t.dataset.k; };
+  const show = () => {
+    clearTimeout(thumbT); t.dataset.k = k; t.hidden = true;
+    img.onload = () => {
+      if (t.dataset.k !== k || !shown("vHost")) return;
+      t.hidden = false; t.querySelector("b").textContent = b.textContent;
+      // 放在按鈕下面；下面放不下就放上面，左右不超出畫面
+      const r = b.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight, y = r.bottom + 12 + h <= innerHeight - 8 ? r.bottom + 12 : Math.max(8, r.top - h - 12);
+      t.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px"; t.style.top = y + "px";
+    };
+    img.src = "thumbs/" + k + ".jpg";
+  };
+  b.addEventListener("pointerenter", e => e.pointerType === "mouse" && show()); b.addEventListener("pointerleave", e => e.pointerType === "mouse" && hide());
+  b.addEventListener("focus", () => b.matches(":focus-visible") && show()); b.addEventListener("blur", hide);
+  b.addEventListener("click", e => { if (e.pointerType === "mouse" || !e.pointerType) return; show(); thumbT = setTimeout(hide, 3000); });
+}
 function modesDraw() {
   const box = $("modes");
   if (!box.children.length) {
-    for (const k in Modes.LIST) { const b = el(box, "button", "", Modes.LIST[k].icon + " " + Modes.LIST[k].name); b.dataset.k = k; b.onclick = () => { store.set("mode", k); room("meta/game").set(k).catch(console.error); }; }
+    for (const k in Modes.LIST) { const b = el(box, "button", "", Modes.LIST[k].icon + " " + Modes.LIST[k].name); b.dataset.k = k; thumbFor(b, k); b.onclick = () => { store.set("mode", k); room("meta/game").set(k).catch(console.error); }; }
     el(box, "button", "dash").onclick = () => { const k = meta.game === "snow" ? "pvp" : "items"; room("meta/opt/" + k).set(optOn(k) ? 0 : 1).catch(console.error); };
   }
   [...box.children].forEach(b => b.dataset.k ? b.setAttribute("aria-pressed", b.dataset.k === meta.game) : (b.hidden = meta.game !== "shop" && meta.game !== "snow", b.textContent = meta.game === "snow" ? "同學互丟：" + (optOn("pvp") ? "開" : "關，只丟雪人") : "互動道具：" + (optOn("items") ? "開" : "關")));
@@ -5823,7 +5848,7 @@ function hill() {
 }
 // 頒獎台：第三名、第二名、第一名依序出現；同名次站在同一層
 const MEDAL = ["🥇", "🥈", "🥉"];
-let pod = "";
+let pod = "", arcKey = "";
 function podium() {
   const win = byScore().filter(([id, p]) => p.score > 0 && rankOf(id) <= 3), boss = meta.game === "boss";
   const sig = JSON.stringify([code, meta.round, win.map(([id, p]) => [id, p.score])]);
