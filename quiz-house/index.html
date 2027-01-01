@@ -4526,8 +4526,10 @@ ARCADE.mole = (() => {
     shape(g, "#8FC7F0", () => g.roundRect(x - s * 0.45, y - s * 0.04, s * 0.9, s * 0.09, s * 0.04));
   }
   function star(g, x, y, r, fill = "#fff") { shape(g, fill, () => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); }, 2); }
-  function hammer(g, x, y, s, k, gold) {
-    g.save(); g.translate(x + s * 0.62, y); g.rotate(slowDown ? 0 : (1 - k) * 0.9);
+  // 自己的角色拿著槌子；flip 是從左邊敲（最右邊的洞才不會超出畫面）
+  function hammer(g, x, y, s, k, gold, flip, face) {
+    const d = flip ? -1 : 1; g.font = s * 0.42 + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink; g.fillText(face, x + d * s * 0.86, y + s * 0.12);
+    g.save(); g.translate(x + d * s * 0.62, y); g.scale(d, 1); g.rotate(slowDown ? 0 : (1 - k) * 0.9);
     shape(g, "#D9A877", () => g.roundRect(-s * 0.35, -s * 0.05, s * 0.5, s * 0.1, 4));
     shape(g, gold ? "#F9D86B" : "#F08CA8", () => g.roundRect(-s * 0.62, -s * 0.22, s * 0.28, s * 0.44, 8));
     g.restore();
@@ -4584,7 +4586,7 @@ ARCADE.mole = (() => {
   }
   function frame(s, now) {
     const dt = Math.min(0.1, (now - s.last) / 1000), W = s.c.clientWidth, H = s.c.clientHeight; s.last = now;
-    if (s.busy || !W || !H || !meta) return;
+    if (s.busy || !W || !H || !meta || !players[uid]) return;
     const r = Math.min(2, devicePixelRatio || 1), { g, w } = s;
     if (s.W !== W || s.H !== H || s.r !== r) { Object.assign(s, { W, H, r }); s.c.width = W * r; s.c.height = H * r; }
     // 越接近結束，地鼠越快
@@ -4614,7 +4616,7 @@ ARCADE.mole = (() => {
         label(g, String(KEYS[i]), x - l.cw * 0.5 + 24, y, clamp(z * 0.16, 14, 24), "#fff", 60);
       }
     });
-    if (s.swing && w.t - s.swing.at < 0.2) { const [x, y] = l.at(s.swing.i); hammer(g, x, y - z * 0.6, z, clamp((w.t - s.swing.at) / 0.07, 0, 1), s.swing.gold); }
+    if (s.swing && w.t - s.swing.at < 0.3) { const [x, y] = l.at(s.swing.i); hammer(g, x, y - z * 0.6, z, clamp((w.t - s.swing.at) / 0.07, 0, 1), s.swing.gold, s.swing.i % 3 === 2, ICONS[players[uid].icon]); }
     s.fx = s.fx.filter(f => w.t - f.at < 0.8);
     for (const f of s.fx) {
       const [x, y] = l.at(f.i), k = (w.t - f.at) / 0.8, good = f.kind === "hit";
@@ -4647,7 +4649,7 @@ ARCADE.mole = (() => {
   }
   function hud(s) {
     if (!meta || !players[uid] || s.busy) return; const h = s.hudE;
-    h.score.textContent = s.game.score + " 分"; h.n.textContent = "🔨 還能敲 " + Math.max(0, s.b.n) + " 下"; h.n.classList.toggle("few", s.b.n < 3);
+    h.score.textContent = ICONS[players[uid].icon] + " " + s.game.score + " 分"; h.n.textContent = "🔨 還能敲 " + Math.max(0, s.b.n) + " 下"; h.n.classList.toggle("few", s.b.n < 3);
     h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
   }
   return { start, pause, stop, layout, get me() { return me; } };
