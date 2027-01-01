@@ -114,6 +114,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 <section id="edit" hidden>
   <div class="top"><span class="tag">老師出題</span><button class="btn" id="eBack">🏠 回首頁</button></div>
   <div class="card">
+    <div class="row"><button class="btn dash" id="pickBtn">📚 從內建題庫帶入</button></div>
     <div class="row" id="types"></div>
     <label>標題<input type="text" id="eTitle" maxlength="30" autocomplete="off"></label>
     <label><span id="eLabel"></span><textarea id="eText" spellcheck="false"></textarea></label>
@@ -158,6 +159,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 </style>
 <div id="pop" hidden><div id="popCard" class="card" role="dialog" aria-modal="true"></div></div>
 
+<script src="bank.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -178,23 +180,8 @@ const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（標�
  word:{name:'英文單字',unit:'個字母',label:'一行一個：英文,中文',ph:'apple,蘋果\nbanana,香蕉\norange,柳橙'},
  sent:{name:'英文句子',unit:'個單字',label:'一行一句（要中文提示的話，後面加 | 再寫中文）',ph:'I like to read books. | 我喜歡看書。\nShe is my best friend. | 她是我最好的朋友。'}};
 
-/* ===== 內建題庫 t=題型 n=標題 s=說明 c=內容 ===== */
-const BANK=[
-{t:'text',n:'靜夜思',s:'李白',c:'床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。'},
-{t:'text',n:'春曉',s:'孟浩然',c:'春眠不覺曉，處處聞啼鳥。夜來風雨聲，花落知多少。'},
-{t:'text',n:'登鸛雀樓',s:'王之渙',c:'白日依山盡，黃河入海流。欲窮千里目，更上一層樓。'},
-{t:'text',n:'相思',s:'王維',c:'紅豆生南國，春來發幾枝。願君多采擷，此物最相思。'},
-{t:'text',n:'憫農',s:'李紳',c:'鋤禾日當午，汗滴禾下土。誰知盤中飧，粒粒皆辛苦。'},
-{t:'text',n:'江雪',s:'柳宗元',c:'千山鳥飛絕，萬徑人蹤滅。孤舟蓑笠翁，獨釣寒江雪。'},
-{t:'text',n:'絕句',s:'杜甫',c:'兩個黃鸝鳴翠柳，一行白鷺上青天。窗含西嶺千秋雪，門泊東吳萬里船。'},
-{t:'text',n:'楓橋夜泊',s:'張繼',c:'月落烏啼霜滿天，江楓漁火對愁眠。姑蘇城外寒山寺，夜半鐘聲到客船。'},
-{t:'text',n:'早發白帝城',s:'李白',c:'朝辭白帝彩雲間，千里江陵一日還。兩岸猿聲啼不住，輕舟已過萬重山。'},
-{t:'word',n:'動物',s:'8 個單字',c:'cat,貓\nrabbit,兔子\ntiger,老虎\nmonkey,猴子\nbird,鳥\nhorse,馬\nelephant,大象\nturtle,烏龜'},
-{t:'word',n:'水果',s:'7 個單字',c:'apple,蘋果\nbanana,香蕉\norange,柳橙\ngrape,葡萄\nlemon,檸檬\nmango,芒果\npeach,桃子'},
-{t:'word',n:'學校',s:'8 個單字',c:'teacher,老師\nstudent,學生\nschool,學校\nbook,書\npencil,鉛筆\neraser,橡皮擦\nruler,尺\ndesk,書桌'},
-{t:'word',n:'天氣',s:'6 個單字',c:'sunny,晴朗的\nrainy,下雨的\ncloudy,多雲的\nwindy,颳風的\nsnowy,下雪的\nstormy,暴風雨的'},
-{t:'sent',n:'日常生活',s:'5 個句子',c:'I get up at six every morning. | 我每天早上六點起床。\nWe go to school by bus. | 我們搭公車上學。\nMy mother is cooking in the kitchen. | 我媽媽正在廚房煮飯。\nHe plays basketball after school. | 他放學後打籃球。\nWhat do you want for dinner? | 你晚餐想吃什麼？'},
-{t:'sent',n:'介紹自己',s:'4 個句子',c:'I am ten years old. | 我十歲。\nI have a brother and two sisters. | 我有一個兄弟和兩個姊妹。\nMy favorite color is blue. | 我最喜歡的顏色是藍色。\nI want to be a teacher someday. | 我將來想當老師。'}];
+/* ===== 內建題庫：放在同資料夾的 bank.js ===== */
+const BANK=window.MAZE_BANK||[];
 
 /* ===== 形近字、同音字表：同一組的字會互相當干擾，可以自己往後加（用空白隔開） ===== */
 const ALIKE='己已巳 人入八 大太犬天夫 木本末未禾 日目白旦曰 月用肉 土士王玉主 刀力刃 千干午牛 田由甲申 石右古 名各多 今令含 末未味 問間聞開關 明朋萌 晴睛清情請靜 青清蜻 跑抱泡飽炮袍 喝渴歇揭 像象向 在再 坐座 做作 的得地 他她它地池 你妳您 那哪 裡理里裏埋 遠園圓院員 近進盡 很恨狠根跟眼 更便使史 找我 思恩想相 忘望忙 頭頸項頂順須 低底抵 床庄麻 光先兄 疑凝擬 霜雪露霧雷電雲雨 前剪箭 舉與興 故敬做 鄉卿郎 春眷看着 眠眼 覺學攪 曉燒澆繞 處虎虛 啼蹄締帝 鳥烏島鳴 夜液衣 風鳳飛 聲聳磬 花化華話 落洛絡路露 知和如 少小沙 依衣伊 山出仙 盡畫書晝 黃橫廣 河何可哥 海每梅悔 流硫梳 欲浴裕 窮躬窗 里量 層曾增贈 樓摟數 紅江工功 豆逗頭 生星姓 南楠喃 國圖圍固 來萊夾 發登 幾機譏 枝技肢 願原源 君群 采彩菜採 此些 物勿吻 最撮 鋤助組 當堂常掌 汗汁汙 滴摘適敵 下卡不 誰推堆准難雖 盤般船 中忠鐘種 粒拉立 皆階楷 辛幸宰 苦若古 絕絡紀 徑經輕莖 蹤縱 滅威 孤狐抓 舟丹 翁公 獨濁燭 釣鈎鉤 寒塞賽 兩雨 個固 鸝麗 翠悴 柳抑仰 行街往 鷺鸕 窗窩 嶺領鄰 秋愁 泊怕拍柏帕伯 東凍柬 吳誤娛 萬邁 滿瞞 楓飄 漁魚 火灰 對封 姑估沽 蘇酥 城成誠 外列 寺時詩持待等 半伴 到倒 客容 朝潮嘲 辭亂 帝蒂 間簡 陵凌稜 還環 岸崖 猿猴 住往注柱 過遇 重童 孩該刻核 點店站 吃汽氣 說悅脫稅 讀賣續買 書畫 字子孔 老考孝者 師帥 校較效交郊 友有 家豕象 門們 心必 手毛 直真具 常嘗 快塊決缺 慢漫 長張帳脹 短矮 高亭 美羊差 愛受 拿拾 放方訪防房 收改攻 打扣 把爸吧爬 拔拋 提題 換喚 掉悼 接按 推拉 撞懂 草早 樹村材 葉菜 林森 果課裸棵 根銀 河湖 湖胡糊 波破披坡 浪狼 洋詳祥 渡度 深探 淺錢 燈登 照昭 熱熟勢 冷泠 暖緩 晚免勉 晨農 昨作 今令 年午 歲威 笑哭 歌歡 唱倡 聽廳德 喜善 怒努 怕伯 傷像 病疼 身射 跳挑桃逃 走起 步涉 坐座 站店 睡垂 醒星 飯飲館 茶荼 糖搪 包句 鞋靴 衣依 帽冒 布市 紅紙 藍籃 綠錄緣 色巴 白百 黑墨 又叉 也他 就鳩 才材 都部 只識 還遠 因困回 為偽 所近 以似 如奴 但坦 而面 且目 從徒 被披 讓嚷 給哈 比此 太大 正止 非韭 再冉 全金 每海 各名 另別 自目 己已 它宅 這道 什計 怎作 麼磨 呢泥 嗎媽馬罵 啊阿 吧把 辯辨瓣 辦辨 戴載栽 即既 燥躁操 冒昌 徽微 候侯 析拆折 拔撥 密蜜 練鍊 記紀計 事是 到道 功工 公共';
@@ -393,15 +380,15 @@ new ResizeObserver(fit).observe($('box'));
  s.onpointerup=s.onpointercancel=s.onlostpointercapture=off;}
 
 /* ===== 首頁 ===== */
-let tab='text',mine=load('rm-sets',[]);
-const TABS=[['text','📖 古詩'],['word','🔤 英文單字'],['sent','💬 英文句子'],['mine','⭐ 我的題庫']];
+let tab='p',mine=load('rm-sets',[]);
+const TABS=[['p','📖 國小古詩文'],['j','📜 國中古文'],['k','👑 單字王400'],['w','🔤 主題單字'],['s','💬 英文句子'],['mine','⭐ 我的題庫']];
 const seg=(box,arr,cur,fn)=>{$(box).innerHTML=arr.map(([v,t])=>`<button class="btn ${v===cur?'on':''}" aria-pressed="${v===cur}" data-v="${v}">${t}</button>`).join('');$(box).onclick=e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v)}};
 function home(){
   show('home');
   seg('tabs',TABS,tab,v=>{tab=v;home()});
   seg('diffs',DIFF.map((d,i)=>[i,d]),diff,v=>{diff=+v;home()});
   const col=['blue','cream','mint','peach','aqua'];
-  $('list').innerHTML=tab!=='mine'?BANK.map((b,i)=>b.t===tab?`<button class="card set" style="background:var(--${col[i%5]})" data-i="${i}"><b>${esc(b.n)}</b><small>${esc(b.s)}</small></button>`:'').join('')
+  $('list').innerHTML=tab!=='mine'?BANK.map((b,i)=>b.g===tab?`<button class="card set" style="background:var(--${col[i%5]})" data-i="${i}"><b>${esc(b.n)}</b><small>${esc(b.s)}</small></button>`:'').join('')
    :mine.map((m,i)=>`<div class="mine"><button class="card set" style="background:var(--${col[i%5]})" data-m="${i}"><b>${esc(m.n)}</b><small>${TYPES[m.t].name}・${makeLevels(m).length} 關</small></button><div class="row"><button class="btn" data-e="${i}">✏️ 修改</button><button class="btn" data-q="${i}">🔗 QR</button><button class="btn dash" data-d="${i}" aria-label="刪除">🗑</button></div></div>`).join('')
    ||'<div class="card" id="empty">這裡還沒有題庫。按右上角「📝 老師出題」，貼上課文或單字就能開始。</div>';
 }
@@ -434,6 +421,10 @@ function drawEdit(){
 }
 const cur=()=>({...E,n:E.n||{text:'背課文',word:'背單字',sent:'背句子'}[E.t],d:E.d??1});
 $('eText').oninput=$('eTitle').oninput=drawEdit;
+// 把內建題庫帶進來，可以修改、派任務
+$('pickBtn').onclick=()=>{
+  popup(`<h2>選一份題庫</h2><select id="pk" aria-label="內建題庫">${TABS.filter(t=>t[0]!=='mine').map(([g,n])=>`<optgroup label="${n}">${BANK.map((b,i)=>b.g===g?`<option value="${i}">${esc(b.n)}・${esc(b.s)}</option>`:'').join('')}</optgroup>`).join('')}</select><div>會取代目前輸入的內容。</div><div class="row"><button class="btn" id="no">取消</button><button class="btn main" id="ok">帶入</button></div>`,
+  {no:closePop,ok(){const b=BANK[$('pk').value];E.t=b.t;$('eTitle').value=b.n;$('eText').value=b.c;closePop();drawEdit()}})};
 $('newBtn').onclick=()=>openEdit();$('eBack').onclick=home;
 $('tryBtn').onclick=()=>{fromEdit=true;play(cur(),E.d??1)};
 $('saveBtn').onclick=()=>{
