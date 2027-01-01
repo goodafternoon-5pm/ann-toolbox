@@ -3186,20 +3186,24 @@ function stairsUI(api) {
 }
 </script>
 <script>// ===== 砸雪球（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
-// 網路只傳「誰丟誰」和「有沒有丟中」；有沒有躲開，由被丟的人自己的裝置判斷，網路稍慢也公平。
-Modes.LIST.snow = { icon: "❄️", name: "砸雪球", rule: "丟雪人和同學，也要躲開雪球。雪球用完就答題，分數最高的人獲勝。", unit: " 分" };
+// 全班在同一張大地圖上走動。位置每秒傳幾次；有沒有躲開，由被丟的人自己的裝置判斷，網路稍慢也公平。
+Modes.LIST.snow = { icon: "❄️", name: "砸雪球", rule: "在雪地上跑來跑去，丟雪人和同學，也要躲開雪球。雪球用完就答題，分數最高的人獲勝。", unit: " 分" };
 const Snow = ARCADE.snow = (() => {
   const RULE = {
+    w: 2200, h: 1240,        // 地圖大小
     balls: 4,                // 丟幾顆就要答題；答對才補滿，答錯再出一題
     cool: 750,               // 兩次丟球最少隔多久（毫秒）
-    fly: 1200, flyMan: 650,  // 丟同學、丟雪人的飛行時間；同學有 1.2 秒可以躲
-    speed: 0.62,             // 每秒跑幾個畫面寬
-    hitR: 0.1, bigR: 0.17,   // 落點多近算丟中；大雪球範圍較大
+    range: 400,              // 最遠丟多遠
+    fly: 500, flyPer: 1.6,   // 飛行時間＝fly＋距離×flyPer（毫秒），被丟的人用這段時間躲
+    speed: 230,              // 每秒跑多遠
+    hitR: 62, bigR: 105,     // 落點多近算丟中；大雪球範圍較大
+    men: 7, manV: 0.1,       // 雪人幾個、走多快（最後一個是金雪人，跑得比較快）
+    manBack: 6000,           // 雪人被丟中後，多久再出現
     snowy: 1500, safe: 5000, // 被丟中後變雪人多久；多久內不會再被丟
     same: 4000,              // 同一個人要隔多久才能再丟他
     idle: 15000,             // 多久沒動作就進雪屋休息，不會被丟
-    ptMate: 2, ptMan: 1, ptGold: 3, ptDodge: 1, // 丟中同學、雪人、金雪人、躲開各得幾分
-    near: 12                 // 人很多時，每人畫面上最多出現幾位同學
+    send: 4,                 // 每秒最多傳幾次位置；超過 10 人會自動減少，省流量
+    ptMate: 2, ptMan: 1, ptGold: 3, ptDodge: 1 // 丟中同學、雪人、金雪人、躲開各得幾分
   };
   // 休息站的道具，金幣靠答題賺。max 最多能有幾個
   const SHOP = {
@@ -3210,40 +3214,49 @@ const Snow = ARCADE.snow = (() => {
     glove: { icon: "🧤", name: "快手套", cost: 30, max: 2, text: "丟得更快" }
   };
   const full = b => RULE.balls + (b.pack ? 1 : 0);
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const tint = id => css(colorOf(id).slice(4, -1));
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const pvp = () => (meta.opt || {}).pvp !== 0;
+  const S = 64; // 角色大小（地圖單位）
+
+  // ===== 地圖：同一場每個人的樹、起點、雪人路線都一樣，不用傳 =====
+  const rnd = (seed, i) => { let h = Math.imul(seed ^ Math.imul(i + 1, 374761393), 1274126177) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+  const seedNow = () => +code * 97 + meta.round;
+  let memo = { seed: 0, list: [] };
+  function trees() {
+    const seed = seedNow(); if (memo.seed === seed) return memo.list;
+    const list = [];
+    for (let i = 0; i < 200 && list.length < 26; i++) { const t = { x: 90 + rnd(seed, i * 3) * (RULE.w - 180), y: 110 + rnd(seed, i * 3 + 1) * (RULE.h - 200), r: 30 + rnd(seed, i * 3 + 2) * 14 }; if (list.every(o => far(o, t) > 190)) list.push(t); }
+    memo = { seed, list }; return list;
+  }
+  // 推出樹外面、留在地圖裡
+  function keep(p) {
+    for (const t of trees()) { const d = far(p, t), m = t.r + 20; if (d < m) { const k = d ? m / d : 1; p.x = d ? t.x + (p.x - t.x) * k : t.x + m; p.y = t.y + (p.y - t.y) * k; } }
+    p.x = clamp(p.x, 40, RULE.w - 40); p.y = clamp(p.y, 50, RULE.h - 50); return p;
+  }
+  const spawn = i => keep({ x: (0.12 + 0.76 * ((0.3 + i * 0.7549) % 1)) * RULE.w, y: (0.15 + 0.7 * ((i * 0.5698 + rnd(seedNow(), 999)) % 1)) * RULE.h });
+  // 雪人的位置由時間算出來，大家看到的都一樣；金雪人每 26 秒出現 12 秒
+  function man(i, ahead = 0) {
+    const t = (meta.endsAt - serverNow() - ahead) / 1000, q = seedNow(), gold = i === RULE.men - 1, v = RULE.manV * (gold ? 1.8 : 0.7 + rnd(q, 700 + i) * 0.6), a = rnd(q, 720 + i) * 6.3, b = rnd(q, 740 + i) * 6.3;
+    return { i, gold, x: RULE.w / 2 + (RULE.w / 2 - 90) * Math.sin(t * v + a), y: RULE.h / 2 + (RULE.h / 2 - 100) * Math.sin(t * v * 1.37 + b), on: !gold || ((t + a * 9) % 26 + 26) % 26 < 12 };
+  }
 
   // ===== 畫面 =====
   function canvas(box, draw) {
     box.textContent = "";
     const c = el(box, "canvas", "snowC"), g = c.getContext("2d"), v = { c, g, w: 0, h: 0, puffs: [] };
     let raf = 0, last = performance.now();
-    const flakes = Array.from({ length: calm ? 0 : 26 }, () => [Math.random(), Math.random(), 1.5 + Math.random() * 2.5]);
     const loop = t => {
       raf = requestAnimationFrame(loop);
       const w = box.clientWidth, h = box.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!w || !h) return;
       if (v.w !== w || v.h !== h || v.r !== r) { Object.assign(v, { w, h, r }); c.width = w * r; c.height = h * r; }
-      g.setTransform(r, 0, 0, r, 0, 0); ground(v);
-      const dt = Math.min(0.1, (t - last) / 1000); last = t; draw(v, dt, t);
-      g.fillStyle = "#fff";
-      for (const f of flakes) { f[1] = (f[1] + dt * f[2] * 0.02) % 1; g.beginPath(); g.arc((f[0] + Math.sin(t / 2000 + f[2] * 9) * 0.01) * w, f[1] * h, f[2], 0, 7); g.fill(); }
+      g.setTransform(r, 0, 0, r, 0, 0); const dt = Math.min(0.1, (t - last) / 1000); last = t; draw(v, dt, t);
     };
     raf = requestAnimationFrame(loop);
     v.stop = () => { cancelAnimationFrame(raf); box.textContent = ""; };
     return v;
-  }
-  function ground({ g, w, h }) {
-    g.fillStyle = "#C9DDF7"; g.fillRect(0, 0, w, h);
-    const s = Math.min(w / 9, h / 7);
-    for (let i = 0; i * s * 1.1 < w + s; i++) { // 後面一排樹
-      const x = i * s * 1.1, y = h * 0.13, k = s * (i % 2 ? 0.75 : 1);
-      g.fillStyle = "#A9D3C0"; g.beginPath(); g.moveTo(x - k * 0.45, y); g.lineTo(x, y - k); g.lineTo(x + k * 0.45, y); g.fill();
-    }
-    g.fillStyle = "#F4F9FF"; g.beginPath(); g.moveTo(0, h);
-    for (let x = 0; x <= w + 20; x += 20) g.lineTo(x, h * 0.12 + Math.sin(x / w * 7) * h * 0.012);
-    g.lineTo(w, h); g.fill();
   }
   const ink = "#5A4234";
   function text(g, t, x, y, s, color = ink) { g.font = "700 " + s + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(t, x, y); }
@@ -3255,31 +3268,37 @@ const Snow = ARCADE.snow = (() => {
     g.beginPath(); g.roundRect(x - w / 2, y - s * 0.65, w, s * 1.3, 7); g.fill(); g.stroke(); text(g, t, x, y + 1, s);
   }
   function ball(g, x, y, r, gold) { g.fillStyle = gold ? "#F9D86B" : "#fff"; g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); }
+  function disc(g, x, y, r, fill, line) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = ink; g.lineWidth = line; g.stroke(); } }
+  // 切換到地圖座標：cam 是畫面中央對到的地點，k 是放大倍率
+  function world(v, cam, k) { v.cam = cam; v.k = k; v.g.setTransform(v.r * k, 0, 0, v.r * k, v.r * (v.w / 2 - cam.x * k), v.r * (v.h / 2 - cam.y * k)); }
+  const flat = v => v.g.setTransform(v.r, 0, 0, v.r, 0, 0);
+  const toWorld = (v, x, y) => ({ x: (x - v.w / 2) / v.k + v.cam.x, y: (y - v.h / 2) / v.k + v.cam.y });
+  function ground(v) {
+    const { g } = v; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#A9D3C0"; g.fillRect(0, 0, v.c.width, v.c.height); g.restore();
+    g.fillStyle = "#F4F9FF"; g.strokeStyle = ink; g.lineWidth = 5; g.beginPath(); g.roundRect(0, 0, RULE.w, RULE.h, 60); g.fill(); g.stroke();
+    g.fillStyle = "#DCEBFB"; for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(60 + rnd(7, i) * (RULE.w - 120), 60 + rnd(8, i) * (RULE.h - 120), 30 + rnd(9, i) * 50, 9, 0, 0, 7); g.fill(); }
+  }
+  function tree(g, t) {
+    g.fillStyle = "#8A7260"; g.strokeStyle = ink; g.lineWidth = 3; g.fillRect(t.x - 7, t.y, 14, 20); g.strokeRect(t.x - 7, t.y, 14, 20);
+    g.fillStyle = "#8CC5A8"; for (const [dy, k] of [[6, 1.25], [-26, 0.95]]) { g.beginPath(); g.moveTo(t.x - t.r * k, t.y + dy); g.lineTo(t.x, t.y + dy - t.r * 1.7); g.lineTo(t.x + t.r * k, t.y + dy); g.closePath(); g.fill(); g.stroke(); }
+  }
+  function snowman(g, m, s) { if (m.gold) disc(g, m.x, m.y, s * 0.68, "#F9D86B", 3); text(g, "⛄", m.x, m.y, s); }
   // 一位同學：st 是 ""、snowy（被丟中）、quiz（在雪屋答題）、rest（休息）、off（離線）
-  function person(g, p, id, x, y, s, max, st, extra) {
+  function person(g, p, x, y, s, st) {
     g.globalAlpha = st === "off" ? 0.35 : 1;
     if (st === "quiz" || st === "rest") {
-      g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 3;
-      g.beginPath(); g.arc(x, y + s * 0.45, s * 0.75, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(x, y + s * 0.45, s * 0.75, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = "#8A7260"; g.beginPath(); g.arc(x, y + s * 0.45, s * 0.28, Math.PI, 0); g.fill();
       text(g, st === "quiz" ? "✏️" : "💤", x + s * 0.55, y - s * 0.35, s * 0.45);
     } else {
       text(g, st === "snowy" ? "⛄" : ICONS[p.icon], x, y, s);
-      if ((p.bag || {}).wall) { g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - s * 0.6, y + s * 0.2, s * 1.2, s * 0.36, 8); g.fill(); g.stroke(); }
+      if ((p.bag || {}).wall) { g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect(x - s * 0.6, y + s * 0.2, s * 1.2, s * 0.36, 8); g.fill(); g.stroke(); }
     }
-    label(g, p.name, x, y + s * 0.86, clamp(s * 0.34, 12, 24), tint(id), max, extra);
     g.globalAlpha = 1;
   }
+  // 名字另外畫在最上面，才不會被樹擋住；至少 12px
+  const nameOf = (g, p, id, x, y, s, tail, px) => { g.globalAlpha = p.on ? 1 : 0.35; label(g, p.name, x, y + s * 0.86, Math.max(s * 0.32, 12 / px), tint(id), 400, tail); g.globalAlpha = 1; };
   const state = p => { const b = p.bag || {}; return !p.on ? "off" : b.q === 1 ? "quiz" : b.q === 2 ? "rest" : (b.h || 0) + RULE.snowy > serverNow() ? "snowy" : ""; };
-  // 把 n 個人排進 w×h：回傳每個人的格子中心、字的大小
-  function cells(n, w, top, h) {
-    let best = null;
-    for (let c = 1; c <= n; c++) { const r = Math.ceil(n / c), cw = w / (c + 0.5), ch = h / r, s = Math.min(cw / 2.6, ch / 1.95, 84); if (!best || s > best.s) best = { c, cw, ch, s }; }
-    if (!best) return { at: () => [0, 0], s: 0, cw: 0 };
-    const { c, cw, ch, s } = best;
-    // 奇數排往右錯開半格，才不會整排對齊
-    return { s, cw, at: i => [cw * (i % c + 0.5 + (Math.floor(i / c) % 2) * 0.5), top + ch * (Math.floor(i / c) + 0.42)] };
-  }
   function puff(v, x, y, s, t) { v.puffs.push({ x, y, s, t, at: performance.now() }); }
   function puffs(v, now) {
     v.puffs = v.puffs.filter(p => now - p.at < 900);
@@ -3290,39 +3309,65 @@ const Snow = ARCADE.snow = (() => {
       v.g.globalAlpha = 1;
     }
   }
-  const arc = (a, b, k, lift) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(Math.PI * k) * lift];
+  const arc = (a, b, k, lift) => [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(Math.PI * k) * lift];
+  const flyMs = (a, b) => RULE.fly + far(a, b) * RULE.flyPer;
+  // 別人的位置一秒只來幾次，中間用滑動補上；順便估計他往哪裡跑
+  function follow(map, dt, now) {
+    for (const id in map) if (!players[id]) delete map[id];
+    byJoin().forEach(([id, p], i) => {
+      const b = p.bag || {}, to = b.y == null ? spawn(i) : b; let o = map[id];
+      if (!o || far(o, to) > 500) o = map[id] = { x: to.x, y: to.y, tx: to.x, ty: to.y, vx: 0, vy: 0, at: now };
+      if (o.tx !== to.x || o.ty !== to.y) { const s = Math.max(0.12, (now - o.at) / 1000), slow = s > 1.2; o.vx = slow ? 0 : (to.x - o.tx) / s; o.vy = slow ? 0 : (to.y - o.ty) / s; o.tx = to.x; o.ty = to.y; o.at = now; }
+      else if (now - o.at > 600) o.vx = o.vy = 0;
+      const k = 1 - Math.exp(-dt * 7); o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k;
+    });
+  }
+  // 雪球的落點和大小壓成一個數字傳出去
+  const pack = (x, y, big) => (Math.round(x) * 4096 + Math.round(y)) * 2 + big;
+  const unpack = n => ({ big: n % 2, x: Math.floor(n / 8192), y: Math.floor(n / 2) % 4096 });
+  // 看大家丟的雪球（只是畫出來）
+  function watch(s, mine) {
+    const fx = room("fx"), seen = new Set(), born = performance.now(), cb = q => q.forEach(c => {
+      if (seen.has(c.key)) return; seen.add(c.key);
+      const o = c.val(), from = s.pos[o.from]; if (!from || performance.now() - born < 500 || mine && (q.key === uid || o.from === uid)) return;
+      if (o.type === "snow") { const t = unpack(o.n), a = { x: from.x, y: from.y }; s.balls.push({ a, b: t, big: t.big, at: performance.now(), ms: flyMs(a, t) }); }
+      else if (o.type === "hit" || o.type === "dodge") puff(s.v, from.x, from.y, S, o.type === "hit" ? "中！" : "躲開！");
+    });
+    fx.on("child_added", cb); fx.on("child_changed", cb); return () => { fx.off("child_added", cb); fx.off("child_changed", cb); };
+  }
+  function balls(s, g, now) { s.balls = s.balls.filter(o => { const k = (now - o.at) / o.ms; if (k >= 1) return false; ball(g, ...arc(o.a, o.b, k, 90), o.big ? 20 : 13); return true; }); }
 
   // ===== 學生 =====
   let me = null;
   function start(box, api) {
-    const game = api.game, b = game.bag = { coin: 0, n: RULE.balls, x: 50, h: 0, ...players[uid].bag, q: 0 };
+    const game = api.game, b = game.bag = { coin: 0, n: RULE.balls, h: 0, ...players[uid].bag, q: 0 };
+    if (b.y == null) { const p = spawn(byJoin().findIndex(([id]) => id === uid)); b.x = Math.round(p.x); b.y = Math.round(p.y); }
     const top = el(box, "div", "bar snTop"), hudE = ["score", "balls", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "sn_" + k), o), {});
     const go = el(top, "button", "small", "⛺ 休息站"), field = el(box, "div", "grow snow");
-    const s = me = { api, game, b, hudE, born: performance.now(), x: b.x / 100, keys: {}, out: [], inc: [], men: [], cool: 0, seen: {}, pick: 0, kb: false, moved: performance.now(), dirty: true, sent: 0, fingers: new Map(), busy: false };
-    // 雪人只在自己的畫面上，沒有同學可以丟時也有得玩
-    for (let i = 0; i < 3; i++) s.men.push(man(i, i === 2));
+    const s = me = { api, game, b, hudE, born: performance.now(), p: { x: b.x, y: b.y }, face: { x: 0, y: -1 }, pos: {}, balls: [], keys: {}, out: [], inc: [], gone: {}, cool: 0, seen: {}, touch: matchMedia("(pointer:coarse)").matches, moved: performance.now(), dirty: true, sent: 0, posAt: 0, stick: null, busy: false };
     const v = s.v = canvas(field, (v, dt, t) => frame(s, v, dt, t)), c = v.c;
+    const at = e => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     c.onpointerdown = e => {
-      const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      e.preventDefault(); s.moved = performance.now(); s.kb = false;
-      if (y > v.h * 0.74) { try { c.setPointerCapture(e.pointerId); } catch {} s.fingers.set(e.pointerId, x / v.w); } else tap(s, x, y);
+      const q = at(e), u = pads(v); e.preventDefault(); s.moved = performance.now(); s.touch = e.pointerType !== "mouse";
+      if (s.touch && far(q, u.stick) < u.r * 1.7) { try { c.setPointerCapture(e.pointerId); } catch {} s.stick = { id: e.pointerId, ...q }; }
+      else if (s.touch && far(q, u.fire) < u.r * 0.9) auto(s);
+      else if (v.cam) tap(s, toWorld(v, q.x, q.y));
     };
-    c.onpointermove = e => { if (s.fingers.has(e.pointerId)) { s.fingers.set(e.pointerId, (e.clientX - c.getBoundingClientRect().left) / v.w); s.moved = performance.now(); } };
-    c.onpointerup = c.onpointercancel = e => s.fingers.delete(e.pointerId);
+    c.onpointermove = e => { if (s.stick && s.stick.id === e.pointerId) Object.assign(s.stick, at(e)); };
+    c.onpointerup = c.onpointercancel = e => { if (s.stick && s.stick.id === e.pointerId) s.stick = null; };
     c.oncontextmenu = e => e.preventDefault();
+    const DIR = { ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R", ArrowUp: "U", w: "U", W: "U", ArrowDown: "D", s: "D", S: "D" };
     addEventListener("keydown", s.kd = e => {
       if (s.busy || e.ctrlKey || e.metaKey || e.altKey) return;
-      const k = e.key;
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(k)) return;
+      const d = DIR[e.key]; if (!d && e.key !== " ") return;
       if (e.target.closest && e.target.closest("button")) e.target.blur();
-      e.preventDefault(); s.moved = performance.now(); s.kb = true;
-      if (k === " ") { if (!e.repeat) { const a = aims(s)[s.pick]; if (a) a.id ? hurl(s, a) : lob(s, a.man, a.x, a.y); } }
-      else if (k === "ArrowUp" || k === "ArrowDown") { const n = aims(s).length; if (n) s.pick = (s.pick + (k === "ArrowUp" ? 1 : n - 1)) % n; }
-      else { s.keys[k] = true; s.pick = 0; }
+      e.preventDefault(); s.moved = performance.now(); s.touch = false;
+      if (d) s.keys[d] = true; else if (!e.repeat) auto(s);
     });
-    addEventListener("keyup", s.ku = e => { s.keys[e.key] = false; });
-    addEventListener("blur", s.bl = () => { s.keys = {}; s.fingers.clear(); });
-    s.timer = setInterval(() => { flush(s); hud(s); }, 200);
+    addEventListener("keyup", s.ku = e => { const d = DIR[e.key]; if (d) s.keys[d] = false; });
+    addEventListener("blur", s.bl = () => { s.keys = {}; s.stick = null; });
+    s.off = watch(s, true);
+    s.timer = setInterval(() => { flush(s); hud(s); }, 80);
     go.onclick = () => {
       if (s.busy || s.b.h + RULE.snowy > serverNow()) return;
       api.shop({ title: "⛺ 休息站", items: SHOP, go: "❄️ 回去丟雪球", bought: k => { if (k === "pack") b.n++; } }, () => resume(s));
@@ -3332,62 +3377,56 @@ const Snow = ARCADE.snow = (() => {
   function stop() {
     const s = me; if (!s) return; me = null;
     removeEventListener("keydown", s.kd); removeEventListener("keyup", s.ku); removeEventListener("blur", s.bl);
-    clearInterval(s.timer); s.v.stop();
+    clearInterval(s.timer); s.off(); s.v.stop();
     // 最後半秒的分數還沒送出就先送
     if (s.dirty && s.api.alive() && meta && meta.state !== "lobby" && meta.round === s.game.round && players[uid]) s.api.sync(true);
   }
-  const man = (i, gold) => ({ x: Math.random(), dir: Math.random() < 0.5 ? 1 : -1, v: gold ? 0.2 : 0.06 + Math.random() * 0.05, gold, back: gold ? performance.now() + 6000 + Math.random() * 8000 : 0, turn: 0 });
-  // 自己的狀態有變才送出，每 0.5 秒最多一次
+  // 分數和狀態有變才存，每 0.5 秒最多一次；走動時另外只傳位置
   function flush(s) {
-    const now = performance.now();
-    if (!s.busy) { const rest = document.hidden || now - s.moved > RULE.idle ? 2 : 0; if (s.b.q !== rest) { s.b.q = rest; s.dirty = true; } }
-    const x = Math.round(s.x * 100); if (Math.abs(x - s.b.x) > 3) { s.b.x = x; s.dirty = true; }
-    if (s.dirty && now - s.sent > 500) { s.dirty = false; s.sent = now; s.api.sync(true); }
+    const now = performance.now(), b = s.b;
+    if (!s.busy) { const rest = document.hidden || now - s.moved > RULE.idle ? 2 : 0; if (b.q !== rest) { b.q = rest; s.dirty = true; } }
+    const x = Math.round(s.p.x), y = Math.round(s.p.y), go = Math.abs(x - b.x) + Math.abs(y - b.y) > 4;
+    if (s.dirty && now - s.sent > 500) { b.x = x; b.y = y; s.dirty = false; s.sent = s.posAt = now; s.api.sync(true); }
+    else if (go && now - s.posAt > 1000 / Math.min(RULE.send, 40 / Object.keys(players).length)) { b.x = x; b.y = y; s.posAt = now; room("players/" + uid + "/bag").update({ x, y }).catch(console.error); }
   }
-  // 畫面上的同學：人很多時，只出現排在我後面的幾位
-  function mates() { const l = byJoin(), i = l.findIndex(([id]) => id === uid); return [...l.slice(i + 1), ...l.slice(0, i)].slice(0, RULE.near); }
-  const canHit = (s, id, p) => pvp() && !state(p) && (p.bag || {}).h + RULE.safe < serverNow() && !(s.seen[id] > performance.now());
-  const pvp = () => (meta.opt || {}).pvp !== 0;
-  function layout(s) {
-    const { w, h } = s.v, list = pvp() ? mates() : [], c = cells(list.length, w, h * 0.22, h * 0.5);
-    s.smooth = s.smooth || {};
-    return { size: clamp(c.s || Math.min(w / 9, h / 7), 22, 84), cw: c.cw, list: list.map(([id, p], i) => {
-      const [x, y] = c.at(i), bx = ((p.bag || {}).x ?? 50) / 100, o = s.smooth[id] = (s.smooth[id] ?? bx) + (bx - (s.smooth[id] ?? bx)) * 0.08;
-      return { id, p, x: x + (o - 0.5) * c.cw * 0.45, y };
-    }) };
+  const canHit = (s, id, p) => pvp() && id !== uid && !state(p) && ((p.bag || {}).h || 0) + RULE.safe < serverNow() && !(s.seen[id] > performance.now());
+  const pads = v => { const r = clamp(Math.min(v.w, v.h) * 0.13, 40, 70), m = r + 16; return { r, stick: { x: m, y: v.h - m }, fire: { x: v.w - m, y: v.h - m } }; };
+  // 離我最近、可以丟的雪人或同學
+  function aim(s) {
+    let best = null, d = RULE.range + 40;
+    const see = (o, t) => { const k = far(s.p, o); if (k < d) { d = k; best = { ...t, x: o.x, y: o.y }; } };
+    for (const [id, p] of Object.entries(players)) if (s.pos[id] && canHit(s, id, p)) see(s.pos[id], { id });
+    for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > performance.now())) see(m, { man: i }); }
+    return best;
   }
-  const manAt = (s, m) => [m.x * s.v.w, s.v.h * 0.15];
-  // 鍵盤瞄準：離我最近的排最前面，↑↓ 換下一個
-  function aims(s) {
-    if (!s.lay) return [];
-    const X = s.x * s.v.w, a = s.lay.list.filter(t => canHit(s, t.id, t.p)).map(t => ({ ...t }));
-    for (const m of s.men) if (!m.back) { const [x, y] = manAt(s, m); a.push({ man: m, x: clamp(x + m.dir * m.v * s.v.w * RULE.flyMan / 1000, 0, s.v.w), y }); }
-    return a.sort((p, q) => Math.abs(p.x - X) - Math.abs(q.x - X));
+  // 算出提前量：丟向他「等一下」會在的地方，轉彎就能躲開
+  function lead(s, t) {
+    const ms = flyMs(s.p, t); if (t.id) { const o = s.pos[t.id]; return { x: o.tx + o.vx * (ms / 1000 + 0.15), y: o.ty + o.vy * (ms / 1000 + 0.15) }; }
+    return man(t.man, ms);
   }
-  function tap(s, x, y) {
-    if (!s.lay) return;
-    let best = null, d = Math.max(44, s.lay.size);
-    for (const t of s.lay.list) { const k = Math.hypot(t.x - x, t.y - y); if (k < d) { d = k; best = t; } }
-    if (!best) return lob(s, null, x, y);
-    if (canHit(s, best.id, best.p)) return hurl(s, best);
-    const st = state(best.p); puff(s.v, best.x, best.y, s.lay.size, st === "quiz" ? "在雪屋答題" : st === "rest" ? "休息中" : st === "off" ? "不在線上" : "先丟別人");
+  function auto(s) { const t = aim(s); t ? shoot(s, lead(s, t), t.id) : shoot(s, { x: s.p.x + s.face.x * RULE.range * 0.7, y: s.p.y + s.face.y * RULE.range * 0.7 }); }
+  // 點地圖：點到人或雪人就瞄準他，點到空地就丟那裡
+  function tap(s, q) {
+    let t = null, d = 75; const see = (o, r) => { const k = far(q, o); if (k < d) { d = k; t = r; } };
+    for (const [id] of Object.entries(players)) if (id !== uid && s.pos[id]) see(s.pos[id], { id, x: s.pos[id].x, y: s.pos[id].y });
+    for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > performance.now())) see(m, { man: i, x: m.x, y: m.y }); }
+    if (t && t.id && !canHit(s, t.id, players[t.id])) {
+      const st = state(players[t.id]); return puff(s.v, t.x, t.y, S, !pvp() ? "只能丟雪人" : st === "quiz" ? "在雪屋答題" : st === "rest" ? "休息中" : st === "off" ? "不在線上" : "先丟別人");
+    }
+    if (t && far(s.p, t) > RULE.range + 40) return puff(s.v, t.x, t.y, S, "太遠了，靠近一點");
+    shoot(s, t ? lead(s, t) : q, t && t.id);
   }
-  function use(s) {
-    const now = performance.now();
-    if (s.busy || s.b.n <= 0 || now < s.cool || s.b.h + RULE.snowy > serverNow()) return false;
-    s.cool = now + RULE.cool * (1 - 0.2 * (s.b.glove || 0)); s.b.n--; s.dirty = s.threw = true; return true;
-  }
-  const myAt = s => [s.x * s.v.w, s.v.h * 0.86];
-  // 丟雪人（或空地）：落地時雪人在附近就算中
-  function lob(s, m, x, y) { if (use(s)) s.out.push({ at: performance.now(), ms: RULE.flyMan, from: myAt(s), to: [x, y] }); }
-  // 丟同學：通知對方，等對方回報有沒有躲開
-  function hurl(s, t) {
-    if (!online) return toast("連線中斷，先丟雪人");
-    if (!use(s)) return;
+  function shoot(s, q, id) {
+    const now = performance.now(), d = far(s.p, q), k = d > RULE.range + 60 ? (RULE.range + 60) / d : 1, a = { ...s.p };
+    if (id && !online) return toast("連線中斷，先丟雪人");
+    if (s.busy || s.b.n <= 0 || now < s.cool || s.b.h + RULE.snowy > serverNow()) return;
+    const to = { x: clamp(a.x + (q.x - a.x) * k, 20, RULE.w - 20), y: clamp(a.y + (q.y - a.y) * k, 20, RULE.h - 20) };
+    // 沒有點到人，但落點旁邊有同學，也算丟他
+    if (!id && pvp() && online) { let n = 130; for (const [i, p] of Object.entries(players)) if (s.pos[i] && canHit(s, i, p) && far(s.pos[i], to) < n) { n = far(s.pos[i], to); id = i; } }
+    s.cool = now + RULE.cool * (1 - 0.2 * (s.b.glove || 0)); s.b.n--; s.dirty = s.threw = true;
     const big = s.b.big > 0 ? 1 : 0; if (big) s.b.big--;
-    s.seen[t.id] = performance.now() + RULE.same;
-    s.out.push({ at: performance.now(), ms: RULE.fly, from: myAt(s), id: t.id, to: [t.x, t.y], big });
-    s.api.send(t.id, "snow", big);
+    if (id) { s.seen[id] = now + RULE.same; s.api.send(id, "snow", pack(to.x, to.y, big)); }
+    s.out.push({ at: now, ms: flyMs(a, to), a, b: to, id, big });
   }
   const reply = (to, type) => me && meta && meta.state === "play" && me.api.send(to, type);
   // 收到別人丟來的雪球，或是對方的回報
@@ -3395,80 +3434,80 @@ const Snow = ARCADE.snow = (() => {
     const s = me; if (!v || !s) return;
     if (v.type === "snow") {
       if (performance.now() - s.born < 500 || s.busy || document.hidden || s.b.q || s.b.h + RULE.safe > serverNow()) return void reply(v.from, "safe");
-      return void s.inc.push({ at: performance.now(), from: v.from, big: v.n, x: s.x });
+      const t = unpack(v.n), o = s.pos[v.from], a = o ? { x: o.x, y: o.y } : { x: t.x, y: t.y - 300 };
+      return void s.inc.push({ at: performance.now(), ms: flyMs(a, t), from: v.from, big: t.big, a, b: t });
     }
-    // 對方的回報：找出丟給他的那一顆
     const o = s.out.find(o => o.id === v.from && !o.res); if (o) o.res = v.type;
   }
   function gain(s, n) { s.game.score += n; s.dirty = true; }
   function frame(s, v, dt, now) {
-    const { g, w, h } = v, lay = s.lay = layout(s), size = lay.size, mine = clamp(Math.min(w, h * 1.3) / 8, 40, 88);
-    const stuck = s.b.h + RULE.snowy > serverNow();
-    // 移動：手指按著的地方，或方向鍵
+    const { g, w, h } = v, b = s.b, p = s.p, stuck = b.h + RULE.snowy > serverNow(), u = pads(v);
+    follow(s.pos, dt, now); s.pos[uid] = { ...s.pos[uid], x: p.x, y: p.y };
+    // 移動：搖桿或方向鍵
     if (!stuck && !s.busy) {
-      const step = RULE.speed * (1 + 0.25 * (s.b.boot || 0)) * dt, f = [...s.fingers.values()].pop();
-      if (f != null) { s.x += clamp(f - s.x, -step, step); s.moved = now; }
-      const d = (s.keys.ArrowRight ? 1 : 0) - (s.keys.ArrowLeft ? 1 : 0); if (d) { s.x += d * step; s.moved = now; }
-      if (d || f != null) s.ran = true;
-      s.x = clamp(s.x, 0.05, 0.95);
+      let dx = (s.keys.R ? 1 : 0) - (s.keys.L ? 1 : 0), dy = (s.keys.D ? 1 : 0) - (s.keys.U ? 1 : 0);
+      if (s.stick) { dx = (s.stick.x - u.stick.x) / u.r; dy = (s.stick.y - u.stick.y) / u.r; }
+      const l = Math.hypot(dx, dy);
+      if (l > 0.2) { const step = RULE.speed * (1 + 0.2 * (b.boot || 0)) * dt * Math.min(1, l) / l; p.x += dx * step; p.y += dy * step; s.face = { x: dx / l, y: dy / l }; s.moved = now; s.ran = true; keep(p); }
     }
-    // 雪人
-    for (const m of s.men) {
-      if (m.back) { if (now < m.back) continue; m.back = 0; m.dir = Math.random() < 0.5 ? 1 : -1; m.x = m.dir > 0 ? 0 : 1; m.live = now + 7000; }
-      m.x += m.dir * m.v * dt; if (m.x < 0.04) m.dir = 1; if (m.x > 0.96) m.dir = -1;
-      if (m.gold && now > m.live) { m.back = now + 9000 + Math.random() * 6000; continue; }
-      const [x, y] = manAt(s, m), k = clamp(h / 8, 34, 64);
-      if (m.gold) { g.fillStyle = "#F9D86B"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(x, y, k * 0.68, 0, 7); g.fill(); g.stroke(); }
-      text(g, "⛄", x, y, k);
-    }
-    for (const t of lay.list) person(g, t.p, t.id, t.x, t.y, size, lay.cw * 0.95, state(t.p));
-    if (s.kb) { s.pick = Math.min(s.pick, Math.max(0, aims(s).length - 1)); const a = aims(s)[s.pick]; if (a) { g.strokeStyle = "#F08CA8"; g.lineWidth = 5; g.setLineDash([12, 8]); g.beginPath(); g.arc(a.x, a.y, size * 0.8, 0, 7); g.stroke(); g.setLineDash([]); } }
-    // 我站的地方
-    g.fillStyle = "#DCEBFB"; g.fillRect(0, h * 0.74, w, h * 0.26); g.fillStyle = ink; g.globalAlpha = 0.25; g.fillRect(0, h * 0.74, w, 3); g.globalAlpha = 1;
-    // 飛過來的雪球：地上的圈圈就是落點
-    const R = b => (b ? RULE.bigR : RULE.hitR) * w;
-    for (const q of s.inc) { const k = clamp((now - q.at) / RULE.fly, 0, 1); g.fillStyle = "#F08CA8"; g.globalAlpha = 0.25 + k * 0.35; g.beginPath(); g.ellipse(q.x * w, h * 0.93, R(q.big) * (0.5 + k * 0.5), h * 0.05, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
-    const [mx, my] = myAt(s);
-    text(g, stuck ? "⛄" : ICONS[players[uid].icon], mx, my, mine);
-    if (s.b.wall) { g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect(mx - mine * 0.6, my + mine * 0.2, mine * 1.2, mine * 0.36, 10); g.fill(); g.stroke(); }
-    // 丟出去的
+    // 鏡頭跟著我，碰到地圖邊邊就停
+    const k = Math.min(w / 600, h / 480), side = (c, half, max) => half * 2 > max ? max / 2 : clamp(c, half - 30, max - half + 30);
+    world(v, { x: side(p.x, w / 2 / k, RULE.w), y: side(p.y, h / 2 / k, RULE.h) }, k); ground(v);
+    for (const q of s.inc) { const z = clamp((now - q.at) / q.ms, 0, 1), R = q.big ? RULE.bigR : RULE.hitR; g.globalAlpha = 0.3 + z * 0.35; disc(g, q.b.x, q.b.y, R * (0.55 + z * 0.45), "#F08CA8"); g.globalAlpha = 1; }
+    // 由上往下畫，前面的蓋住後面的
+    const all = trees().map(t => ({ y: t.y, f: () => tree(g, t) }));
+    for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > now)) all.push({ y: m.y, f: () => snowman(g, m, S) }); }
+    for (const [id, q] of Object.entries(players)) { const o = s.pos[id]; if (o && id !== uid) all.push({ y: o.y, f: () => person(g, q, o.x, o.y, S, state(q)), n: () => nameOf(g, q, id, o.x, o.y, S, "", k) }); }
+    all.push({ y: p.y, f: () => { disc(g, p.x, p.y + S * 0.45, S * 0.55, "#F9D86B88"); person(g, { ...players[uid], on: true, bag: { ...b, q: 0 } }, p.x, p.y, S * 1.1, stuck ? "snowy" : ""); }, n: () => nameOf(g, players[uid], uid, p.x, p.y, S * 1.1, "", k) });
+    all.sort((a, b) => a.y - b.y).forEach(o => o.f()); all.forEach(o => o.n && o.n());
+    const t = aim(s); if (t && !stuck) { g.strokeStyle = "#F08CA8"; g.lineWidth = 5; g.setLineDash([12, 8]); g.beginPath(); g.arc(t.x, t.y, S * 0.78, 0, 7); g.stroke(); g.setLineDash([]); }
+    balls(s, g, now);
+    // 我丟出去的
     s.out = s.out.filter(o => {
-      const t = o.id && lay.list.find(t => t.id === o.id); if (t) o.to = [t.x, t.y];
-      const k = (now - o.at) / o.ms;
-      if (k < 1) { const [x, y] = arc(o.from, o.to, k, h * 0.16); ball(g, x, y, mine * (o.big ? 0.3 : 0.2) * (1 - k * 0.35)); return true; }
-      if (!o.id) {
-        const m = s.men.find(m => !m.back && Math.hypot(m.x * w - o.to[0], h * 0.15 - o.to[1]) < clamp(h / 8, 34, 64) * 0.95);
-        if (m) { const p = m.gold ? RULE.ptGold : RULE.ptMan; gain(s, p); puff(v, ...manAt(s, m), 60, "＋" + p); m.back = now + (m.gold ? 12000 : 1800) + Math.random() * 2000; }
-        else puff(v, ...o.to, 30); return false;
+      const z = (now - o.at) / o.ms; if (z < 1) { ball(g, ...arc(o.a, o.b, z, 90), o.big ? 20 : 13); return true; }
+      if (!o.land) {
+        o.land = true; const R = (o.big ? RULE.bigR : RULE.hitR) + 8;
+        for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > now) && far(m, o.b) < R) { const n = m.gold ? RULE.ptGold : RULE.ptMan; gain(s, n); puff(v, m.x, m.y, S, "＋" + n); s.gone[i] = now + RULE.manBack; o.man = true; } }
+        if (!o.man) puff(v, o.b.x, o.b.y, 34);
       }
-      if (!o.res && now - o.at < 5000) { if (k > 1.25) text(g, "…", o.to[0], o.to[1] - size * 0.7, 26); return true; }
-      if (o.res === "hit") { gain(s, RULE.ptMate); puff(v, ...o.to, size, "丟中！＋" + RULE.ptMate); }
-      else if (o.res === "dodge") puff(v, ...o.to, size, "被躲開了");
-      else if (o.res === "wall") puff(v, ...o.to, size, "雪牆擋住了");
-      else { s.b.n = Math.min(full(s.b), s.b.n + 1); if (o.big) s.b.big = (s.b.big || 0) + 1; s.dirty = true; puff(v, ...o.to, size, "沒丟到，還你一顆"); }
+      if (!o.id) return false;
+      if (!o.res && now - o.at < 5000) return true;
+      const q = s.pos[o.id] || o.b, say = n => puff(v, q.x, q.y, S, n);
+      if (o.res === "hit") { gain(s, RULE.ptMate); say("丟中！＋" + RULE.ptMate); } else if (o.res === "dodge") say("被躲開了"); else if (o.res === "wall") say("雪牆擋住了");
+      else if (!o.man) { b.n = Math.min(full(b), b.n + 1); if (o.big) b.big = (b.big || 0) + 1; s.dirty = true; say("沒丟到，還你一顆"); }
       return false;
     });
     // 飛過來的雪球落地
     s.inc = s.inc.filter(q => {
-      const k = (now - q.at) / RULE.fly, t = lay.list.find(t => t.id === q.from), a = t ? [t.x, t.y] : [w / 2, 0];
-      if (k < 1) { const [x, y] = arc(a, [q.x * w, h * 0.9], k, h * 0.14); ball(g, x, y, mine * (q.big ? 0.42 : 0.28) * (0.4 + k * 0.6)); return true; }
-      const safe = s.b.h + RULE.safe > serverNow();
-      if (safe) { reply(q.from, "safe"); return false; }
-      if (Math.abs(s.x - q.x) > (q.big ? RULE.bigR : RULE.hitR)) { gain(s, RULE.ptDodge); puff(v, mx, my, mine, "躲開！＋" + RULE.ptDodge); reply(q.from, "dodge"); }
-      else if (s.b.wall) { s.b.wall = 0; s.dirty = true; puff(v, mx, my, mine, "雪牆擋住了"); reply(q.from, "wall"); }
-      else { s.b.h = serverNow(); s.dirty = true; puff(v, mx, my, mine, ((players[q.from] || {}).name || "同學") + "丟中你了"); reply(q.from, "hit"); }
+      const z = (now - q.at) / q.ms; if (z < 1) { ball(g, ...arc(q.a, q.b, z, 90), q.big ? 24 : 16); return true; }
+      const say = t => puff(v, p.x, p.y, S, t);
+      if (b.h + RULE.safe > serverNow()) reply(q.from, "safe");
+      else if (far(p, q.b) > (q.big ? RULE.bigR : RULE.hitR)) { gain(s, RULE.ptDodge); say("躲開！＋" + RULE.ptDodge); reply(q.from, "dodge"); }
+      else if (b.wall) { b.wall = 0; s.dirty = true; say("雪牆擋住了"); reply(q.from, "wall"); }
+      else { b.h = serverNow(); s.dirty = true; say(((players[q.from] || {}).name || "同學") + "丟中你了"); reply(q.from, "hit"); }
       return false;
     });
-    // 還沒丟過、還沒跑過，就提示怎麼玩
-    const tip = clamp(Math.min(w / 24, h / 20), 15, 24), touch = matchMedia("(pointer:coarse)").matches;
-    if (!s.threw) label(g, touch ? "點雪人或同學，丟雪球" : "點一下或按空白鍵，丟雪球", w / 2, h * 0.05, tip, "#F9D86B", w);
-    if (!s.ran) label(g, touch ? "手指按住這裡，左右跑" : "按左右方向鍵跑，躲雪球", w / 2, h * 0.96, tip, "#fff", w);
-    puffs(v, now);
+    puffs(v, now); flat(v);
+    // 小地圖
+    const mw = clamp(w * 0.2, 84, 170), mh = mw * RULE.h / RULE.w, mx = w - mw - 10, my = 10, z = mw / RULE.w;
+    g.globalAlpha = 0.85; g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect(mx, my, mw, mh, 8); g.fill(); g.stroke(); g.globalAlpha = 1;
+    for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > now)) disc(g, mx + m.x * z, my + m.y * z, m.gold ? 5 : 3, m.gold ? "#F0B429" : "#9DB8D9"); }
+    for (const id in s.pos) if (players[id] && players[id].on && id !== uid) disc(g, mx + s.pos[id].x * z, my + s.pos[id].y * z, 3.5, "#8A7260");
+    disc(g, mx + p.x * z, my + p.y * z, 5.5, "#F08CA8", 2);
+    if (s.touch) {
+      g.globalAlpha = 0.75; disc(g, u.stick.x, u.stick.y, u.r, "#fff", 3); g.globalAlpha = 1;
+      let dx = 0, dy = 0; if (s.stick) { dx = s.stick.x - u.stick.x; dy = s.stick.y - u.stick.y; const l = Math.max(1, Math.hypot(dx, dy) / (u.r * 0.6)); dx /= l; dy /= l; }
+      disc(g, u.stick.x + dx, u.stick.y + dy, u.r * 0.45, "#C9DDF7", 3);
+      g.globalAlpha = 0.9; disc(g, u.fire.x, u.fire.y, u.r * 0.85, b.n ? "#FBE49A" : "#ddd", 3); g.globalAlpha = 1; text(g, "丟", u.fire.x, u.fire.y, u.r * 0.7);
+    }
+    const tip = clamp(Math.min(w / 24, h / 18), 14, 24), tips = [];
+    if (!s.ran) tips.push(s.touch ? "推左下角的圓圈移動" : "按上下左右鍵移動"); if (!s.threw) tips.push(s.touch ? "按「丟」，或點雪人和同學" : "按空白鍵，或點雪人和同學丟雪球");
+    tips.forEach((t, i) => label(g, t, (w - mw - 10) / 2, 12 + tip * (0.7 + i * 1.5), tip, "#F9D86B", w - mw - 24));
     // 雪球用完，而且都落地了，才出題
-    if (s.b.n <= 0 && !s.out.length && !s.inc.length && !stuck && !s.busy && now > s.cool) ask(s);
+    if (b.n <= 0 && !s.out.length && !s.inc.length && !stuck && !s.busy && now > s.cool) ask(s);
   }
   // 答題或逛休息站時躲進雪屋，不會被丟
-  function pause() { const s = me; if (!s || s.busy) return; s.busy = true; s.keys = {}; s.fingers.clear(); s.b.q = 1; s.dirty = true; s.inc.forEach(q => reply(q.from, "safe")); s.inc = []; }
+  function pause() { const s = me; if (!s || s.busy) return; s.busy = true; s.keys = {}; s.stick = null; s.b.q = 1; s.b.x = Math.round(s.p.x); s.b.y = Math.round(s.p.y); s.dirty = true; s.inc.forEach(q => reply(q.from, "safe")); s.inc = []; }
   function resume(s) { if (me !== s) return; s.busy = false; s.b.q = 0; s.moved = performance.now(); s.dirty = true; s.api.show(); hud(s); }
   function ask(s) {
     const b = s.b;
@@ -3484,35 +3523,25 @@ const Snow = ARCADE.snow = (() => {
     h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
   }
 
-  // ===== 老師大螢幕 =====
+  // ===== 老師大螢幕：整張地圖 =====
   let big = null;
   function host(box) {
     if (big && big.round === meta.round && big.code === code) return;
     hostStop();
-    const s = big = { round: meta.round, code, balls: [], smooth: {}, seen: new Set() };
+    const s = big = { round: meta.round, code, balls: [], pos: {} };
     s.v = canvas(box, (v, dt, now) => {
       if (!meta || meta.state !== "play" || meta.game !== "snow") return hostStop();
-      const list = byJoin(), c = cells(list.length, v.w, v.h * 0.17, v.h * 0.8), pos = s.pos = {};
-      list.forEach(([id, p], i) => {
-        const [x, y] = c.at(i), bx = ((p.bag || {}).x ?? 50) / 100, o = s.smooth[id] = (s.smooth[id] ?? bx) + (bx - (s.smooth[id] ?? bx)) * 0.08;
-        pos[id] = [x + (o - 0.5) * c.cw * 0.45, y]; person(v.g, p, id, ...pos[id], c.s, c.cw * 0.98, state(p), "｜" + p.score + " 分");
-      });
-      s.balls = s.balls.filter(o => {
-        const a = pos[o.from], b = pos[o.to], k = (now - o.at) / RULE.fly; if (!a || !b || k > 1) return false;
-        const [x, y] = arc(a, b, k, v.h * 0.14); ball(v.g, x, y, c.s * (o.big ? 0.3 : 0.2)); return true;
-      });
-      s.size = c.s; puffs(v, now);
+      const { g } = v, k = Math.min(v.w / (RULE.w + 40), v.h / (RULE.h + 40)), z = clamp(42 / k, S, 100);
+      follow(s.pos, dt, now); world(v, { x: RULE.w / 2, y: RULE.h / 2 }, k); ground(v);
+      const all = trees().map(t => ({ y: t.y, f: () => tree(g, t) }));
+      for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on) all.push({ y: m.y, f: () => snowman(g, m, S) }); }
+      for (const [id, p] of Object.entries(players)) { const o = s.pos[id]; if (o) all.push({ y: o.y, f: () => person(g, p, o.x, o.y, z, state(p)), n: () => nameOf(g, p, id, o.x, o.y, z, "｜" + p.score + " 分", k) }); }
+      all.sort((a, b) => a.y - b.y).forEach(o => o.f()); all.forEach(o => o.n && o.n()); balls(s, g, now); puffs(v, now); flat(v);
     });
-    const fx = room("fx"), cb = q => q.forEach(c => {
-      if (s.seen.has(c.key)) return; s.seen.add(c.key);
-      const o = c.val(), at = (s.pos || {})[o.from];
-      if (o.type === "snow") s.balls.push({ from: o.from, to: q.key, big: o.n, at: performance.now() });
-      else if (at && (o.type === "hit" || o.type === "dodge")) puff(s.v, ...at, s.size || 40, o.type === "hit" ? "中！" : "躲開！");
-    });
-    fx.on("child_added", cb); fx.on("child_changed", cb); s.off = () => { fx.off("child_added", cb); fx.off("child_changed", cb); };
+    s.off = watch(s, false);
   }
   function hostStop() { if (big) { big.off(); big.v.stop(); big = null; } }
-  return { RULE, SHOP, start, pause, stop, hit, host, hostStop, get me() { return me; } };
+  return { RULE, SHOP, start, pause, stop, hit, host, hostStop, man, trees, pack, unpack, get me() { return me; } };
 })();
 </script>
 <script>// ===== 全班守城堡（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
