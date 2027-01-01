@@ -167,6 +167,23 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 .castleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
 #arcHost .castleC{cursor:default}
 .goods:has([data-k=boom]){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* 釣魚圖鑑 */
+#vArcade:has(.fiSea){gap:8px;max-width:none}
+.fiTop{justify-content:space-around;width:100%;max-width:1000px;margin:0 auto}
+.fiFoot{flex-wrap:nowrap}.fiFoot button{white-space:nowrap;min-width:0;min-height:52px}
+.fiSea,#arcHost:has(.fishC){position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.fishC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#arcHost .fishC{cursor:default}
+.fiBook{position:fixed;inset:0;z-index:4;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:10px}
+.fiGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:1400px;margin:0 auto}
+.fiGrid>div{border:3px solid var(--ink);border-radius:16px;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;overflow:hidden;padding:4px;line-height:1.2;text-align:center}
+.fiGrid .no{background:#EFE7DA;border-style:dashed}
+.fiGrid canvas{flex:1;min-height:0;width:100%}
+.fiGrid b{font-size:clamp(15px,2.6vmin,24px)}.fiGrid span,.fiGrid div div{font-size:clamp(12px,2vmin,18px)}.fiGrid span{white-space:nowrap}
+@media (min-aspect-ratio:3/2){.fiGrid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}}
+@media (max-height:480px){#vArcade:has(.fiSea){display:grid;grid-template:auto 1fr/1fr auto}.fiTop{grid-column:1/3}.fiFoot{flex-direction:column;align-items:stretch}.fiFoot button{font-size:17px;padding:6px 12px}.fiBook{padding:6px;gap:6px}.fiBook .big{font-size:22px}}
 </style>
 </head>
 <body>
@@ -3730,6 +3747,378 @@ else (() => {
   // 合作型：結束畫面看有沒有守住，不看名次
   const result = () => opt().ch > 0 ? "🎉 全班守住城堡了！" : "🏰 城堡倒了，下次再挑戰！";
   ARCADE.castle = { start, pause, stop, host, result, rank: () => "🏰 城堡 " + Math.max(0, opt().ch), get me() { return me; }, field, kills, now };
+})();
+</script>
+<script>// ===== 釣魚圖鑑（登記在 arcade.js 的共用介面）。要調整難度，改 RULE、TIER、ROD、FISH 的數字就好 =====
+// 遊戲在學生自己的裝置上跑，網路只傳總重量、圖鑑和最近釣到的魚，網路慢也不影響操作。
+if (typeof Modes !== "undefined") Modes.LIST.fish = { icon: "🎣", name: "釣魚圖鑑", rule: "放線釣魚、收集圖鑑，稀有的魚重量會加倍。魚餌用完就答題，總重量最重的人獲勝。", unit: " 公斤" };
+const Fish = (() => {
+  const RULE = {
+    bait: 4, wrong: 2,      // 答對補滿幾個魚餌；答錯補幾個
+    sink: 0.38,             // 放線速度（每秒放多深，整片海是 1）
+    swim: 0.4,              // 魚游向魚鉤的速度
+    many: 14,               // 海裡同時有幾條魚
+    loose: 0.9,             // 放開時，線放鬆的速度
+    tug: 0.7,               // 魚用力時還按著，線多快會斷（越小越簡單）
+    first: 5,               // 第一次釣到某種魚，多給幾個金幣
+    show: 1800, showNew: 2600 // 釣到後的畫面停多久（毫秒）
+  };
+  // 稀有度：mul 重量加成倍數；often 出現機率；coin 釣到給的金幣；bite 咬鉤後有幾秒可以拉
+  const TIER = [
+    { name: "普通", mul: 1, often: 58, coin: 0, bite: 1.5, len: 1, color: "#fff" },
+    { name: "少見", mul: 2, often: 28, coin: 2, bite: 1.3, len: 1.15, color: "#CDEFD9" },
+    { name: "稀有", mul: 3, often: 11, coin: 5, bite: 1.15, len: 1.35, color: "#C9DDF7" },
+    { name: "傳說", mul: 4, often: 3, coin: 10, bite: 1, len: 1.6, color: "#FBE49A" }
+  ];
+  // t 稀有度；lo～hi 住在多深（0 水面、1 海底）；w 重量範圍（公斤）
+  const FISH = [
+    { name: "飯糰魚", t: 0, lo: .06, hi: .35, w: [1, 2] },
+    { name: "吐司魚", t: 0, lo: .06, hi: .42, w: [1, 2.4] },
+    { name: "橘子魚", t: 0, lo: .12, hi: .5, w: [1.2, 2.4] },
+    { name: "泡泡魚", t: 0, lo: .25, hi: .8, w: [1, 2.8] },
+    { name: "西瓜魚", t: 0, lo: .35, hi: .9, w: [1.8, 3] },
+    { name: "襪子魚", t: 0, lo: .5, hi: 1, w: [1.4, 3] },
+    { name: "條碼魚", t: 1, lo: .15, hi: .5, w: [1.5, 2.6] },
+    { name: "草莓魚", t: 1, lo: .3, hi: .6, w: [1.6, 2.8] },
+    { name: "布丁魚", t: 1, lo: .4, hi: .75, w: [1.8, 3] },
+    { name: "仙人掌魚", t: 1, lo: .5, hi: .9, w: [2, 3.2] },
+    { name: "燈泡魚", t: 1, lo: .6, hi: 1, w: [2, 3.4] },
+    { name: "彩虹糖魚", t: 2, lo: .4, hi: .7, w: [2.5, 3.6] },
+    { name: "月餅魚", t: 2, lo: .65, hi: .95, w: [2.8, 4] },
+    { name: "幽靈魚", t: 2, lo: .75, hi: 1, w: [3, 4.2] },
+    { name: "皇冠魚", t: 3, lo: .7, hi: .95, w: [4, 5.4] },
+    { name: "銀河魚", t: 3, lo: .85, hi: 1, w: [4.6, 6] }
+  ];
+  // 釣竿：reach 最深放到哪；str 線多耐拉；reel 收線速度
+  const ROD = [
+    { name: "竹釣竿", reach: .5, str: 1, reel: .34, color: "#C79A5B" },
+    { name: "玻璃釣竿", reach: .75, str: 1.25, reel: .38, color: "#7CC8D6" },
+    { name: "碳纖釣竿", reach: 1, str: 1.5, reel: .44, color: "#5A4234" },
+    { name: "黃金釣竿", reach: 1, str: 2.1, reel: .54, color: "#F2C230" }
+  ];
+  const rodOf = b => b.rod3 ? 3 : b.rod2 ? 2 : b.rod1 ? 1 : 0;
+  // 魚餌：min 只引來這個稀有度以上的魚
+  const BAIT = [{ key: "n", icon: "🪱", name: "普通餌", min: 0 }, { key: "shr", icon: "🦐", name: "蝦餌", min: 1 }, { key: "star", icon: "🌟", name: "星星餌", min: 2 }];
+  const full = b => RULE.bait + (b.box || 0);
+  // 釣具店，金幣靠答題和釣到稀有的魚。已經有更好的釣竿，就不能再買較差的
+  const shop = b => {
+    const rod = (k, cost, text) => ({ icon: "🎣", name: ROD[k].name, cost, text, get max() { return rodOf(b) > k ? 0 : 1; } });
+    return {
+      rod1: rod(1, 30, "放得更深，線更耐拉"), rod2: rod(2, 70, "可以放到海底"), rod3: rod(3, 120, "最不會斷線，收線最快"),
+      shr: { icon: "🦐", name: "蝦餌", cost: 15, max: 6, add: 2, text: "2 個，只引來少見以上的魚" },
+      star: { icon: "🌟", name: "星星餌", cost: 30, max: 4, text: "1 個，一定引來稀有的魚" },
+      box: { icon: "🧰", name: "大餌盒", cost: 30, max: 2, text: "每次多補 1 個魚餌" }
+    };
+  };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r1 = v => Math.round(v * 10) / 10;
+
+  // ===== 規則（不碰畫面，可以用電腦玩家測難度，見 fish.bot.js） =====
+  // 狀態：idle 準備、sink 放線、wait 等魚、bite 咬鉤、reel 收線、show 看成果
+  function create(b, on, rnd = Math.random) {
+    const s = { mode: "idle", t: 0, y: 0, tens: 0, burst: false, fish: [], target: null, hold: false, asp: 1.5, got: null };
+    const weigh = l => { let n = rnd() * l.reduce((a, i) => a + TIER[FISH[i].t].often, 0); for (const i of l) if ((n -= TIER[FISH[i].t].often) < 0) return i; return l[0]; };
+    const spawn = (k, y, x) => {
+      const f = FISH[k], dir = rnd() < .5 ? 1 : -1;
+      const o = { k, dir, x: x ?? (dir > 0 ? -.08 : 1.08), y: y ?? f.lo + rnd() * (f.hi - f.lo), v: .05 + rnd() * .05 + f.t * .012, p: rnd() * 9 };
+      s.fish.push(o); return o;
+    };
+    // 先選稀有度，再選魚，稀有度的機率才不會受種類多寡影響
+    const any = () => { let n = rnd() * 100, t = 0; while (t < 3 && (n -= TIER[t].often) >= 0) t++; const l = FISH.map((_, i) => i).filter(i => FISH[i].t === t); return l[Math.floor(rnd() * l.length)]; };
+    for (let i = 0; i < RULE.many; i++) spawn(any(), null, rnd());
+    const go = m => { s.mode = m; s.t = 0; };
+    const kind = () => { if (b.kind && !(b[BAIT[b.kind].key] > 0)) b.kind = 0; return BAIT[b.kind || 0]; };
+    const use = () => { b[kind().key]--; kind(); };
+    const home = () => { if (s.target) { s.target.busy = 0; s.target = null; } s.y = 0; s.tens = 0; go("idle"); };
+    const lose = why => { use(); on("lose", why); home(); };
+    // 魚鉤停好後，挑一條最近的魚；附近沒有就游進來一條，一定等得到
+    function lure() {
+      const min = kind().min, near = f => Math.hypot((f.x - .5) * s.asp, (f.y - s.y) * 2.5);
+      const l = s.fish.filter(f => FISH[f.k].t >= min && Math.abs(f.y - s.y) < .12 && f.x > 0 && f.x < 1).sort((a, c) => near(a) - near(c));
+      if (l[0]) return l[0];
+      const ok = FISH.map((_, i) => i).filter(i => FISH[i].t >= min), here = ok.filter(i => FISH[i].lo <= s.y + .05 && FISH[i].hi >= s.y - .05);
+      return spawn(here.length ? weigh(here) : ok.sort((a, c) => Math.abs(FISH[a].lo - s.y) - Math.abs(FISH[c].lo - s.y))[0], clamp(s.y, .05, 1));
+    }
+    s.press = () => {
+      s.hold = true;
+      if (s.mode === "idle") { if (kind().key !== "n" || b.n > 0) go("sink"); }
+      else if (s.mode === "sink") { if (s.y > .05) go("wait"); }
+      else if (s.mode === "wait") { const f = s.target; if (f && f.nib) { f.nib = 0; f.x = .5 + (f.x < .5 ? -1 : 1) * .3 / s.asp; on("early"); } } // 太早拉，魚嚇跑一下又回來
+      else if (s.mode === "bite") { const f = s.target, d = FISH[f.k]; s.w = r1(d.w[0] + rnd() * (d.w[1] - d.w[0])); s.pull = s.w / 6; s.tens = .15; s.burst = false; s.next = .7 + rnd() * .8; s.top = s.y; go("reel"); on("hook"); }
+      else if (s.mode === "show" && s.t > .7) home();
+    };
+    s.release = () => { s.hold = false; };
+    s.home = home;
+    s.step = dt => {
+      s.t += dt;
+      for (const f of s.fish) if (!f.busy) { f.x += f.dir * f.v * dt * 1.5 / Math.max(1, s.asp); f.p += dt; }
+      s.fish = s.fish.filter(f => f.busy || (f.x > -.1 && f.x < 1.1)); while (s.fish.length < RULE.many) spawn(any());
+      const rod = ROD[rodOf(b)], f = s.target;
+      if (s.mode === "sink") { s.y = Math.min(rod.reach, s.y + RULE.sink * dt); if (s.y >= rod.reach) go("wait"); }
+      else if (s.mode === "wait") {
+        if (!f) { if (s.t > .35) { s.target = lure(); s.target.busy = 1; s.target.nib = 0; } return; }
+        const dx = (.5 - f.x) * s.asp, dy = s.y - f.y, d = Math.hypot(dx, dy); f.dir = dx >= 0 ? 1 : -1; f.p += dt * 2;
+        if (!f.nib && d > .035) { const k = Math.min(1, Math.max(RULE.swim, d / 1.6) * dt / d); f.x += dx * k / s.asp; f.y += dy * k; }
+        else { f.nib = (f.nib || (.4 + rnd() * .8)) - dt; if (f.nib <= 0) go("bite"); }
+      } else if (s.mode === "bite") { if (s.t > TIER[FISH[f.k].t].bite) lose("late"); }
+      else if (s.mode === "reel") {
+        // 魚用力的時候放開，不用力的時候收線
+        if ((s.next -= dt) <= 0) { s.burst = !s.burst; s.next = s.burst ? (.45 + rnd() * .4) * (.7 + .7 * s.pull) : (1.2 + rnd() * .8) * (1 - .35 * s.pull); }
+        if (s.hold) { s.y -= rod.reel * (1 - .5 * s.pull) * dt * (s.burst ? .5 : 1); s.tens += (s.burst ? RULE.tug + .8 * s.pull : .26 + .25 * s.pull) / rod.str * dt; }
+        else { s.tens = Math.max(0, s.tens - RULE.loose * dt); s.y = Math.min(s.top, s.y + (s.burst ? .1 : .02) * s.pull * dt); }
+        f.x = .5; f.y = s.y; f.p += dt * (s.burst ? 5 : 2);
+        if (s.tens >= 1) return lose("snap");
+        if (s.y <= .01) {
+          const k = f.k, d = FISH[k], isNew = !b["f" + k], gain = r1(s.w * TIER[d.t].mul);
+          b["f" + k] = (b["f" + k] || 0) + 1; b["w" + k] = Math.max(b["w" + k] || 0, s.w);
+          s.fish = s.fish.filter(o => o !== f); s.target = null; use();
+          s.got = { k, w: s.w, mul: TIER[d.t].mul, gain, isNew }; go("show"); on("catch", s.got);
+        }
+      } else if (s.mode === "show" && s.t > (s.got.isNew ? RULE.showNew : RULE.show) / 1000) home();
+    };
+    return s;
+  }
+  const count = b => FISH.reduce((n, _, i) => n + (b["f" + i] ? 1 : 0), 0);
+
+  // ===== 畫魚 =====
+  const ink = "#5A4234", TAU = Math.PI * 2;
+  const P = f => { const p = new Path2D(); f(p); return p; };
+  let shapes = null;
+  // 每條魚畫在 -1～1 的範圍裡，頭朝右
+  const shape = () => shapes ||= {
+    oval: P(p => p.ellipse(0, 0, .72, .48, 0, 0, TAU)), round: P(p => p.arc(0, 0, .6, 0, TAU)),
+    rice: P(p => { p.moveTo(-.55, .48); p.quadraticCurveTo(-.75, .45, -.6, .2); p.lineTo(-.15, -.55); p.quadraticCurveTo(0, -.72, .17, -.55); p.lineTo(.62, .2); p.quadraticCurveTo(.76, .45, .56, .48); p.closePath(); }),
+    toast: P(p => { p.moveTo(-.52, .5); p.lineTo(-.52, -.1); p.bezierCurveTo(-.82, -.3, -.6, -.62, -.3, -.56); p.lineTo(.3, -.56); p.bezierCurveTo(.62, -.62, .82, -.3, .54, -.1); p.lineTo(.54, .5); p.closePath(); }),
+    sock: P(p => p.roundRect(-.75, -.34, 1.5, .68, .34)), box: P(p => p.roundRect(-.68, -.42, 1.36, .84, .2)),
+    drop: P(p => { p.moveTo(.75, .02); p.bezierCurveTo(.6, -.72, -.4, -.66, -.7, 0); p.bezierCurveTo(-.4, .66, .6, .72, .75, .02); }),
+    pud: P(p => { p.moveTo(-.4, -.48); p.lineTo(.4, -.48); p.quadraticCurveTo(.5, -.48, .54, -.36); p.lineTo(.68, .4); p.quadraticCurveTo(.68, .5, .58, .5); p.lineTo(-.58, .5); p.quadraticCurveTo(-.7, .5, -.68, .4); p.lineTo(-.54, -.36); p.quadraticCurveTo(-.5, -.48, -.4, -.48); }),
+    ghost: P(p => { p.moveTo(-.72, .3); p.quadraticCurveTo(-.6, -.58, .15, -.55); p.quadraticCurveTo(.78, -.5, .74, .1); p.quadraticCurveTo(.7, .5, .45, .36); p.quadraticCurveTo(.25, .24, .1, .42); p.quadraticCurveTo(-.08, .58, -.25, .4); p.quadraticCurveTo(-.45, .24, -.72, .3); }),
+    cake: P(p => { for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, r = .58 + .05 * Math.cos(a * 10); p[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); })
+  };
+  const bars = (g, cs, x0, w) => cs.forEach((c, i) => { g.fillStyle = c; g.fillRect(x0 + i * w, -1, w + .01, 2); });
+  const dots = (g, c, l, r) => { g.fillStyle = c; for (const [x, y] of l) { g.beginPath(); g.ellipse(x, y, r, r * 1.5, 0, 0, TAU); g.fill(); } };
+  const spark = (g, x, y, r) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .35 : r; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); };
+  // [身體形狀, 底色, 尾巴顏色, 花紋]
+  const LOOK = [
+    ["rice", "#fff", "#fff", g => { g.fillStyle = "#3F4A45"; g.fillRect(-.34, .1, .5, .6); }],
+    ["toast", "#FFF0C9", "#D9964F", g => { g.strokeStyle = "#D9964F"; g.lineWidth = .2; g.stroke(shape().toast); }],
+    ["round", "#FFB24D", "#6FB56B", g => { g.strokeStyle = "#F08A24"; g.lineWidth = .05; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-.1, 0, .6, 2 + i * .7, 2.01 + i * .7); g.lineTo(-.1, 0); g.stroke(); } }],
+    ["round", "#BFEAF5", "#8FD3E8", g => { g.fillStyle = "#fff"; for (const [x, y, r] of [[-.25, -.28, .15], [-.35, .12, .08], [0, .32, .11]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } }],
+    ["oval", "#7CCB7A", "#F27A7A", g => { g.strokeStyle = "#2F7F4B"; g.lineWidth = .1; for (let x = -.55; x < .4; x += .24) { g.beginPath(); g.moveTo(x, -.6); g.quadraticCurveTo(x + .14, -.2, x, 0); g.quadraticCurveTo(x - .14, .2, x, .6); g.stroke(); } }],
+    ["sock", "#fff", "#F08CA8", g => bars(g, ["#F08CA8", "#fff", "#F08CA8", "#fff", "#F08CA8"], -.75, .2)],
+    ["box", "#fff", "#5A4234", g => { g.fillStyle = ink; [[-.5, .08], [-.36, .04], [-.27, .12], [-.1, .05], [0, .09], [.14, .04]].forEach(([x, w]) => g.fillRect(x, -.27, w, .54)); }],
+    ["drop", "#F2606B", "#6FB56B", g => dots(g, "#FFE08A", [[-.4, -.1], [-.25, .25], [-.15, -.3], [0, .02], [.1, .36], [.15, -.36], [-.45, .15]], .035)],
+    ["pud", "#FFE28A", "#FFE28A", g => { g.fillStyle = "#A9622E"; g.fillRect(-1, -.6, 2, .36); for (const x of [-.4, -.05, .3]) { g.beginPath(); g.arc(x, -.24, .11, 0, TAU); g.fill(); } }],
+    ["oval", "#5DB075", "#F08CA8", g => { g.strokeStyle = "#E9F7D8"; g.lineWidth = .045; for (let x = -.5; x < .35; x += .2) for (const y of [-.24, .05, .3]) { g.beginPath(); g.moveTo(x - .05, y - .05); g.lineTo(x + .05, y + .05); g.moveTo(x + .05, y - .05); g.lineTo(x - .05, y + .05); g.stroke(); } }],
+    ["round", "#FFF3A0", "#9AA7B5", g => { g.fillStyle = "#9AA7B5"; g.fillRect(-.7, -.6, .32, 1.2); g.strokeStyle = "#F2A93B"; g.lineWidth = .05; g.beginPath(); g.moveTo(-.38, -.1); g.lineTo(-.2, .12); g.lineTo(-.08, -.12); g.lineTo(.04, .12); g.lineTo(.14, -.08); g.stroke(); }],
+    ["oval", "#fff", "#C58BE0", g => bars(g, ["#F27A7A", "#FFB24D", "#FFE28A", "#8ED69A", "#7CC8F0", "#C58BE0", "#F7B6D2"], -.72, .206)],
+    ["cake", "#D98F45", "#B36A2A", g => { g.strokeStyle = "#8C4E1C"; g.lineWidth = .05; g.beginPath(); g.arc(0, 0, .42, 0, TAU); g.stroke(); g.fillStyle = "#8C4E1C"; for (let i = 0; i < 5; i++) { const a = i * TAU / 5; g.beginPath(); g.arc(-.08 + Math.cos(a) * .16, Math.sin(a) * .16, .09, 0, TAU); g.fill(); } }],
+    ["ghost", "#EDE8FF", "#D5CCFA", g => dots(g, "#F7B6D2", [[.25, .12]], .08)],
+    ["drop", "#FFD54A", "#F2A93B", g => { g.strokeStyle = "#E39A1F"; g.lineWidth = .05; for (let x = -.45; x < .2; x += .22) for (const y of [-.25, 0, .25]) { g.beginPath(); g.arc(x, y, .12, -1.3, 1.3); g.stroke(); } }],
+    ["drop", "#3B3F86", "#8C6BD1", (g, t) => { g.fillStyle = "#8C6BD1"; g.beginPath(); g.ellipse(-.1, .1, .6, .16, -.5, 0, TAU); g.fill(); g.fillStyle = "#FFF3A0"; [[-.4, -.15, .09], [-.1, -.35, .07], [.05, .3, .1], [-.3, .3, .06], [.2, -.1, .05]].forEach(([x, y, r], i) => spark(g, x, y, r * (1 + .3 * Math.sin(t * 4 + i * 2)))); }]
+  ];
+  // dark：還沒釣到，只畫影子
+  function draw(g, k, x, y, size, dir = 1, t = 0, dark = false, turn = 0) {
+    const [body, base, tail, deco] = LOOK[k], path = shape()[body], s = size * TIER[FISH[k].t].len / 2, wag = Math.sin(t * 7) * .18;
+    g.save(); g.translate(x, y); g.rotate(turn); g.scale(s * dir, s); g.lineJoin = g.lineCap = "round"; g.strokeStyle = ink; g.lineWidth = Math.min(.12, 3.2 / s);
+    const line = g.lineWidth, paint = (c, p) => { g.fillStyle = dark ? "#8A7260" : c; p ? g.fill(p) : g.fill(); if (!dark) { g.strokeStyle = ink; g.lineWidth = line; p ? g.stroke(p) : g.stroke(); } };
+    if (!dark && FISH[k].t > 1) { const r = g.createRadialGradient(0, 0, .3, 0, 0, 1.25); r.addColorStop(0, FISH[k].t > 2 ? "#FFF3A0" : "#fff"); r.addColorStop(1, "#ffffff00"); g.globalAlpha = .6; g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1.25, 0, TAU); g.fill(); g.globalAlpha = 1; }
+    g.beginPath(); g.moveTo(-.48, 0); g.lineTo(-1, -.36 + wag); g.quadraticCurveTo(-.84, wag, -1, .36 + wag); g.closePath(); paint(tail); // 尾巴
+    if (k === 9) { g.beginPath(); for (let i = 0; i < 7; i++) { const a = -2.7 + i * .36; g.moveTo(Math.cos(a) * .66, Math.sin(a) * .42); g.lineTo(Math.cos(a) * .84, Math.sin(a) * .62); } g.strokeStyle = dark ? "#8A7260" : ink; g.stroke(); }
+    if (k === 2 || k === 7) { g.beginPath(); g.ellipse(-.05, -.6, .24, .11, -.35, 0, TAU); paint("#6FB56B"); }
+    if (k === 10) { g.beginPath(); g.moveTo(.25, -.52); g.quadraticCurveTo(.5, -.95, .78, -.62); g.strokeStyle = dark ? "#8A7260" : ink; g.stroke(); g.beginPath(); g.arc(.8, -.56, .12, 0, TAU); paint("#FFE08A"); }
+    if (k === 14) { g.beginPath(); g.moveTo(-.28, -.42); g.lineTo(-.36, -.86); g.lineTo(-.12, -.66); g.lineTo(.05, -.95); g.lineTo(.2, -.66); g.lineTo(.44, -.86); g.lineTo(.36, -.42); g.closePath(); paint("#FFF3A0"); }
+    g.fillStyle = dark ? "#8A7260" : base; g.fill(path);
+    if (!dark) {
+      g.save(); g.clip(path); deco(g, t); g.restore(); g.strokeStyle = ink; g.lineWidth = line; g.stroke(path);
+      g.beginPath(); g.moveTo(-.12, .12); g.quadraticCurveTo(-.34, .2 - wag, -.3, .4 - wag); g.quadraticCurveTo(-.05, .4, .04, .2); g.closePath(); paint(tail); // 胸鰭
+      const ex = k === 0 ? .3 : .38, ey = k === 0 ? 0 : -.1; g.fillStyle = "#fff"; g.beginPath(); g.arc(ex, ey, .14, 0, TAU); g.fill(); g.lineWidth = line * .7; g.stroke();
+      g.fillStyle = ink; g.beginPath(); g.arc(ex + .03, ey, .075, 0, TAU); g.fill(); g.beginPath(); g.arc(ex + .08, ey + .2, .08, .3, 2.4); g.stroke();
+    }
+    g.restore();
+  }
+  return { RULE, TIER, FISH, ROD, BAIT, rodOf, full, shop, create, count, draw, clamp, r1, ink };
+})();
+if (typeof module !== "undefined") module.exports = Fish;
+// ===== 釣魚圖鑑的畫面：學生、圖鑑、老師大螢幕。規則和數字在 fish.js =====
+ARCADE.fish = (() => {
+  const { TIER, FISH, ROD, BAIT, RULE, clamp, ink } = Fish, TAU = Math.PI * 2;
+  const font = s => "700 " + s + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif';
+  function text(g, t, x, y, s, color = ink) { g.font = font(s); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = color; g.fillText(t, x, y); }
+  // 有框的字；太長時縮短前面的名字，tail 一定留著
+  function label(g, t, x, y, s, bg, max, tail = "") {
+    g.font = font(s); while (t.length > 1 && g.measureText(t + tail).width > max - 14) t = t.slice(0, -1); t += tail;
+    while (s > 10 && g.measureText(t).width > max - 14) g.font = font(--s);
+    const w = g.measureText(t).width + 16; g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 2.5;
+    g.beginPath(); g.roundRect(clamp(x, w / 2 + 2, Math.max(w / 2 + 2, g.canvas.clientWidth - w / 2 - 2)) - w / 2, y - s * .7, w, s * 1.4, 9); g.fill(); g.stroke();
+    text(g, t, clamp(x, w / 2 + 2, Math.max(w / 2 + 2, g.canvas.clientWidth - w / 2 - 2)), y + 1, s);
+  }
+  function canvas(box, paint) {
+    const c = el(box, "canvas", "fishC"), g = c.getContext("2d"), v = { c, g, w: 0, h: 0 }; let raf = 0, last = performance.now();
+    const loop = t => {
+      raf = requestAnimationFrame(loop); const w = box.clientWidth, h = box.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!w || !h) return void (last = t);
+      if (v.w !== w || v.h !== h || v.r !== r) { Object.assign(v, { w, h, r }); c.width = w * r; c.height = h * r; }
+      g.setTransform(r, 0, 0, r, 0, 0); const dt = Math.min(.05, (t - last) / 1000); last = t; paint(v, dt, t / 1000);
+    };
+    raf = requestAnimationFrame(loop); v.stop = () => { cancelAnimationFrame(raf); c.remove(); }; return v;
+  }
+  function sea(g, w, h, top, t) {
+    g.fillStyle = "#FFF6DF"; g.fillRect(0, 0, w, top + 8);
+    const q = g.createLinearGradient(0, top, 0, h); q.addColorStop(0, "#BFE8F2"); q.addColorStop(.5, "#8FC6E6"); q.addColorStop(1, "#5E83BD"); g.fillStyle = q;
+    g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) g.lineTo(x, top + Math.sin(x / 38 + t * 1.6) * 4); g.lineTo(w, h); g.fill(); g.strokeStyle = ink; g.lineWidth = 2.5; g.stroke();
+  }
+  function boat(g, x, y, s, icon, off) {
+    g.globalAlpha = off ? .4 : 1; text(g, icon, x, y - s * .42, s); g.fillStyle = "#E9B273"; g.strokeStyle = ink; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x - s, y - s * .12); g.lineTo(x + s, y - s * .12); g.quadraticCurveTo(x + s * .8, y + s * .38, x + s * .5, y + s * .38); g.lineTo(x - s * .5, y + s * .38); g.quadraticCurveTo(x - s * .8, y + s * .38, x - s, y - s * .12); g.fill(); g.stroke(); g.globalAlpha = 1;
+  }
+  // 最近有誰釣到稀有以上的魚；seen 記住看過的，同一條只說一次
+  function news(s) {
+    for (const [id, p] of Object.entries(players)) {
+      const b = p.bag || {}, old = s.seen[id]; s.seen[id] = b.lt || 0;
+      if (old == null || !b.lt || b.lt === old || !FISH[b.last] || FISH[b.last].t < 2) continue;
+      s.feed = { name: p.name, t: " 釣到" + TIER[FISH[b.last].t].name + "的" + FISH[b.last].name + "！", at: performance.now() };
+    }
+  }
+  const feed = (s, v, y, size) => { if (s.feed && performance.now() - s.feed.at < 4500) label(v.g, "🎉 " + s.feed.name, v.w / 2, y, size, "#F9D86B", v.w - 8, s.feed.t); };
+
+  // ===== 學生 =====
+  let me = null;
+  function start(box, api) {
+    const game = api.game, b = game.bag = { coin: 0, n: RULE.bait, kind: 0, ...game.bag }; game.score = Fish.r1(game.score);
+    const top = el(box, "div", "bar fiTop"), hudE = ["score", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b"), o), {}), field = el(box, "div", "grow fiSea"), foot = el(box, "div", "bar fiFoot");
+    const s = me = { api, game, b, hudE, seen: {}, busy: false, note: null, book: null };
+    s.bookB = el(foot, "button"); s.baitB = el(foot, "button"); s.shopB = el(foot, "button", "", "🛒 釣具店"); s.field = field;
+    s.core = Fish.create(b, (type, x) => event(s, type, x));
+    const v = s.v = canvas(field, (v, dt, t) => frame(s, v, dt, t)), c = v.c;
+    const press = () => { if (!s.busy && !s.book) { s.core.press(); hud(s); } };
+    c.onpointerdown = e => { e.preventDefault(); if (e.button > 0) return; try { c.setPointerCapture(e.pointerId); } catch {} s.finger = e.pointerId; press(); };
+    c.onpointerup = c.onpointercancel = e => { if (e.pointerId === s.finger) s.core.release(); };
+    c.oncontextmenu = e => e.preventDefault();
+    const calm = () => s.core.mode === "idle" || s.core.mode === "show";
+    s.bookB.onclick = () => calm() && book(s);
+    s.shopB.onclick = () => { if (s.busy || !calm()) return; s.core.home(); api.shop({ title: "🛒 釣具店", items: Fish.shop(b), go: "🎣 回去釣魚", bought: k => { if (k === "box") b.n++; if (k === "shr") b.kind = 1; if (k === "star") b.kind = 2; } }, () => resume(s)); };
+    // 換魚餌：只輪到手上有的
+    s.baitB.onclick = () => { if (!calm()) return; do b.kind = ((b.kind || 0) + 1) % 3; while (b.kind && !(b[BAIT[b.kind].key] > 0)); hud(s); };
+    addEventListener("keydown", s.kd = e => {
+      if (s.busy || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (s.book) { if (e.key === "Escape") shut(s); return; }
+      if (e.key !== " " && e.key !== "ArrowDown") return;
+      if (e.target.closest && e.target.closest("button")) e.target.blur();
+      e.preventDefault(); if (!e.repeat) press();
+    });
+    addEventListener("keyup", s.ku = e => { if (e.key === " " || e.key === "ArrowDown") s.core.release(); });
+    addEventListener("blur", s.bl = () => s.core.release());
+    s.timer = setInterval(() => { news(s); hud(s); }, 250);
+    api.show(); hud(s);
+  }
+  function stop() { const s = me; if (!s) return; me = null; removeEventListener("keydown", s.kd); removeEventListener("keyup", s.ku); removeEventListener("blur", s.bl); clearInterval(s.timer); s.v.stop(); }
+  function pause() { if (me) { me.busy = true; me.core.release(); shut(me); } }
+  function resume(s) { if (me !== s) return; s.busy = false; s.api.show(); hud(s); }
+  const note = (s, t) => s.note = { t, at: performance.now() };
+  function event(s, type, x) {
+    const b = s.b;
+    if (type === "lose") note(s, x === "snap" ? "線斷了！魚用力時要放開" : "太慢了，魚餌被吃掉");
+    if (type === "early") note(s, "太早了！等「！」出現再點");
+    if (type === "catch") {
+      const coin = Math.round((TIER[FISH[x.k].t].coin + (x.isNew ? RULE.first : 0)) * s.game.avg / 10);
+      b.coin += coin; x.coin = coin; s.game.score = Fish.r1(s.game.score + x.gain); b.last = x.k; b.lw = x.w; b.lt = serverNow(); s.note = null; s.seen[uid] = b.lt;
+    }
+    if (type !== "early" && type !== "hook") s.api.sync(true);
+    hud(s);
+  }
+  function ask(s) {
+    const b = s.b, n = Fish.full(b);
+    s.api.quiz("魚餌用完了！答對補滿 " + n + " 個", (c, ok) => { b.n = ok ? n : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！魚餌補滿，＋" + c.score + " 金幣" : "先補 " + RULE.wrong + " 個魚餌"; }, () => resume(s));
+  }
+  function frame(s, v, dt, t) {
+    const { g, w, h } = v, k = s.core, b = s.b, now = performance.now(), foot = clamp(h * .13, 44, 72), top = clamp(h * .2, 54, 150), deep = h - foot - top, Y = y => top + y * deep, X = x => x * w;
+    k.asp = w / deep; if (!s.busy && !s.book) k.step(dt);
+    if (k.mode === "idle" && b.n <= 0 && !s.busy && !s.book && (!s.note || now - s.note.at > 1400)) return ask(s);
+    const size = clamp(Math.min(w / 7, deep / 6), 30, 84), rod = ROD[Fish.rodOf(b)], me = clamp(top * .5, 28, 64), tip = clamp(Math.min(w / 21, h / 18), 15, 26);
+    sea(g, w, h, top, t);
+    g.fillStyle = "#F3DDA8"; g.fillRect(0, h - foot, w, foot); g.fillStyle = ink; g.fillRect(0, h - foot, w, 2.5);
+    // 這支釣竿放得到的深度
+    if (rod.reach < 1) { const y = Y(rod.reach) + size * .3; g.fillStyle = "#2F4B7C"; g.globalAlpha = .28; g.fillRect(0, y, w, h - foot - y); g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); text(g, "換釣竿才放得到這裡", w / 2, Math.min(y + tip, h - foot - tip * .6), tip * .8, "#fff"); }
+    for (const f of k.fish) if (f !== k.target || k.mode === "wait") Fish.draw(g, f.k, X(f.x), clamp(Y(f.y), top + size * .4, h - foot - size * .4) + Math.sin(f.p * 2) * 3, size, f.dir, f.p);
+    // 船、釣竿、線、魚鉤
+    const bx = w / 2 - me * 1.7, tx = w / 2, ty = top - me * 1.05 + (k.mode === "reel" ? k.tens * me * .5 : 0);
+    boat(g, bx, top, me, ICONS[players[uid].icon]); g.strokeStyle = ink; g.lineWidth = 8; g.lineCap = "round";
+    for (const c of [[ink, 8], [rod.color, 4]]) { g.strokeStyle = c[0]; g.lineWidth = c[1]; g.beginPath(); g.moveTo(bx + me * .5, top - me * .2); g.quadraticCurveTo(bx + me, top - me * 1.25, tx, ty); g.stroke(); }
+    if (k.mode !== "show") {
+      const shake = k.mode === "reel" && k.burst ? Math.sin(t * 50) * 3 : 0, hy = k.mode === "idle" ? top - me * .35 : Y(k.y) + (k.mode === "bite" ? 8 + Math.sin(t * 40) * 4 : 0);
+      g.strokeStyle = k.tens > .7 ? "#E0455F" : "#fff"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + shake, hy); g.stroke(); g.lineCap = "butt";
+      if (k.mode === "reel" || k.mode === "bite") Fish.draw(g, k.target.k, tx + shake, hy + size * .45, size, 1, k.target.p, false, -Math.PI / 2);
+      else { text(g, BAIT[b.kind || 0].icon, tx, hy + 12, clamp(size * .5, 20, 34)); }
+      if (k.mode === "bite") { const r = size * .55 * (1 + .1 * Math.sin(t * 20)); g.fillStyle = "#F08CA8"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(tx + size, hy, r, 0, TAU); g.fill(); g.stroke(); text(g, "！", tx + size, hy + 2, r * 1.5, "#fff"); }
+      if (k.mode === "reel" && k.burst) label(g, "魚在用力，放開！", tx, clamp(hy - size * .5, top + tip * 2.4, h - foot - size), tip, "#FDD5BE", w - 10);
+    } else got(s, v, k.got, k.t, size, tip, top, h - foot);
+    // 下面永遠寫著現在要做什麼；收線時換成線的拉力
+    const my = h - foot / 2, touch = matchMedia("(pointer:coarse)").matches, tap = touch ? "點一下" : "點一下或按空白鍵";
+    if (k.mode === "reel") {
+      const bw = Math.min(w - 24, 560), x = (w - bw) / 2, bh = foot * .66, y = my - bh / 2;
+      g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x, y, bw, bh, bh / 2); g.fill(); g.save(); g.clip(); g.fillStyle = "#FDD5BE"; g.fillRect(x + bw * .75, y, bw * .25, bh);
+      g.fillStyle = k.tens > .75 ? "#E0455F" : k.tens > .5 ? "#F9D86B" : "#8ED69A"; g.fillRect(x, y, bw * k.tens, bh); g.restore(); g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, bw, bh, bh / 2); g.stroke();
+      text(g, k.burst || k.tens > .75 ? "放開，讓線鬆一點" : k.hold ? "繼續按住收線" : "按住收線", w / 2, my + 1, tip);
+    } else text(g, { idle: tap + "，放線", sink: "再點一下，停在這個深度", wait: "等魚咬鉤……", bite: "快點一下！", show: "" }[k.mode], w / 2, my, tip * 1.15);
+    if (s.note && now - s.note.at < 1400) label(g, s.note.t, w / 2, top + tip * 1.5, tip, "#FDD5BE", w - 8);
+    feed(s, v, tip * .9, tip * .85);
+  }
+  // 釣到了：重量 × 加成
+  function got(s, v, x, t, size, tip, top, bot) {
+    const { g, w } = v, d = FISH[x.k], T = TIER[d.t], bw = Math.min(w - 16, 440), bh = Math.min(bot - top - 8, 330), y = top + (bot - top - bh) / 2, k = Math.min(1, t * 5), f = Math.min(tip * 1.1, bh / 8.5);
+    g.save(); g.translate(w / 2, y + bh / 2); g.scale(.7 + .3 * k, .7 + .3 * k); g.translate(-w / 2, -y - bh / 2);
+    g.fillStyle = T.color; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect((w - bw) / 2, y, bw, bh, 22); g.fill(); g.stroke();
+    Fish.draw(g, x.k, w / 2, y + bh * .29, Math.min(bh * .48, bw * .42) / T.len * 1.1, 1, t);
+    text(g, d.name + "（" + T.name + "）", w / 2, y + bh * .6, f * 1.25);
+    text(g, x.mul > 1 ? x.w + " × " + x.mul + " ＝ " + x.gain + " 公斤" : "＋" + x.gain + " 公斤", w / 2, y + bh * .75, f * 1.25);
+    text(g, [x.isNew ? "📖 新登錄圖鑑！" : "", x.coin ? "💰 ＋" + x.coin : ""].filter(Boolean).join("　") || "再釣一條吧", w / 2, y + bh * .89, f);
+    g.restore();
+  }
+  function hud(s) {
+    if (me !== s || !meta || !players[uid]) return; const b = s.b, h = s.hudE, k = BAIT[b.kind || 0], calm = s.core.mode === "idle" || s.core.mode === "show";
+    h.score.textContent = "🎣 " + s.game.score + " 公斤"; h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+    s.bookB.textContent = "📖 圖鑑 " + Fish.count(b) + "/" + FISH.length; s.baitB.textContent = k.icon + " " + k.name + " " + (b[k.key] || 0);
+    s.bookB.disabled = s.shopB.disabled = s.baitB.disabled = !calm;
+  }
+
+  // ===== 圖鑑 =====
+  function book(s) {
+    shut(s); s.core.release(); if (s.core.mode === "show") s.core.home();
+    const b = s.b, o = s.book = el($("vArcade"), "div", "fiBook"), bar = el(o, "div", "bar"); el(bar, "b", "big", "📖 圖鑑 " + Fish.count(b) + "/" + FISH.length); el(bar, "button", "main", "🎣 回去釣魚").onclick = () => shut(s);
+    const grid = el(o, "div", "grow fiGrid");
+    FISH.forEach((f, i) => {
+      const n = b["f" + i] || 0, T = TIER[f.t], d = el(grid, "div", n ? "" : "no"); d.style.background = n ? T.color : ""; const c = el(d, "canvas");
+      el(d, "b", "", n ? f.name : "？？？"); el(d, "span", "", T.name + (T.mul > 1 ? " ×" + T.mul : ""));
+      const e = el(d, "div", "", n ? "" : "住在" + (f.lo < .3 ? "淺水" : f.lo < .6 ? "中層" : "深海")); if (n) { el(e, "span", "", "最重 " + b["w" + i]); e.append(" "); el(e, "span", "", "共 " + n + " 條"); } c.dataset.k = i; c.dataset.n = n;
+    });
+    pics(s);
+  }
+  function pics(s) { if (s && s.book) s.book.querySelectorAll("canvas").forEach(c => { const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, k = +c.dataset.k; c.width = w * r; c.height = h * r; const g = c.getContext("2d"); g.scale(r, r); Fish.draw(g, k, w / 2, h / 2 + h * .04, Math.min(w * .88, h * 1.1) / TIER[FISH[k].t].len, 1, 0, c.dataset.n === "0"); }); }
+  function shut(s) { if (s.book) { s.book.remove(); s.book = null; } }
+
+  // ===== 老師大螢幕：每人一艘船，下面掛著最近釣到的魚 =====
+  let big = null;
+  function host(box) {
+    if (big && big.round === meta.round && big.code === code) return;
+    hostStop(); const s = big = { round: meta.round, code, seen: {} };
+    s.v = canvas(box, (v, dt, t) => {
+      if (!meta || meta.state !== "play" || meta.game !== "fish") return hostStop();
+      const { g, w, h } = v, list = byJoin(), n = list.length, head = clamp(h * .08, 30, 56); news(s);
+      let c = 1, sz = 0; for (let k = 1; k <= n; k++) { const q = Math.min(w / k / 2.3, (h - head) / Math.ceil(n / k) / 3.3, 90); if (q > sz) { sz = q; c = k; } }
+      const cw = w / c, ch = (h - head) / Math.ceil(n / c || 1);
+      g.fillStyle = "#FFF6DF"; g.fillRect(0, 0, w, head + sz);
+      for (let r = 0; r < Math.ceil(n / c); r++) { g.save(); g.beginPath(); g.rect(0, r ? head + r * ch : 0, w, h); g.clip(); g.translate(0, head + r * ch); sea(g, w, ch + 2, sz * 1.05, t + r); g.restore(); }
+      list.forEach(([id, p], i) => {
+        const b = p.bag || {}, x = cw * (i % c + .5), y = head + Math.floor(i / c) * ch + sz * 1.05, bob = Math.sin(t * 1.5 + i) * 3, f = clamp(sz * .36, 11, 30);
+        boat(g, x, y + bob, sz * .8, ICONS[p.icon], !p.on); if (p.score > 0 && rankOf(id) === 1) text(g, "👑", x + sz * .5, y - sz * .75 + bob, sz * .4);
+        label(g, p.name, x, y + sz * .62, f, p.on ? "#fff" : "#ddd", cw - 6);
+        if (FISH[b.last]) Fish.draw(g, b.last, x, y + sz * 1.13, sz * .72 / TIER[FISH[b.last].t].len * 1.1, 1, t + i);
+        label(g, p.score + (cw < 170 ? "" : " 公斤"), x, y + sz * 1.72, f, "#F9D86B", cw - 6, "｜📖 " + Fish.count(b));
+      });
+      const s0 = clamp(head * .5, 15, 30); if (s.feed && performance.now() - s.feed.at < 4500) feed(s, v, head / 2, s0); else text(g, "稀有 ×3、傳說 ×4，深海才有最稀有的魚", w / 2, head / 2, Math.min(s0, w / 22));
+    });
+  }
+  function hostStop() { if (big) { const b = big; big = null; b.v.stop(); } }
+  return { start, pause, stop, host, resize() { pics(me); }, get me() { return me; } };
 })();
 </script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
