@@ -147,6 +147,20 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 /* 玩動作遊戲時，連按不要變成「點兩下放大」；萬一放大了，仍可用兩指縮回來 */
 #vStage,#vStage *,#vArcade,#vArcade *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .zoomed #vStage,.zoomed #vStage *,.zoomed #vArcade,.zoomed #vArcade *{touch-action:pinch-zoom}
+/* 老師：時間、改題庫 */
+select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px solid var(--ink);border-radius:16px;background:#fff}
+#hSet{flex:1}
+#bList .q{display:flex;gap:10px;align-items:center}#bList .q>div:first-child{flex:1;min-width:0}
+#bList .do{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex:none;max-width:50%}
+#eQ{white-space:pre-wrap;font-size:24px}
+#eOpts{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}#eOpts div{display:flex;gap:8px;align-items:center}
+#eOpts button{flex:none;padding:6px 12px;min-width:118px}#eOpts button[aria-pressed=true]{background:var(--pick-mint)}#eOpts input{flex:1;min-width:0;font-size:22px}
+#eTime,#eScore{width:96px;display:inline-block;text-align:center}
+@media (max-width:640px){#eOpts{grid-template-columns:1fr}.bar.top:has(#hSet){flex-wrap:wrap}#hSet{order:3;flex-basis:100%}#bList .q{flex-direction:column;align-items:stretch}#bList .do{max-width:none}}
+@media (max-height:480px){#eQ{min-height:48px;padding:4px 14px}#vEdit,#vBank{gap:8px;padding:8px 14px}#vEdit .card{padding:8px 14px;gap:6px}}
+#icons button{padding:0;min-width:0;min-height:0;border-radius:16px;font-size:1.15em;line-height:1}#icons button[aria-pressed=true]{background:var(--pick-cream)}#icons button:disabled{opacity:.25}
+#icons{padding-bottom:4px}
+@media (max-width:480px){.wide,#modeRule{display:none}}
 
 /* 砸雪球 */
 #vArcade:has(.snow){touch-action:none;user-select:none;-webkit-user-select:none;gap:8px;max-width:none}
@@ -223,8 +237,10 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 <div class="view" id="vWait" hidden>
   <div class="bar"><b class="big" id="waitCode"></b><span id="waitCount"></span><button class="small dash" id="leave">離開</button></div>
   <div class="bar" id="waitMode"></div>
+  <div class="bar" id="iconHead" hidden><b class="big"><span class="hl">選一個</span>你的角色</b></div>
+  <div class="grid grow" id="icons" hidden></div>
   <div class="grid grow" id="waitList"></div>
-  <div class="bar"><button id="swap">🎲 換角色</button><span>等老師按開始</span></div>
+  <div class="bar"><button id="swap"></button><span>等老師按開始</span></div>
 </div>
 
 <!-- 學生：作答 -->
@@ -281,7 +297,7 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 
 <!-- 老師：匯入題庫 -->
 <div class="view" id="vIn" hidden>
-  <div class="bar"><b class="big"><span class="hl">題庫</span>匯入</b><button class="small dash" id="inBack">離開老師專區</button></div>
+  <div class="bar"><b class="big"><span class="hl">題庫</span>匯入</b><span data-live></span><button class="small dash" id="inBack">離開老師專區</button></div>
   <div class="bar" id="tabs">
     <button data-tab="paste" aria-pressed="false">貼上</button>
     <button data-tab="file" aria-pressed="true">上傳檔案</button>
@@ -323,8 +339,6 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
   </div>
   <div class="card grow"><div class="list" id="qList" tabindex="0"></div></div>
   <div class="bar">
-    <span id="mins" class="bar"><span>遊戲時間</span>
-      <button data-min="5" aria-pressed="false">5 分</button><button data-min="10" aria-pressed="true">10 分</button><button data-min="15" aria-pressed="false">15 分</button></span>
     <button class="main" id="open">開遊戲室</button>
   </div>
   <p class="msg" id="openMsg" role="alert"></p>
@@ -333,18 +347,36 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 <!-- 老師：等候室 -->
 <div class="view" id="vHost" hidden>
   <div class="bar top">
-    <div><div>房號</div><div id="hCode"></div><div id="hCount"></div></div>
+    <div><div>房號</div><div id="hCode"></div><div id="hCount" data-live></div></div>
+    <div class="bar" id="hSet"><label>⏰ <span class="wide">遊戲</span>時間 <select id="hMin"></select></label><button id="toBank"></button></div>
     <div id="qr" class="card"></div>
   </div>
   <div class="bar" id="modes"></div>
   <div class="bar" id="modeRule"></div>
   <div class="grid grow" id="hList"></div>
-  <div class="bar"><button class="main" id="start" disabled>開始遊戲</button><button class="dash" data-close>關閉遊戲室</button><span class="soft">點兩下學生可以請他離開</span></div>
+  <div class="bar"><button class="main" id="start" disabled>開始遊戲</button><button class="dash" data-close>關閉遊戲室</button><span class="soft wide">點兩下學生可以請他離開</span></div>
 </div>
+
+<!-- 老師：在遊戲室裡改題庫 -->
+<div class="view" id="vBank" hidden>
+  <div class="bar"><b class="big" id="bHead"></b><span data-live></span><button class="main" id="bBack">⬅ 回遊戲室</button></div>
+  <div class="card grow"><div class="list" id="bList" tabindex="0"></div></div>
+  <div class="bar"><button id="bNew">＋ 新增一題</button><button id="bSwap">換一份題庫</button><button class="dash" id="bSave">下載題庫</button></div>
+  <p class="msg" id="bMsg" role="alert"></p>
+</div>
+<form class="view" id="vEdit" hidden>
+  <div class="card grow">
+    <label for="eQ" id="eHead"></label>
+    <textarea id="eQ" maxlength="1000"></textarea>
+    <div id="eOpts"></div>
+    <p class="msg" id="eMsg" role="alert"></p>
+  </div>
+  <div class="bar"><label>作答 <input id="eTime" inputmode="numeric" maxlength="3"> 秒</label><label><input id="eScore" inputmode="numeric" maxlength="5"> 分</label><button class="main" id="eSave">儲存</button><button type="button" class="dash" id="eBack">取消</button></div>
+</form>
 
 <!-- 老師：進行中 -->
 <div class="view" id="vRank" hidden>
-  <div class="bar"><b class="big" id="hLeft"></b><span id="hCode2"></span><button class="small dash" id="stop">提早結束</button></div>
+  <div class="bar"><b class="big" id="hLeft"></b><button class="small" id="less">−1 分</button><button class="small" id="more">＋1 分</button><span id="hCode2"></span><span data-live></span><button class="small dash" id="stop">提早結束</button></div>
   <div id="boss" hidden><div id="bossFace">🐲</div><div id="hp"><i></i><b></b></div></div>
   <div class="grow" id="hill" hidden></div>
   <div class="grow" id="arcHost" hidden></div>
@@ -4749,10 +4781,12 @@ async function joinRoom(c, n) {
   // 之前進過這間房就接著玩，分數保留
   const me = old ? { ...old, name: n, on: true } : { name: n, icon: freeIcon(all), on: true, joined: NOW, score: 0, right: 0, wrong: 0 };
   await limit(room("players/" + uid).set(me));
-  players[uid] = { ...me, joined: old ? old.joined : serverNow() };
+  picking = !old; players[uid] = { ...me, joined: old ? old.joined : serverNow() };
   present();
   store.set("room", c); store.set("name", n);
   listen("meta", v => { if (!v) return kicked("老師關閉遊戲室了。"); meta = v; studentDraw(); });
+  // 老師改了題庫：換成新的；萬一遊戲已經開始，用新題庫接著玩，分數保留
+  listen("quiz", v => { if (!v || JSON.stringify(v) === JSON.stringify(quiz)) return; quiz = v; if (game) { stopGame(); studentDraw(); } });
   listen("players", v => {
     players = v || {};
     if (!players[uid]) return kicked("你離開遊戲室了。");
@@ -4773,7 +4807,19 @@ function leaveRoom() { unlisten(); stopGame(); role = null; code = null; meta = 
 function kicked(t) { if (code) room("players/" + uid + "/on").onDisconnect().cancel().catch(() => {}); leaveRoom(); store.set("room", null); view("vJoin"); $("joinMsg").textContent = t; }
 function goAway() { const r = room("players/" + uid); unlisten(); r.onDisconnect().cancel().catch(() => {}); r.remove().catch(console.error); kicked(""); }
 twice($("leave"), "確定離開？", goAway); twice($("leave2"), "確定離開？", goAway);
-$("swap").onclick = () => room("players/" + uid + "/icon").set(freeIcon(players)).catch(console.error);
+// 選角色：剛進房先選一次，之後按「換角色」再選。別人用掉的不能選（人數比角色多時才可以重複）
+let picking = false;
+const setIcon = i => room("players/" + uid + "/icon").set(i).catch(console.error);
+$("swap").onclick = () => { picking = !picking; studentDraw(); };
+function iconsDraw() {
+  const box = $("icons"), all = Object.values(players), mine = players[uid].icon, full = all.length > ICONS.length;
+  $("icons").hidden = $("iconHead").hidden = !picking; $("waitList").hidden = $("waitMode").hidden = picking;
+  $("swap").textContent = picking ? "就用 " + ICONS[mine] : ICONS[mine] + " 換角色"; $("swap").classList.toggle("main", picking);
+  if (!picking) return;
+  if (!box.children.length) ICONS.forEach((t, i) => el(box, "button", "", t).onclick = () => { picking = false; setIcon(i); studentDraw(); });
+  [...box.children].forEach((b, i) => { b.setAttribute("aria-pressed", i === mine); b.disabled = i !== mine && !full && all.some(p => p.icon === i); });
+  fitGrid(box, 1.4);
+}
 
 let game = null; // 這一場的作答狀態
 // 合作型的動作遊戲可以自己決定要顯示的文字：rank 遊戲中的名次、result 結束時的標題
@@ -4786,11 +4832,11 @@ function studentDraw() {
     stopGame(); view("vWait");
     // 兩人同時進來剛好選到同一個角色，晚到的自動換一個
     const list = byJoin(), i = list.findIndex(([id]) => id === uid);
-    if (list.slice(0, i).some(([, p]) => p.icon === players[uid].icon) && list.length <= ICONS.length) return void $("swap").onclick();
+    if (list.slice(0, i).some(([, p]) => p.icon === players[uid].icon) && list.length <= ICONS.length) { toast("這個角色剛剛有人選了，先幫你換一個"); return void setIcon(freeIcon(players)); }
     $("waitCode").textContent = "房號 " + code;
     $("waitCount").textContent = Object.keys(players).length + " 人";
     const m = mode(); $("waitMode").textContent = m.icon + " " + m.name + "：" + m.rule;
-    return tags($("waitList"));
+    iconsDraw(); return tags($("waitList"));
   }
   if (!game || game.round !== meta.round) startGame();
   $("meRank").textContent = meta.game === "boss" ? "🐲 剩下 " + hpLeft() : teamText("rank") || "第 " + rankOf(uid) + " 名";
@@ -4930,14 +4976,17 @@ function missed(miss, box, head, title, none, text) {
 }
 
 // ===== 老師：密碼 =====
-$("toTeacher").onclick = () => { if (store.get("pass") === PASS) return view("vIn"); view("vPass"); $("pass").focus(); };
-$("passBack").onclick = $("inBack").onclick = () => view("vJoin");
+$("toTeacher").onclick = () => { if (store.get("pass") === PASS) return openIn(); view("vPass"); $("pass").focus(); };
+$("passBack").onclick = () => view("vJoin");
+$("inBack").onclick = () => role === "host" ? bankDraw() : view("vJoin");
+// 匯入畫面：開房前用，也可以在遊戲室裡換題庫時用
+function openIn() { $("inBack").textContent = role === "host" ? "⬅ 不換了" : "離開老師專區"; view("vIn"); }
 $("vPass").onsubmit = async e => {
   e.preventDefault();
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode($("pass").value));
   const h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
   $("pass").value = ""; $("passMsg").textContent = h === PASS ? "" : "密碼不對。";
-  if (h === PASS) { store.set("pass", PASS); view("vIn"); }
+  if (h === PASS) { store.set("pass", PASS); openIn(); }
 };
 
 // ===== 老師：匯入題庫 =====
@@ -4946,7 +4995,7 @@ const DEMO = [Bank.COLS,
   ["3 × 7 = ？", "18", "24", "21", "", "選項三", "15", "10"],
   ["下面哪一個是哺乳類動物？", "海豚", "鯊魚", "企鵝", "烏龜", "選項一", "20", "20"],
   ["一年有幾個季節？", "3 個", "6 個", "4 個", "", "4 個", "", ""]];
-let tab = "file", file = null, result = null, minutes = 10;
+let tab = "file", file = null, result = null, panel = false; // panel：老師在遊戲室裡正在改題庫
 const inSay = t => $("inMsg").textContent = t;
 function setTab(k) {
   tab = k; inSay("");
@@ -4985,7 +5034,7 @@ function showCheck() {
   const { good, bad, notes } = result;
   $("sum").textContent = (bad.length ? "有 " + bad.length + " 題要修正，不會出現在遊戲裡。" : "全部都可以用！") + notes.join("");
   $("showBad").textContent = "要修正 " + bad.length; $("showBad").hidden = !bad.length; $("showGood").textContent = "可以用 " + good.length;
-  $("open").disabled = !good.length; $("openMsg").textContent = "";
+  $("open").disabled = !good.length; $("open").textContent = role === "host" ? "換成這份題庫" : "開遊戲室"; $("openMsg").textContent = "";
   view("vCheck"); qlist(bad.length ? "bad" : "good");
 }
 function qlist(k) {
@@ -4994,22 +5043,24 @@ function qlist(k) {
   result[k].forEach((it, i) => k === "bad" ? card(box, it, "第 " + it.row + " 列　", it.why.join("；"), true) : card(box, it, i + 1 + ". ", it.time + " 秒　" + it.score + " 分"));
 }
 $("showBad").onclick = () => qlist("bad"); $("showGood").onclick = () => qlist("good");
-$("again").onclick = () => view("vIn");
+$("again").onclick = openIn;
 $("demo").onclick = () => { setTab("paste"); $("text").value = DEMO.map(r => r.join("\t")).join("\n"); };
 $("tpl").onclick = () => {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + DEMO.slice(0, 3).map(r => r.join(",")).join("\r\n")], { type: "text/csv" }));
-  a.download = "題庫表格.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  csv(DEMO.slice(0, 3), "題庫表格.csv");
 };
-document.querySelectorAll("#mins button").forEach(b => b.onclick = () => {
-  minutes = +b.dataset.min; document.querySelectorAll("#mins button").forEach(x => x.setAttribute("aria-pressed", x === b));
-});
+function csv(rows, name) {
+  const cell = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 
 // ===== 老師：遊戲室 =====
 $("open").onclick = async () => {
   $("open").disabled = true; $("openMsg").textContent = "";
+  const q = result.good.map(({ q, opts, ans, time, score }) => ({ q, opts, ans, time, score }));
+  if (role === "host") { if (await setBank(q, $("openMsg"))) bankDraw(true); $("open").disabled = false; return; }
   try {
-    await login();
-    const q = result.good.map(({ q, opts, ans, time, score }) => ({ q, opts, ans, time, score }));
+    await login(); const minutes = +store.get("min") || 10;
     // 隨機房號；剛好有人在用就換一個
     for (let i = 0; ; i++) {
       code = String(1000 + Math.floor(Math.random() * 9000));
@@ -5021,20 +5072,23 @@ $("open").onclick = async () => {
   $("open").disabled = false;
 };
 function hostRoom(q) {
-  role = "host"; quiz = q; players = {}; meta = null;
+  role = "host"; quiz = q; players = {}; meta = null; panel = false;
   $("hCode").textContent = code; $("hCode2").textContent = "房號 " + code;
   const qr = qrcode(0, "M"); qr.addData(location.origin + location.pathname + "?room=" + code); qr.make();
   $("qr").innerHTML = qr.createSvgTag({ scalable: true, margin: 0 });
   listen("meta", v => { if (!v) return hostGone(); meta = v; hostDraw(); });
   listen("players", v => { players = v || {}; hostDraw(); });
 }
-function hostGone() { unlisten(); role = null; code = null; meta = null; store.set("host", null); view(result ? "vCheck" : "vIn"); }
+function hostGone() { unlisten(); role = null; panel = false; document.querySelectorAll("[data-live]").forEach(e => e.textContent = ""); code = null; meta = null; store.set("host", null); result ? showCheck() : openIn(); }
 function hostDraw() {
   if (!meta) return;
-  const n = Object.keys(players).length;
+  const n = Object.keys(players).length, on = Object.values(players).filter(p => p.on).length;
+  document.querySelectorAll("[data-live]").forEach(e => e.textContent = "🟢 上線 " + on + " 人" + (n > on ? "（" + (n - on) + " 人斷線）" : ""));
+  if (meta.state !== "lobby") panel = false;
   if (meta.state === "lobby") {
-    view("vHost");
-    $("hCount").textContent = "已加入 " + n + " 人"; $("start").disabled = !n;
+    if (panel) return; // 正在改題庫，不要跳回遊戲室
+    view("vHost"); $("start").disabled = !n;
+    minDraw(); $("toBank").textContent = "✏️ 題庫 " + quiz.length + " 題";
     modesDraw(); pod = "";
     tags($("hList"), (d, id) => d.onclick = () => {
       if (d.classList.contains("sure")) return room("players/" + id).remove().catch(console.error);
@@ -5077,6 +5131,62 @@ function modesDraw() {
   [...box.children].forEach(b => b.dataset.k ? b.setAttribute("aria-pressed", b.dataset.k === meta.game) : (b.hidden = meta.game !== "shop" && meta.game !== "snow", b.textContent = meta.game === "snow" ? "同學互丟：" + (optOn("pvp") ? "開" : "關，只丟雪人") : "互動道具：" + (optOn("items") ? "開" : "關")));
   $("modeRule").textContent = mode().rule;
 }
+// 遊戲時間：等候室用選的；進行中可以加減 1 分鐘（meta.minutes 也要一起改，守城堡靠它算開始的時間）
+const MINS = [3, 5, 8, 10, 12, 15, 20, 25, 30, 40];
+function minDraw() {
+  const s = $("hMin"), list = [...new Set([...MINS, meta.minutes])].sort((a, b) => a - b);
+  if (s.options.length !== list.length || !list.includes(+s.value)) { s.textContent = ""; list.forEach(m => el(s, "option", "", m + " 分鐘").value = m); }
+  s.value = meta.minutes;
+}
+$("hMin").onchange = e => { store.set("min", e.target.value); room("meta/minutes").set(+e.target.value).catch(console.error); };
+function addMin(d) {
+  if (!meta || meta.state !== "play" || meta.minutes + d < 1 || meta.minutes + d > 60 || meta.endsAt + d * 60000 < serverNow() + 5000) return;
+  room("meta").update({ minutes: meta.minutes + d, endsAt: meta.endsAt + d * 60000 }).catch(console.error);
+}
+$("more").onclick = () => addMin(1); $("less").onclick = () => addMin(-1);
+
+// ===== 老師：在遊戲室裡改題庫 =====
+let editing = -1, right = 0; // 正在改第幾題（-1 是新增）、哪個選項是正確答案
+async function setBank(q, msg) {
+  msg.textContent = "";
+  try { await limit(room("quiz").set(q)); quiz = q; return true; } catch (e) { msg.textContent = why(e); return false; }
+}
+function bankDraw(top) {
+  panel = true; $("bMsg").textContent = ""; $("bHead").textContent = "📚 題庫 " + quiz.length + " 題";
+  const box = $("bList"), at = top ? 0 : box.scrollTop; box.textContent = "";
+  quiz.forEach((it, i) => {
+    card(box, it, i + 1 + ". ", it.time + " 秒　" + it.score + " 分");
+    const d = box.lastChild, body = document.createElement("div"); body.append(...d.childNodes); d.append(body);
+    const act = el(d, "div", "do"); el(act, "button", "small", "✏️ 修改").onclick = () => editDraw(i);
+    if (quiz.length > 1) twice(el(act, "button", "small dash", "刪除"), "確定刪除？", async () => { if (await setBank(quiz.filter((_, k) => k !== i), $("bMsg"))) bankDraw(); });
+  });
+  view("vBank"); box.scrollTop = at;
+}
+$("toBank").onclick = () => bankDraw(true);
+$("bBack").onclick = () => { panel = false; hostDraw(); };
+$("bNew").onclick = () => editDraw(-1); $("bSwap").onclick = openIn; $("eBack").onclick = () => bankDraw();
+$("bSave").onclick = () => csv([Bank.COLS, ...quiz.map(asRow)], "題庫.csv");
+const asRow = it => [it.q, ...[0, 1, 2, 3].map(k => it.opts[k] || ""), Bank.COLS[1 + it.ans], it.time, it.score];
+function editDraw(i) {
+  editing = i; const it = quiz[i] || { q: "", opts: [], ans: 0, time: 30, score: 10 }, box = $("eOpts");
+  $("eHead").textContent = i < 0 ? "新增一題。按一下「選項」可以設成正確答案" : "第 " + (i + 1) + " 題。按一下「選項」可以設成正確答案"; $("eMsg").textContent = "";
+  $("eQ").value = it.q; $("eTime").value = it.time; $("eScore").value = it.score; right = it.ans; box.textContent = "";
+  const mark = () => [...box.children].forEach((d, k) => { d.firstChild.setAttribute("aria-pressed", k === right); d.firstChild.textContent = (k === right ? "✓ " : "") + Bank.COLS[1 + k]; });
+  for (let k = 0; k < 4; k++) { const d = el(box, "div"), b = el(d, "button"), t = el(d, "input"); b.type = "button"; b.onclick = () => { right = k; mark(); }; t.value = it.opts[k] || ""; t.maxLength = 500; t.setAttribute("aria-label", Bank.COLS[1 + k]); }
+  mark(); view("vEdit");
+}
+$("vEdit").onsubmit = async e => {
+  e.preventDefault();
+  // 用匯入題庫的同一套規則檢查
+  const r = Bank.check([Bank.COLS, [$("eQ").value, ...[...$("eOpts").querySelectorAll("input")].map(x => x.value), Bank.COLS[1 + right], $("eTime").value, $("eScore").value]]);
+  if (!r.good.length) return void ($("eMsg").textContent = r.fatal ? "請先寫題目和選項。" : r.bad[0].why.join("；").replace(/正確答案「(.+?)」對不到任何選項/, "正確答案「$1」是空白的"));
+  const { q, opts, ans, time, score } = r.good[0], list = [...quiz], it = { q, opts, ans, time, score };
+  if (list.some((x, i) => i !== editing && x.q === q)) return void ($("eMsg").textContent = "題庫裡已經有一樣的題目。");
+  editing < 0 ? list.push(it) : list[editing] = it;
+  $("eSave").disabled = true; const isNew = editing < 0;
+  if (await setBank(list, $("eMsg"))) { bankDraw(); if (isNew) $("bList").scrollTop = 1e9; }
+  $("eSave").disabled = false;
+};
 function bossDraw() {
   const hp = (meta.opt || {}).hp || 1, left = hpLeft(), bar = $("hp");
   if (bar.dataset.v && +bar.dataset.v > left) { const f = $("bossFace"); f.classList.remove("hit"); void f.offsetWidth; f.classList.add("hit"); }
@@ -5131,7 +5241,7 @@ $("start").onclick = () => room("meta").update({ state: "play", endsAt: serverNo
 twice($("stop"), "確定結束？", finish);
 // 再玩一次：同一個房號、同一份題庫，分數歸零，離線的學生移除
 $("replay").onclick = () => {
-  const up = { "meta/state": "lobby", "meta/round": meta.round + 1, "meta/endsAt": null, fx: null };
+  const up = { "meta/state": "lobby", "meta/round": meta.round + 1, "meta/endsAt": null, "meta/minutes": +store.get("min") || 10, fx: null };
   for (const [id, p] of Object.entries(players)) p.on ? Object.assign(up, { ["players/" + id + "/score"]: 0, ["players/" + id + "/right"]: 0, ["players/" + id + "/wrong"]: 0, ["players/" + id + "/miss"]: null, ["players/" + id + "/bag"]: null }) : up["players/" + id] = null;
   room().update(up).catch(console.error);
 };
