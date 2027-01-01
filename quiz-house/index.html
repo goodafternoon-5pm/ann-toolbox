@@ -161,6 +161,8 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 #icons button{padding:0;min-width:0;min-height:0;border-radius:16px;font-size:1.15em;line-height:1}#icons button[aria-pressed=true]{background:var(--pick-cream)}#icons button:disabled{opacity:.25}
 #icons{padding-bottom:4px}
 @media (max-width:480px){.wide,#modeRule{display:none}}
+/* 玩法變多了：矮的畫面排成兩列小按鈕，才放得下學生名單 */
+@media (max-height:480px){#modes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}#modes button{font-size:15px;padding:4px 2px;min-height:40px;white-space:nowrap}}
 
 /* 砸雪球 */
 #vArcade:has(.snow){touch-action:none;user-select:none;-webkit-user-select:none;gap:8px;max-width:none}
@@ -212,6 +214,15 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 .mo_n.few{background:var(--pick-peach)}
 .mole{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
 .moleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+
+/* 彈珠打方塊 */
+#vArcade:has(.brick){gap:8px;max-width:none}
+.brTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
+.br_n{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px;white-space:nowrap}
+.br_n.few{background:var(--pick-peach)}
+.brick{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.brickC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+@media (max-height:480px){.brTop{max-width:none;flex-wrap:nowrap;font-size:17px;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -4657,6 +4668,274 @@ ARCADE.mole = (() => {
 })();
 }
 </script>
+<script>// ===== 彈珠打方塊（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
+// 各玩各的：遊戲都在學生自己的裝置上跑，網路只傳分數，所以網路慢也不影響。
+// Brick 是遊戲規則（不碰畫面，brick.bot.js 用它估難度）；下面的 ARCADE.brick 是畫面和操作。
+const Brick = (() => {
+  const RULE = {
+    uses: 5,               // 答對一次，彈珠可以彈起幾下（發射、接住都算 1 下）
+    miss: 1,               // 漏接多用掉幾下；一直漏接就是玩 3 下答題，全部接住是 5 下
+    speed: [330, 430],     // 彈珠速度：[剛開始, 快結束時]
+    paddle: 100, wide: 160, // 底板長度：平常、加長時
+    hard: 0.12,            // 硬方塊的比例：要打 2 下，一定掉道具
+    drop: 0.1,             // 一般方塊掉道具的機率
+    left: 3                // 剩幾塊就換下一面牆，不用一直找最後一塊
+  };
+  // 場地大小固定，每台裝置都一樣，比較公平；畫面再等比例放大
+  const W = 480, H = 560, COLS = 8, ROWS = 6, BW = W / COLS, BH = 30, TOP = 50, PY = 496, R = 9;
+  // 休息站的道具，金幣靠答題賺。掉下來的道具也是同樣的效果，get 是撿到一個加多少
+  const SHOP = {
+    fire: { icon: "🔥", name: "火焰彈珠", cost: 20, max: 6, add: 3, get: 1, text: "接下來 3 下，穿過方塊一路打" },
+    split: { icon: "✨", name: "分身彈珠", cost: 20, max: 6, add: 3, get: 1, text: "接下來 3 下，多 2 顆小彈珠幫忙" },
+    big: { icon: "🎈", name: "大彈珠", cost: 20, max: 10, add: 5, get: 2, text: "接下來 5 下，彈珠變大" },
+    wide: { icon: "📏", name: "加長底板", cost: 20, max: 10, add: 5, get: 2, text: "接下來 5 下，底板變長" },
+    net: { icon: "🥅", name: "救命網", cost: 20, max: 3, get: 1, text: "漏接時，幫你彈回去 1 次" }
+  };
+  const DROPS = ["fire", "split", "big", "wide", "net", "coin", "coin"], COIN = 3; // 撿到金幣袋得幾枚
+  // 每面牆的形狀，輪流出現
+  const WALLS = [
+    ["........", "########", "########", "########", "########", "........"],
+    ["...##...", "..####..", ".######.", "########", "########", "........"],
+    [".##..##.", "########", "########", ".######.", "..####..", "...##..."],
+    ["##.##.##", "##.##.##", "##.##.##", "##.##.##", "##.##.##", "........"],
+    [".######.", "##.##.##", "########", "#.####.#", "##....##", ".######."],
+    ["#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#", "#.#.#.#.", ".#.#.#.#"],
+    ["########", "#......#", "#.####.#", "#.####.#", "#......#", "########"]
+  ];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (p, k) => p[0] + (p[1] - p[0]) * k;
+  // 一位學生的場地。b 是背包（n 是彈珠還能彈幾下）；g.score 是打掉幾塊
+  // seed 一樣，每個人遇到的牆就一樣
+  function create(b, g, seed = 1, rnd = Math.random) {
+    const w = { t: 0, px: W / 2, ball: null, small: [], drops: [], cells: [], ev: [], aim: 0, over: false, speed: RULE.speed[0], wallAt: 0 };
+    const say = (kind, x, y, more) => w.ev.push({ kind, x, y, ...more });
+    const pw = () => b.wide > 0 ? RULE.wide : RULE.paddle;
+    w.width = pw;
+    w.build = () => {
+      let s = (seed * 31 + b.wall * 7919) % 2147483647 || 1; const r = () => (s = s * 48271 % 2147483647) / 2147483647; r();
+      const map = WALLS[(seed + b.wall) % WALLS.length];
+      w.cells = Array.from({ length: COLS * ROWS }, (_, i) => map[Math.floor(i / COLS)][i % COLS] === "#" ? (r() < RULE.hard ? 2 : 1) : 0);
+      w.hard = w.cells.map(c => c === 2); w.wallAt = w.t;
+    };
+    w.hold = () => { w.ball = null; w.small = []; }; // 彈珠放回底板上，等學生發射
+    const shoot = (x, y, a, more) => ({ x, y, dx: Math.sin(a), dy: -Math.cos(a), ...more });
+    // 彈起一下：用掉 1 下，道具也在這時候用
+    function launch(x, a) {
+      b.n--; const fire = b.fire > 0, big = b.big > 0, two = b.split > 0;
+      if (fire) b.fire--; if (big) b.big--;
+      w.ball = shoot(x, PY - (big ? 15 : R) - 1, a, { r: big ? 15 : R, fire });
+      if (two) { b.split--; for (const d of [-0.4, 0.4]) w.small.push(shoot(x, PY - 8, clamp(a + d, -1.05, 1.05), { r: 6, small: true })); }
+    }
+    w.serve = () => { if (w.ball || w.over || b.n <= 0) return false; launch(w.px, w.aim); say("serve", w.px, PY); return true; };
+    function breakAt(i, ball) {
+      const x = (i % COLS + 0.5) * BW, y = TOP + (Math.floor(i / COLS) + 0.5) * BH;
+      if (w.cells[i] === 2 && !ball.fire) { w.cells[i] = 1; say("crack", x, y); return; }
+      w.cells[i] = 0; g.score++; say("break", x, y, { c: Math.floor(i / COLS), n: 1 });
+      if (w.hard[i] || rnd() < RULE.drop) w.drops.push({ x, y, type: DROPS[Math.floor(rnd() * DROPS.length)] });
+    }
+    // 移動一小步並反彈；回傳 true 表示掉到底板的高度或更下面
+    function move(o, d) {
+      const hit = (x, y) => { // 圓形碰到哪一塊（找最近的）
+        let best = -1, bd = o.r * o.r;
+        for (let r = Math.floor((y - o.r - TOP) / BH); r <= Math.floor((y + o.r - TOP) / BH); r++) for (let c = Math.floor((x - o.r) / BW); c <= Math.floor((x + o.r) / BW); c++) {
+          if (r < 0 || r >= ROWS || c < 0 || c >= COLS || !w.cells[r * COLS + c]) continue;
+          const nx = clamp(x, c * BW, (c + 1) * BW) - x, ny = clamp(y, TOP + r * BH, TOP + (r + 1) * BH) - y, q = nx * nx + ny * ny;
+          if (q < bd) { bd = q; best = r * COLS + c; }
+        }
+        return best;
+      };
+      o.x += o.dx * d; let i = hit(o.x, o.y);
+      if (i >= 0) { breakAt(i, o); if (!o.fire) { o.x -= o.dx * d; o.dx *= -1; } }
+      o.y += o.dy * d; i = hit(o.x, o.y);
+      if (i >= 0) { breakAt(i, o); if (!o.fire) { o.y -= o.dy * d; o.dy *= -1; } }
+      if (o.x < o.r) { o.x = o.r; o.dx = Math.abs(o.dx); } else if (o.x > W - o.r) { o.x = W - o.r; o.dx = -Math.abs(o.dx); }
+      if (o.y < o.r) { o.y = o.r; o.dy = Math.abs(o.dy); }
+    }
+    const on = (x, r) => Math.abs(x - w.px) <= pw() / 2 + r * 0.7;
+    const done = (x, kind) => { w.over = true; w.ball = null; w.small = []; say(kind, x, PY); };
+    w.step = (dt, level = 0) => {
+      w.t += dt; w.aim = Math.sin(w.t * 2.2) * 0.85; w.speed = mix(RULE.speed, level);
+      w.px = clamp(w.px, pw() / 2, W - pw() / 2);
+      w.drops = w.drops.filter(d => {
+        d.y += 150 * dt;
+        if (d.y > PY - 14 && d.y < PY + 26 && on(d.x, 18)) {
+          if (d.type === "coin") b.coin += COIN; else b[d.type] = Math.min(SHOP[d.type].max, (b[d.type] || 0) + SHOP[d.type].get);
+          say("get", d.x, PY - 20, { type: d.type }); return false;
+        }
+        return d.y < H + 20;
+      });
+      const steps = Math.ceil(w.speed * dt / 4) || 1, d = w.speed * dt / steps;
+      for (let k = 0; k < steps; k++) {
+        w.small = w.small.filter(o => { move(o, d); return o.y < PY; }); // 小彈珠不用接，落下就消失
+        const o = w.ball; if (!o) continue;
+        const before = o.y; move(o, d);
+        if (o.dy > 0 && before + o.r < PY && o.y + o.r >= PY && on(o.x, o.r)) {
+          const a = clamp((o.x - w.px) / (pw() / 2), -1, 1) * 1.0; // 打到底板哪裡，決定往哪個方向彈
+          if (b.wide > 0) b.wide--;
+          if (b.n <= 0) { done(o.x, "tired"); return; }
+          launch(o.x, a); say("catch", o.x, PY);
+        } else if (o.y > H + o.r) {
+          if (b.wide > 0) b.wide--;
+          if (b.n <= 0) { done(clamp(o.x, 40, W - 40), "tired"); return; }
+          if (b.net > 0) { b.net--; launch(o.x, clamp(Math.asin(clamp(o.dx, -1, 1)), -0.8, 0.8)); say("net", o.x, PY); continue; }
+          b.n = Math.max(0, b.n - RULE.miss);
+          if (b.n <= 0) { done(clamp(o.x, 40, W - 40), "tired"); return; }
+          say("miss", clamp(o.x, 40, W - 40), PY - 10); w.hold();
+        }
+      }
+      // 快打完了：等彈珠離開方塊區，再放下一面牆
+      if (w.cells.filter(Boolean).length <= RULE.left && (!w.ball || w.ball.y > TOP + ROWS * BH + 20)) { b.wall++; w.build(); say("wall", W / 2, 260); }
+    };
+    b.wall = b.wall || 0; w.build();
+    return w;
+  }
+  return { RULE, SHOP, COIN, W, H, COLS, ROWS, BW, BH, TOP, PY, R, create };
+})();
+
+if (typeof module !== "undefined") module.exports = Brick;
+else {
+Modes.LIST.brick = { icon: "🧱", name: "彈珠打方塊", rule: "移動底板接住彈珠，打掉方塊。彈珠沒力了就答題，打掉最多方塊的人獲勝。", unit: " 塊", arcade: 1 };
+ARCADE.brick = (() => {
+  const { RULE, SHOP, COIN, W, H, COLS, BW, BH, TOP, PY, R } = Brick, ink = "#5A4234", FONT = 'px "jf-openhuninn","Zen Maru Gothic",sans-serif';
+  const ROW = ["#F9C6D4", "#FDD5BE", "#FBE49A", "#CDEFD9", "#C4E8EE", "#C9DDF7"];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), calm = matchMedia("(prefers-reduced-motion:reduce)").matches, coarse = matchMedia("(pointer:coarse)").matches;
+  let me = null;
+
+  // ===== 畫圖（座標都是場地的 480 × 560） =====
+  const shape = (g, fill, draw, line = 3) => { g.beginPath(); draw(); g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = ink; g.stroke(); } };
+  function label(g, t, x, y, s, bg, max = W - 16) {
+    g.font = "700 " + s + FONT; let w = g.measureText(t).width;
+    if (w > max - 24) { s *= (max - 24) / w; g.font = "700 " + s + FONT; w = max - 24; }
+    x = clamp(x, w / 2 + 14, W - w / 2 - 14); g.textAlign = "center"; g.textBaseline = "middle";
+    shape(g, bg, () => g.roundRect(x - w / 2 - 10, y - s * 0.75, w + 20, s * 1.5, s * 0.5)); g.fillStyle = ink; g.fillText(t, x, y + 1);
+  }
+  const emoji = (g, t, x, y, s) => { g.font = s + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink; g.fillText(t, x, y); };
+  function block(g, x, y, c, hard, hp) {
+    shape(g, hard ? "#B9C3D6" : ROW[c], () => g.roundRect(x + 2, y + 2, BW - 4, BH - 4, 7), 2.5);
+    g.fillStyle = "#ffffff99"; g.beginPath(); g.roundRect(x + 8, y + 6, BW - 24, 4, 2); g.fill();
+    if (hard && hp === 2) for (const k of [10, BW - 10]) shape(g, "#fff", () => g.arc(x + k, y + BH / 2 + 2, 3.5, 0, 7), 2); // 螺絲：還沒打過
+    if (hard && hp === 1) { g.lineWidth = 2.5; g.strokeStyle = ink; g.beginPath(); g.moveTo(x + 22, y + 3); g.lineTo(x + 30, y + 13); g.lineTo(x + 25, y + 18); g.lineTo(x + 35, y + BH - 3); g.stroke(); } // 裂痕
+  }
+  function marble(g, o) {
+    if (o.fire) for (let i = 3; i; i--) { g.globalAlpha = 0.5 / i; shape(g, "#F79A5B", () => g.arc(o.x - o.dx * i * 9, o.y - o.dy * i * 9, o.r, 0, 7), 0); g.globalAlpha = 1; }
+    shape(g, o.fire ? "#F79A5B" : o.small ? "#F9D86B" : "#F08CA8", () => g.arc(o.x, o.y, o.r, 0, 7), o.small ? 2 : 3);
+    shape(g, "#fff", () => g.arc(o.x - o.r * 0.3, o.y - o.r * 0.3, o.r * 0.25, 0, 7), 0);
+  }
+
+  // ===== 學生 =====
+  function start(box, api) {
+    const game = api.game, b = game.bag = { n: RULE.uses, wall: 0, ...game.bag, ...players[uid].bag };
+    const top = el(box, "div", "bar brTop"), hudE = ["score", "n", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "br_" + k), o), {});
+    const go = el(top, "button", "small", "⛺ 休息站"), field = el(box, "div", "grow brick"), c = el(field, "canvas", "brickC");
+    const s = me = { api, game, b, hudE, c, g: c.getContext("2d"), w: Brick.create(b, game, api.seed), fx: [], want: null, keys: {}, kb: false, served: 0, done: 0, wait: 0, busy: false, last: performance.now() };
+    const at = e => { const r = c.getBoundingClientRect(), l = layout(c.clientWidth, c.clientHeight); s.kb = false; s.want = (e.clientX - r.left - l.x) / l.k; };
+    c.onpointerdown = e => { e.preventDefault(); if (e.button) return; try { c.setPointerCapture(e.pointerId); } catch (x) {} s.down = e.pointerId; at(e); };
+    c.onpointermove = e => { if (e.pointerType === "mouse" || e.pointerId === s.down) at(e); }; // 滑鼠不用按住；手指要按著滑
+    c.onpointerup = e => { if (e.pointerId !== s.down) return; s.down = null; at(e); serve(s); };
+    c.onpointercancel = e => { if (e.pointerId === s.down) s.down = null; };
+    c.oncontextmenu = e => e.preventDefault();
+    const KEY = { ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R", " ": "S", ArrowUp: "S", Enter: "S" };
+    addEventListener("keydown", s.kd = e => {
+      const k = KEY[e.key]; if (!k || s.busy || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest && e.target.closest("button")) { if (e.key === "Enter") return; e.target.blur(); }
+      e.preventDefault(); s.kb = true; s.want = null;
+      if (k !== "S") s.keys[k] = true; else if (!e.repeat) serve(s);
+    });
+    addEventListener("keyup", s.ku = e => { const k = KEY[e.key]; if (k) s.keys[k] = false; });
+    addEventListener("blur", s.bl = () => s.keys = {});
+    go.onclick = () => { if (!s.busy && !s.done) api.shop({ title: "⛺ 休息站", items: SHOP, go: "🧱 回去打方塊" }, () => resume(s)); };
+    s.timer = setInterval(() => hud(s), 250);
+    s.raf = requestAnimationFrame(function loop(t) { s.raf = requestAnimationFrame(loop); frame(s, t); });
+    api.show(); hud(s);
+  }
+  function stop() {
+    const s = me; if (!s) return; me = null;
+    removeEventListener("keydown", s.kd); removeEventListener("keyup", s.ku); removeEventListener("blur", s.bl); clearInterval(s.timer); cancelAnimationFrame(s.raf);
+    // 最後兩秒的分數還沒送出就先送
+    if (s.dirty && s.api.alive() && meta && meta.state !== "lobby" && meta.round === s.game.round && players[uid]) s.api.sync(true);
+  }
+  function pause() { const s = me; if (s) { s.busy = true; s.keys = {}; s.down = null; } }
+  // 回到遊戲：彈珠還在飛的話，先停 1 秒讓學生準備
+  function resume(s) { if (me !== s) return; s.done = 0; s.w.over = false; s.fx = []; s.busy = false; s.last = performance.now(); s.wait = s.w.ball ? s.last + 1000 : 0; s.api.show(); hud(s); if (s.b.n <= 0 && !s.w.ball) ask(s); }
+  // 場地等比例放大。直拿時下面留空間給手指，才不會擋到底板
+  function layout(cw, ch) { const k = Math.min(cw / W, ch / H), rest = ch - H * k; return { k, x: (cw - W * k) / 2, y: Math.max(0, rest - 130) / 2, rest }; }
+  function serve(s) { if (s.busy || s.done || s.wait || !s.w.serve()) return; s.served++; changed(s); }
+  function changed(s) { s.dirty = true; s.api.sync(); hud(s); }
+  const SND = { serve: "throw", "catch": "jump", "break": "bonk", crack: "clank", get: "gold", net: "shield", miss: "miss", wall: "level", tired: "fall" };
+  function events(s) {
+    for (const e of s.w.ev) {
+      sfx(SND[e.kind]); e.at = s.w.t;
+      e.say = e.kind === "miss" ? "漏接了！少彈 " + RULE.miss + " 下" : e.kind === "net" ? "救命網彈回去了" : e.kind === "wall" ? "新的一面牆！" : e.kind === "get" ? (e.type === "coin" ? "💰 ＋" + COIN + " 金幣" : SHOP[e.type].icon + " " + SHOP[e.type].name) : "";
+      if (e.say || e.kind === "break") s.fx.push(e);
+    }
+    if (s.w.ev.length) { s.w.ev = []; changed(s); }
+  }
+  function frame(s, now) {
+    const dt = Math.min(0.1, (now - s.last) / 1000), cw = s.c.clientWidth, ch = s.c.clientHeight; s.last = now;
+    if (s.busy || !cw || !ch || !meta || !players[uid]) return;
+    const r = Math.min(2, devicePixelRatio || 1), { g, w, b } = s;
+    if (s.cw !== cw || s.ch !== ch || s.r !== r) { Object.assign(s, { cw, ch, r }); s.c.width = cw * r; s.c.height = ch * r; }
+    if (s.wait && now >= s.wait) s.wait = 0;
+    const dir = (s.keys.R ? 1 : 0) - (s.keys.L ? 1 : 0);
+    if (dir) { s.want = null; w.px += dir * 460 * dt; } else if (s.want !== null) w.px += clamp(s.want - w.px, -1500 * dt, 1500 * dt);
+    if (!s.wait && !s.done) {
+      w.step(dt, clamp(1 - (meta.endsAt - serverNow()) / (meta.minutes * 60000), 0, 1)); // 越接近結束越快
+      events(s);
+      if (w.over || (b.n <= 0 && !w.ball)) s.done = now; // 後面是重新整理後彈珠已經沒力
+    } else w.px = clamp(w.px, w.width() / 2, W - w.width() / 2);
+
+    const l = layout(cw, ch);
+    g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = "#C9DDF7"; g.fillRect(0, 0, cw, ch);
+    if (coarse && l.rest > 60) { g.font = "700 20" + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink; g.fillText("👆 手指在這裡左右滑", cw / 2, (l.y + H * l.k + ch) / 2); }
+    g.setTransform(r * l.k, 0, 0, r * l.k, l.x * r, l.y * r);
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip(); g.fillStyle = "#FFFBF0"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#F6EEDC"; for (let y = 0; y < 14; y++) for (let x = y % 2; x < 12; x += 2) g.fillRect(x * 40, y * 40, 40, 40);
+    const fall = calm ? 1 : clamp((w.t - w.wallAt) / 0.35, 0, 1);
+    w.cells.forEach((hp, i) => { if (hp) block(g, i % COLS * BW, TOP + Math.floor(i / COLS) * BH - (1 - fall) * 240, Math.floor(i / COLS), w.hard[i], hp); });
+    if (b.net > 0) { g.strokeStyle = "#F08CA8"; g.lineWidth = 4; g.setLineDash([10, 7]); g.beginPath(); g.moveTo(0, H - 5); g.lineTo(W, H - 5); g.stroke(); g.setLineDash([]); }
+    // 底板和自己的角色
+    const pw = w.width();
+    emoji(g, ICONS[players[uid].icon], w.px, PY + 36, 36);
+    shape(g, b.wide > 0 ? "#F9D86B" : "#8FC7F0", () => g.roundRect(w.px - pw / 2, PY, pw, 16, 8));
+    if (!w.ball && !s.done && b.n > 0) { // 還沒發射：搖擺的箭頭是發射方向
+      const big = b.big > 0, a = w.aim, rr = big ? 15 : R;
+      g.save(); g.translate(w.px, PY - rr - 1); g.rotate(a); g.strokeStyle = ink; g.lineWidth = 4; g.setLineDash([3, 9]); g.lineCap = "round"; g.beginPath(); g.moveTo(0, -24); g.lineTo(0, -82); g.stroke(); g.setLineDash([]);
+      shape(g, "#F9D86B", () => { g.moveTo(0, -108); g.lineTo(13, -84); g.lineTo(-13, -84); g.closePath(); }); g.restore();
+      marble(g, { x: w.px, y: PY - rr - 1, dx: 0, dy: 0, r: rr, fire: b.fire > 0 });
+    }
+    for (const d of w.drops) { shape(g, "#fff", () => g.arc(d.x, d.y, 18, 0, 7)); emoji(g, d.type === "coin" ? "💰" : SHOP[d.type].icon, d.x, d.y + 1, 20); }
+    w.small.forEach(o => marble(g, o)); if (w.ball) marble(g, w.ball);
+    s.fx = s.fx.filter(f => w.t - f.at < (f.say ? 1.1 : 0.4));
+    for (const f of s.fx) {
+      const k = (w.t - f.at) / (f.say ? 1.1 : 0.4); g.globalAlpha = Math.min(1, 2 - 2 * k);
+      if (f.say) label(g, f.say, f.x, f.y - 26 - k * 26, 20, f.kind === "miss" ? "#FDD5BE" : "#F9D86B");
+      else if (!calm) for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.8; shape(g, ROW[f.c], () => g.roundRect(f.x + Math.cos(a) * (10 + k * 30) - 6, f.y + Math.sin(a) * (6 + k * 22) + k * k * 20 - 5, 12, 10, 3), 2); }
+      g.globalAlpha = 1;
+    }
+    // 上方提示：開頭教玩法，之後顯示正在用的道具
+    const how = coarse ? "手指左右滑動底板，放開就發射" : s.kb ? "← → 移動底板，空白鍵發射" : "滑鼠左右移動底板，點一下發射";
+    const own = ["fire", "split", "big", "wide", "net"].filter(k => b[k] > 0).map(k => SHOP[k].icon + b[k]).join("　");
+    const tip = s.wait ? "準備好，要開始了！" : s.served < 2 && !w.ball ? how : own; if (tip) label(g, tip, W / 2, 24, 19, "#fff");
+    if (s.done) { label(g, "彈珠沒力了！答題補充", W / 2, 330, 34, "#F9D86B"); if (now - s.done > 700) ask(s); }
+    g.restore();
+    g.strokeStyle = ink; g.lineWidth = 3; if (l.rest > 4 || l.x > 4) g.strokeRect(0, 0, W, H);
+  }
+  function ask(s) {
+    const b = s.b;
+    s.api.quiz("彈珠沒力了！答對就補充", (c, ok) => {
+      if (!ok) return ""; // 答錯不補充，接著再出一題
+      b.n = RULE.uses; b.coin += c.score;
+      return "答對了！彈珠可以再彈 " + b.n + " 下，＋" + c.score + " 金幣";
+    }, () => { s.w.hold(); resume(s); });
+  }
+  function hud(s) {
+    if (!meta || !players[uid] || s.busy) return; const h = s.hudE, n = Math.max(0, s.b.n);
+    h.score.textContent = ICONS[players[uid].icon] + " " + s.game.score + " 塊"; h.n.textContent = "彈力 " + "●".repeat(n) + "○".repeat(Math.max(0, RULE.uses - n)); h.n.setAttribute("aria-label", "還能彈 " + n + " 下"); h.n.classList.toggle("few", n < 2);
+    h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+  }
+  return { start, pause, stop, layout, get me() { return me; } };
+})();
+}
+</script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
   apiKey: "AIzaSyAQGBnC63tGznvYPCTFpMmeceJobM25ssQ",
@@ -5303,7 +5582,7 @@ const Sound = (() => {
     party: { bpm: 132, swing: 0.12, lead: "bell", form: "AAB", A: "C|a.aaa.5. C|c.b.a-.. F|6.a.6.4. G|5.6.7-.. C|a.aaa.5. C|c.b.a-.. G|7.7.b.7. C|a-.ca-..", B: "F|6.6.a-.. C|5.5.a-.. F|d.c.a.6. G|7.b.7-.. F|6.6.a-.. C|5.a.c-.. G|b.7.5.7. C|a-.aa-.." }
   };
   const TUNE = { castle: "fort", fish: "sea" }; // 沒寫的遊戲用 play
-  const SHIFT = { snow: 3, mole: 5, boss: -2 }; // 同一首換個調，聽起來不一樣
+  const SHIFT = { snow: 3, mole: 5, brick: -4, boss: -2 }; // 同一首換個調，聽起來不一樣
   const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], E: [4, 8, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
