@@ -215,6 +215,18 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 .mole{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
 .moleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 
+/* 疊高塔 */
+#vArcade:has(.tower){gap:8px;max-width:none}
+.toTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
+.to_n{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px}
+.to_n.few{background:var(--pick-peach)}
+.tower{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+#arcHost>.tower{height:100%}
+.towerC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#arcHost .towerC{cursor:default}
+.goods:has([data-k=magnet]){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:480px){.toTop{gap:6px 8px}.toTop b{font-size:17px}.toTop button{font-size:17px;padding:4px 12px}}
+
 /* 彈珠打方塊 */
 #vArcade:has(.brick){gap:8px;max-width:none}
 .brTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
@@ -4668,6 +4680,263 @@ ARCADE.mole = (() => {
 })();
 }
 </script>
+<script>// ===== 疊高塔（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
+// 各玩各的：遊戲都在學生自己的裝置上跑，網路只傳分數和最上面幾層的樣子，所以網路慢也不影響。
+// Tower 是遊戲規則（不碰畫面，tower.bot.js 用它估難度）；下面的 ARCADE.tower 是畫面和操作。
+// 長度單位：一開始的積木寬 100、高 26。
+const Tower = (() => {
+  const RULE = {
+    uses: 4,            // 一次有幾塊積木；用完要答對才有新的
+    wide: 100,          // 積木最寬多少
+    speed: [95, 210],   // 積木晃動的速度：[一開始, 最快]，越高越快
+    fast: 80,           // 疊到幾層時最快
+    swing: 105,         // 積木往左右各晃多遠
+    near: 5,            // 差多少以內算「完美」，不會被切
+    combo: 3, grow: 15, // 連續幾次完美，塔加寬多少
+    floor: 40,          // 答對時送一層地板，比塔頂寬多少
+    magnet: 30,         // 用磁鐵時，差多少以內會自動對齊
+    least: 8            // 只疊到一點點時，至少留多寬
+  };
+  // 休息站的道具，金幣靠答題賺。max 最多能有幾個
+  const SHOP = {
+    magnet: { icon: "🧲", name: "磁鐵", cost: 20, max: 6, add: 3, text: "接下來 3 塊，差一點點也會自動對齊" },
+    slow: { icon: "🐢", name: "慢慢晃", cost: 20, max: 8, add: 4, text: "接下來 4 塊，積木晃得比較慢" },
+    wide: { icon: "🏗️", name: "超寬地板", cost: 30, max: 1, text: "馬上多一層，塔頂變回最寬" },
+    pack: { icon: "🎒", name: "大背包", cost: 30, max: 1, text: "之後每次答對，多拿 1 塊積木" }
+  };
+  const KEEP = 14; // 背包裡記最上面幾層的樣子（b0～b13 輪流用），大螢幕和重新整理時用得到
+  const full = b => RULE.uses + (b.pack || 0);
+  const enc = l => Math.round((Math.max(-400, Math.min(400, l.x)) + 500) * 10) * 4096 + Math.round(l.w * 10) * 2 + (l.floor ? 1 : 0);
+  const dec = v => ({ x: Math.floor(v / 4096) / 10 - 500, w: Math.floor(v % 4096 / 2) / 10, floor: v % 2 === 1 });
+  // 第 i 層（從 0 開始）的樣子；太下面、沒有記錄的回傳 null
+  const layer = (b, score, i) => i >= 0 && i < score && i >= score - KEEP && b["b" + i % KEEP] != null ? dec(b["b" + i % KEEP]) : null;
+  const fresh = () => ({ n: RULE.uses, tx: 0, tw: RULE.wide, hot: 0 });
+  // 一位學生的塔。b 是背包（n 剩幾塊、tx 和 tw 是塔頂的位置和寬度、hot 連續完美幾次）；g.score 是層數
+  function create(b, g, rnd = Math.random) {
+    const w = { side: rnd() < 0.5 ? -1 : 1, t: 0, x: 0 };
+    const put = (x, wd, floor) => { b.tx = x; b.tw = wd; b["b" + g.score % KEEP] = enc({ x, w: wd, floor }); g.score++; };
+    w.speed = () => (RULE.speed[0] + (RULE.speed[1] - RULE.speed[0]) * Math.min(1, g.score / RULE.fast)) * (b.slow > 0 ? 0.55 : 1);
+    // 新的一塊輪流從左邊、右邊出來
+    w.next = () => { w.side = -w.side; w.t = 0; w.x = b.tx + w.side * RULE.swing; };
+    w.step = dt => { w.t += dt * w.speed(); const s = RULE.swing, k = w.t % (s * 4); w.x = b.tx + w.side * (k < s * 2 ? s - k : k - s * 3); };
+    // 放下積木，回傳發生了什麼事
+    w.drop = () => {
+      if (b.n <= 0) return null;
+      const d = w.x - b.tx, W = b.tw, pull = b.magnet > 0, near = pull ? RULE.magnet : RULE.near, from = { x: w.x, w: W };
+      b.n--; if (pull) b.magnet--; if (b.slow > 0) b.slow--;
+      if (Math.abs(d) >= W && !(Math.abs(d) <= near)) { b.hot = 0; return { kind: "miss", from }; }
+      if (Math.abs(d) <= near) {
+        b.hot++; const grow = b.hot % RULE.combo === 0 && W < RULE.wide;
+        put(b.tx, grow ? Math.min(RULE.wide, W + RULE.grow) : W);
+        return { kind: "perfect", from, grow };
+      }
+      b.hot = 0; const left = W - Math.abs(d), nw = Math.max(RULE.least, left), cut = { x: w.x + Math.sign(d) * left / 2, w: Math.abs(d) };
+      put(b.tx + Math.sign(d) * (W - nw) / 2, nw); return { kind: "ok", from, cut };
+    };
+    // 送一層寬地板；順便把歪掉的塔往中間移一點（只移到還蓋得住下面那層）
+    w.floor = (add = RULE.floor) => { const nw = Math.min(RULE.wide, b.tw + add), room = (nw - b.tw) / 2; put(b.tx - Math.max(-room, Math.min(room, b.tx)), nw, true); };
+    w.next();
+    return w;
+  }
+  return { RULE, SHOP, KEEP, full, fresh, layer, create };
+})();
+
+if (typeof module !== "undefined") module.exports = Tower;
+else {
+Modes.LIST.tower = { icon: "🏗️", name: "疊高塔", rule: "看準時機放下積木，沒對齊的部分會被切掉。積木用完就答題，疊得最高的人獲勝。", unit: " 層" };
+ARCADE.tower = (() => {
+  const { RULE, SHOP, full } = Tower, ink = "#5A4234", FONT = 'px "jf-openhuninn","Zen Maru Gothic",sans-serif', BH = 26, GAP = 40, FALL = 0.16;
+  const PAINT = ["#C9DDF7", "#E2D4F5", "#CDEFD9", "#FDD5BE", "#C4E8EE", "#F9C6D4"];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let me = null, big = null;
+
+  // ===== 畫圖 =====
+  // 有底色的字；align 是 0 靠左、0.5 置中
+  function label(g, t, x, y, s, bg, max, align = 0.5) {
+    g.font = "700 " + s + FONT; let w = g.measureText(t).width;
+    if (w > max - 18) { s *= (max - 18) / w; g.font = "700 " + s + FONT; w = max - 18; }
+    const p = Math.min(9, s * 0.5), l = x - align * (w + p * 2);
+    g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = s < 15 ? 2 : 3;
+    g.beginPath(); g.roundRect(l, y - s * 0.72, w + p * 2, s * 1.44, s * 0.5); g.fill(); g.stroke(); g.fillStyle = ink; g.fillText(t, l + p, y + 1);
+  }
+  const emoji = (g, t, x, y, s) => { g.font = s + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink; g.fillText(t, x, y); };
+  // 一層樓；x 是中心、y 是上緣，k 是一個單位多少像素寬，h 是高度（像素）
+  function floorOf(g, l, i, x, y, k, h) {
+    const w = l.w * k, fine = h >= 9, r = fine ? Math.min(h * 0.22, w / 2) : 0;
+    g.fillStyle = l.floor ? "#F9D86B" : PAINT[i % PAINT.length]; g.strokeStyle = ink; g.lineWidth = fine ? clamp(h * 0.09, 1.5, 3) : 1;
+    g.beginPath(); g.roundRect(x - w / 2, y, w, h, r); g.fill(); if (h >= 4) g.stroke(); else { g.fillStyle = ink; g.fillRect(x - w / 2 - 1, y, 2, h); g.fillRect(x + w / 2 - 1, y, 2, h); } // 太扁時只畫兩側的線
+    if (!fine) return;
+    if (l.floor) { // 地板：一排星星點點
+      g.fillStyle = "#fff"; const n = Math.floor(w / (h * 0.8)); for (let j = 0; j < n; j++) { g.beginPath(); g.arc(x + (j - (n - 1) / 2) * h * 0.8, y + h / 2, h * 0.14, 0, 7); g.fill(); }
+      return;
+    }
+    const n = Math.floor(w / (h * 0.85)); g.lineWidth = Math.max(1, h * 0.05); // 窗戶
+    for (let j = 0; j < n; j++) { g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x + (j - (n - 1) / 2) * h * 0.85 - h * 0.2, y + h * 0.27, h * 0.4, h * 0.46, h * 0.1); g.fill(); g.stroke(); }
+  }
+  // 天空：越高顏色越不一樣。at 是畫面中央在第幾層
+  const SKY = [[0, [201, 226, 250]], [25, [214, 236, 250]], [50, [253, 226, 205]], [80, [226, 210, 244]], [120, [196, 200, 240]]];
+  function sky(g, W, H, at) {
+    let i = 0; while (i < SKY.length - 2 && at > SKY[i + 1][0]) i++;
+    const [a, p] = SKY[i], [b, q] = SKY[i + 1], k = clamp((at - a) / (b - a), 0, 1);
+    g.fillStyle = "rgb(" + p.map((v, j) => Math.round(v + (q[j] - v) * k)) + ")"; g.fillRect(0, 0, W, H);
+  }
+  function cloud(g, x, y, s) { g.fillStyle = "#ffffffcc"; g.beginPath(); g.arc(x - s * 0.5, y, s * 0.35, 0, 7); g.arc(x, y - s * 0.18, s * 0.48, 0, 7); g.arc(x + s * 0.52, y, s * 0.36, 0, 7); g.rect(x - s * 0.5, y, s, s * 0.35); g.fill(); }
+  function star(g, x, y, r, fill) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = ink; g.stroke(); }
+  const rand = n => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
+  function size(c, o) {
+    const W = c.clientWidth, H = c.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!W || !H) return false;
+    if (o.W !== W || o.H !== H || o.r !== r) { Object.assign(o, { W, H, r }); c.width = W * r; c.height = H * r; }
+    o.g.setTransform(r, 0, 0, r, 0, 0); return true;
+  }
+  // 沒有記錄的樓層（例如重新整理以後），用最接近的那一層代替
+  function look(have, i) { for (let d = 0; d < 400; d++) { if (have[i + d]) return d ? { ...have[i + d], floor: false } : have[i]; } return { x: 0, w: RULE.wide }; }
+  const learn = (have, b, score) => { for (let i = Math.max(0, score - Tower.KEEP); i < score; i++) if (!have[i]) { const l = Tower.layer(b, score, i); if (l) have[i] = l; } };
+
+  // ===== 學生 =====
+  function start(box, api) {
+    const game = api.game, b = game.bag = { ...Tower.fresh(), ...game.bag, ...players[uid].bag }; b.wide = 0;
+    const top = el(box, "div", "bar toTop"), hudE = ["score", "n", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "to_" + k), o), {});
+    const go = el(top, "button", "small", "⛺ 休息站"), field = el(box, "div", "grow tower"), c = el(field, "canvas", "towerC");
+    const s = me = { api, game, b, hudE, c, g: c.getContext("2d"), w: Tower.create(b, game), have: {}, W: 0, H: 0, t: 0, fx: [], bits: [], fall: null, wait: 0, tries: 0, empty: 0, busy: false, cam: null, last: performance.now() };
+    learn(s.have, b, game.score);
+    c.onpointerdown = e => { e.preventDefault(); if (!e.button) drop(s); };
+    c.oncontextmenu = e => e.preventDefault();
+    addEventListener("keydown", s.kd = e => {
+      if (s.busy || e.ctrlKey || e.metaKey || e.altKey || ![" ", "Enter", "ArrowDown"].includes(e.key)) return;
+      if (e.target.closest && e.target.closest("button")) { if (e.key === "Enter") return; e.target.blur(); } // 用鍵盤選到休息站時，Enter 還是能按
+      e.preventDefault(); if (!e.repeat) drop(s);
+    });
+    go.onclick = () => {
+      if (s.busy || s.empty || s.fall) return; const h0 = game.score;
+      api.shop({ title: "⛺ 休息站", items: SHOP, go: "🏗️ 回去疊高塔", bought: k => { if (k === "pack") b.n++; if (k === "wide") { b.wide = 0; s.w.floor(RULE.wide); learn(s.have, b, game.score); } } }, () => resume(s, game.score - h0));
+    };
+    s.timer = setInterval(() => hud(s), 250);
+    s.raf = requestAnimationFrame(function loop(t) { s.raf = requestAnimationFrame(loop); frame(s, t); });
+    api.show(); hud(s);
+  }
+  function stop() {
+    const s = me; if (!s) return; me = null;
+    removeEventListener("keydown", s.kd); clearInterval(s.timer); cancelAnimationFrame(s.raf);
+    // 最後兩秒的分數還沒送出就先送
+    if (s.dirty && s.api.alive() && meta && meta.state !== "lobby" && meta.round === s.game.round && players[uid]) s.api.sync(true);
+  }
+  function pause() { const s = me; if (s) s.busy = true; }
+  // 回來繼續玩；up 是剛剛多了幾層地板，會從上面落下來
+  function resume(s, up = 0) {
+    if (me !== s) return;
+    Object.assign(s, { fx: [], bits: [], fall: null, empty: 0, busy: false, wait: 0.35, last: performance.now() }); s.w.next(); s.api.show(); hud(s);
+    if (up) { s.land = { at: s.t, n: up }; say(s, up > 1 ? "＋" + up + " 層寬地板！" : "＋1 層寬地板！", "#F9D86B"); sfx("level"); }
+    if (s.b.n <= 0) ask(s);
+  }
+  const say = (s, t, bg, big) => s.fx.push({ t, bg, big, at: s.t });
+  function drop(s) {
+    if (s.busy || s.empty || s.fall || s.wait > 0 || s.b.n <= 0) return;
+    s.hot = s.b.hot; const i = s.game.score, top = { x: s.b.tx, w: s.b.tw }, r = s.w.drop(); if (!r) return;
+    s.tries++; s.fall = { r, i, top, at: s.t }; s.dirty = true; s.api.sync(); hud(s);
+  }
+  // 積木碰到塔頂的那一刻
+  function landed(s) {
+    const { r, i } = s.fall; s.fall = null; s.wait = 0.22; s.w.next(); learn(s.have, s.b, s.game.score);
+    const piece = (l, vx) => s.bits.push({ i, x: l.x, w: l.w, y: 0, vx, vy: 0, a: 0, va: vx / 40 });
+    if (r.kind === "miss") { piece(r.from, Math.sign(r.from.x - s.b.tx) * 30); say(s, "沒疊到！", "#FDD5BE"); sfx("fall"); }
+    else if (r.kind === "perfect") { say(s, r.grow ? "連續 " + RULE.combo + " 次完美，塔變寬了！" : s.b.hot > 1 ? "完美 ×" + s.b.hot : "完美！", "#F9D86B"); s.shine = s.t; sfx(r.grow ? "gold" : "shield"); }
+    else { piece(r.cut, Math.sign(r.cut.x - s.b.tx) * 45); sfx("bonk"); }
+    if (r.kind !== "miss" && s.game.score % 10 === 0) { say(s, "🎉 " + s.game.score + " 層！", "#fff", 1); sfx("level"); }
+    if (s.b.n <= 0) s.empty = s.t;
+    hud(s);
+  }
+  function frame(s, now) {
+    const dt = Math.min(0.05, (now - s.last) / 1000); s.last = now;
+    if (s.busy || !meta || !players[uid] || !size(s.c, s)) return;
+    const { g, W, H, w, b } = s, n = s.game.score; s.t += dt;
+    if (s.fall) { if (s.t - s.fall.at >= FALL) landed(s); }
+    else if (s.wait > 0) s.wait -= dt;
+    else if (b.n > 0) w.step(dt);
+    if (b.n <= 0 && !s.fall && !s.empty) s.empty = s.t; // 重新整理後還是沒有積木
+    // 鏡頭：塔頂保持在畫面中間；剛開始看得到地面
+    const u = Math.min(W / 320, H / 250), h = BH * u, mid = H * 0.56, low = (H * 0.86 - mid) / h, to = Math.max(low, n), tx = s.fall ? s.fall.top.x : b.tx;
+    if (!s.cam) s.cam = { y: to, x: tx }; const ease = 1 - Math.exp(-dt * 7); s.cam.y += (to - s.cam.y) * ease; s.cam.x += (tx - s.cam.x) * ease;
+    const X = x => W / 2 + (x - s.cam.x) * u, Y = l => mid + (s.cam.y - l) * h; // Y(l)：疊了 l 層時，塔頂在哪裡
+    sky(g, W, H, s.cam.y - low);
+    const lo = Math.floor(s.cam.y - (H - mid) / h) - 1, hi = Math.ceil(s.cam.y + mid / h) + 1;
+    for (let i = Math.max(4, lo); i <= hi; i++) if (i % 3 === 0) { const x = rand(i) * W + (calm ? 0 : Math.sin(s.t * 0.15 + i) * 20); if (i > 70) star(g, x, Y(i), 5 + rand(i + 9) * 7, "#FFF6CF"); else if (i % 6 === 0) cloud(g, x, Y(i), (26 + rand(i + 5) * 26) * Math.max(1, u * 0.7)); }
+    if (lo < 0) { const y = Y(0); g.fillStyle = "#BCE5CB"; g.fillRect(0, y, W, H - y); g.fillStyle = ink; g.fillRect(0, y - 1.5, W, 3); }
+    // 同學疊到的高度
+    const mates = {}; for (const id in players) { const p = players[id]; if (id !== uid && p.score > 0 && p.score >= lo && p.score <= hi) (mates[p.score] = mates[p.score] || []).push(p); }
+    for (const k in mates) { const y = Y(+k), l = mates[k]; g.strokeStyle = ink; g.lineWidth = 2; g.globalAlpha = 0.45; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; label(g, l.slice(0, 3).map(p => ICONS[p.icon]).join("") + (l.length > 1 ? " " + l.length + " 人" : " " + l[0].name), 6, y, clamp(h * 0.42, 13, 20), "#fff", W * 0.3, 0); }
+    // 塔
+    const shown = s.fall && s.fall.r.kind !== "miss" ? n - 1 : n, drop = s.land ? clamp(1 - (s.t - s.land.at) / 0.25, 0, 1) : 0; if (!drop) s.land = null;
+    for (let i = Math.max(0, lo); i < shown; i++) { const l = look(s.have, i), up = drop && i >= n - s.land.n ? drop * drop * GAP * 2 * u : 0; floorOf(g, l, i, X(l.x), Y(i + 1) - up, u, h); }
+    if (s.shine != null && s.t - s.shine < 0.45 && !calm) { const k = (s.t - s.shine) / 0.45, l = look(s.have, n - 1); g.globalAlpha = 1 - k; g.strokeStyle = "#fff"; g.lineWidth = 5; g.beginPath(); g.roundRect(X(l.x) - (l.w / 2 + k * 16) * u, Y(n) - k * 10 * u, (l.w + k * 32) * u, h + k * 20 * u, 8); g.stroke(); g.globalAlpha = 1; }
+    // 切下來的積木
+    s.bits = s.bits.filter(p => Y(p.i) + p.y * u < H + 200);
+    for (const p of s.bits) { p.vy += 620 * dt; p.y += p.vy * dt; p.x += p.vx * dt; p.a += p.va * dt; g.save(); g.translate(X(p.x), Y(p.i + 1) + h / 2 + p.y * u); if (!calm) g.rotate(p.a); floorOf(g, { w: p.w }, p.i, 0, -h / 2, u, h); g.restore(); }
+    // 晃動中的積木，自己的角色站在上面
+    const face = ICONS[players[uid].icon], fs = 30 * u, home = [X(b.tx), Y(n) - fs * 0.52];
+    if (s.fall) { const f = s.fall, k = clamp((s.t - f.at) / FALL, 0, 1), y = Y(f.i + 1) - GAP * u * (1 - k * k), x = X(f.r.from.x); floorOf(g, f.r.from, f.i, x, y, u, h); emoji(g, face, x, y - fs * 0.52, fs); s.from = [x, y - fs * 0.52]; }
+    else if (b.n > 0) {
+      const k = s.from ? clamp(1 - s.wait / 0.22, 0, 1) : 1, x = X(w.x), y = Y(n + 1) - GAP * u; if (k >= 1) s.from = null;
+      g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x - b.tw * u * 0.35, y); g.lineTo(x, y - 60 * u); g.lineTo(x + b.tw * u * 0.35, y); g.moveTo(x, y - 60 * u); g.lineTo(x, 0); g.stroke(); // 吊車的繩子
+      floorOf(g, { w: b.tw }, n, x, y, u, h);
+      const q = s.from || [x, y], ty = y - fs * 0.52; emoji(g, face, q[0] + (x - q[0]) * k, s.from ? q[1] + (ty - q[1]) * k - Math.sin(k * Math.PI) * 20 * u : ty, fs);
+    } else emoji(g, face, home[0], home[1], fs);
+    // 文字
+    s.fx = s.fx.filter(f => s.t - f.at < (f.big ? 1.3 : 0.9));
+    s.fx.forEach((f, j) => { const k = (s.t - f.at) / (f.big ? 1.3 : 0.9); g.globalAlpha = Math.min(1, 3 - 3 * k); label(g, f.t, W / 2, Y(n) + h * (1.2 + (s.fx.length - 1 - j) * 1.6), clamp(h * (f.big ? 1 : 0.72), 18, f.big ? 52 : 36), f.bg, W - 12); g.globalAlpha = 1; });
+    const on = [b.magnet > 0 && "🧲 磁鐵 " + b.magnet + " 塊", b.slow > 0 && "🐢 慢慢晃 " + b.slow + " 塊"].filter(Boolean).join("　");
+    const tip = s.tries < 3 ? (matchMedia("(pointer:coarse)").matches ? "對準塔頂，點一下放積木！" : "對準塔頂，點一下或按空白鍵！") : on;
+    if (tip) label(g, tip, W / 2, 20, clamp(H / 22, 15, 22), "#fff", W - 8);
+    if (s.empty) { label(g, "🧱 積木用完了！答題拿新的", W / 2, H * 0.24, clamp(Math.min(W / 16, H / 9), 20, 44), "#F9D86B", W - 8); if (s.t - s.empty > 0.8) ask(s); }
+  }
+  function ask(s) {
+    const b = s.b;
+    s.api.quiz("積木用完了！答對拿新的積木", (c, ok) => {
+      if (!ok) return ""; // 答錯沒有積木，接著再出一題
+      b.n = full(b); b.coin += c.score; s.w.floor(); learn(s.have, b, s.game.score);
+      return "答對了！＋" + b.n + " 塊積木、1 層寬地板、" + c.score + " 金幣";
+    }, () => resume(s, 1));
+  }
+  function hud(s) {
+    if (!meta || !players[uid] || s.busy) return; const h = s.hudE;
+    h.score.textContent = ICONS[players[uid].icon] + " " + s.game.score + " 層"; h.n.textContent = "🧱 剩 " + Math.max(0, s.b.n) + " 塊"; h.n.classList.toggle("few", s.b.n < 2);
+    h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+  }
+
+  // ===== 老師大螢幕：每個人的塔排在一起，用同一把尺比高 =====
+  function host(box) {
+    const key = code + "_" + meta.round;
+    if (!big || big.key !== key || !big.c.isConnected) {
+      hostStop(); box.textContent = ""; const c = el(el(box, "div", "tower"), "canvas", "towerC");
+      const s = big = { key, c, g: c.getContext("2d"), have: {}, tall: {}, lh: 0, last: performance.now() };
+      s.raf = requestAnimationFrame(function loop(t) { if (big !== s) return; if (!meta || meta.state !== "play" || meta.game !== "tower" || !c.isConnected) return hostStop(); s.raf = requestAnimationFrame(loop); wall(s, t); });
+    }
+    for (const id in players) { const p = players[id], h = big.have[id] = big.have[id] || {}; learn(h, p.bag || {}, p.score); }
+  }
+  function hostStop() { if (!big) return; cancelAnimationFrame(big.raf); big.c.parentNode.remove(); big = null; }
+  function wall(s, now) {
+    const dt = Math.min(0.1, (now - s.last) / 1000); s.last = now; if (!size(s.c, s)) return;
+    const { g, W, H } = s, list = byJoin(); sky(g, W, H, 0); if (!list.length) return;
+    const ease = 1 - Math.exp(-dt * 6), L = 46, col = (W - L) / list.length, fs = clamp(Math.min(col * 0.5, H * 0.09), 16, 60), nameH = clamp(H * 0.055, 20, 40), base = H - nameH * 2.5;
+    const most = Math.max(8, ...list.map(([, p]) => p.score)), want = Math.min(44, (base - fs * 2.1) / most); s.lh = s.lh ? s.lh + (want - s.lh) * ease : want;
+    const h = s.lh, k = Math.min(col / 125, 2.4);
+    for (let i = 0; i < 6; i++) cloud(g, ((i * 0.19 + 0.08) * W + (calm ? 0 : now * 0.004)) % (W + 120) - 60, H * (0.1 + rand(i + 1) * 0.5), 34 + rand(i + 3) * 26);
+    g.fillStyle = "#BCE5CB"; g.fillRect(0, base, W, H - base); g.fillStyle = ink; g.fillRect(0, base - 1.5, W, 3);
+    const gap = [5, 10, 20, 50, 100, 200].find(v => v * h > 60) || 500; // 左邊的尺
+    for (let y = gap; base - y * h > 14; y += gap) { g.strokeStyle = ink; g.globalAlpha = 0.3; g.lineWidth = 2; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(L, base - y * h); g.lineTo(W, base - y * h); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; label(g, String(y), 4, base - y * h, 15, "#fff", L, 0); }
+    list.forEach(([id, p], j) => {
+      const cx = L + col * (j + 0.5), have = s.have[id] || {}, t = s.tall[id] = s.tall[id] == null ? p.score : s.tall[id] + (p.score - s.tall[id]) * ease;
+      g.globalAlpha = p.on ? 1 : 0.45; g.save(); g.beginPath(); g.rect(L + col * j, 0, col, H); g.clip();
+      for (let i = 0; i < Math.min(p.score, Math.ceil(t)); i++) { const l = look(have, i); floorOf(g, l, i, cx + clamp(l.x, -30, 30) * k, base - (i + 1) * h, k, h); }
+      const topL = p.score ? look(have, p.score - 1) : { x: 0 }, y = base - t * h; emoji(g, ICONS[p.icon], cx + clamp(topL.x, -30, 30) * k, y - fs * 0.52, fs);
+      const rk = rankOf(id); label(g, (p.score && rk < 4 ? MEDAL[rk - 1] : "") + p.score + " 層", cx, y - fs * 1.1 - nameH * 0.45, nameH * 0.7, p.score && rk === 1 ? "#F9D86B" : "#fff", col - 2);
+      label(g, p.name, cx, base + nameH * 1.25, nameH * 0.8, "#fff", col - 2); g.restore(); g.globalAlpha = 1;
+    });
+  }
+  return { start, pause, stop, host, get me() { return me; }, get big() { return big; } };
+})();
+}
+</script>
 <script>// ===== 彈珠打方塊（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
 // 各玩各的：遊戲都在學生自己的裝置上跑，網路只傳分數，所以網路慢也不影響。
 // Brick 是遊戲規則（不碰畫面，brick.bot.js 用它估難度）；下面的 ARCADE.brick 是畫面和操作。
@@ -5582,7 +5851,7 @@ const Sound = (() => {
     party: { bpm: 132, swing: 0.12, lead: "bell", form: "AAB", A: "C|a.aaa.5. C|c.b.a-.. F|6.a.6.4. G|5.6.7-.. C|a.aaa.5. C|c.b.a-.. G|7.7.b.7. C|a-.ca-..", B: "F|6.6.a-.. C|5.5.a-.. F|d.c.a.6. G|7.b.7-.. F|6.6.a-.. C|5.a.c-.. G|b.7.5.7. C|a-.aa-.." }
   };
   const TUNE = { castle: "fort", fish: "sea" }; // 沒寫的遊戲用 play
-  const SHIFT = { snow: 3, mole: 5, brick: -4, boss: -2 }; // 同一首換個調，聽起來不一樣
+  const SHIFT = { snow: 3, mole: 5, tower: 2, brick: -4, boss: -2 }; // 同一首換個調，聽起來不一樣
   const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], E: [4, 8, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
