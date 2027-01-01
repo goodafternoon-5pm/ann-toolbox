@@ -156,6 +156,17 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 .snow,#arcHost:has(.snowC){position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
 .snowC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
 #arcHost .snowC{cursor:default}
+
+/* 全班守城堡 */
+#vArcade:has(.castle){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;gap:8px;max-width:none}
+.caTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
+.ca_arrows{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px}
+.ca_arrows.few{background:var(--pick-peach)}
+#arcHost:has(.castle){display:flex;flex-direction:column;gap:8px}
+.castle{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.castleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#arcHost .castleC{cursor:default}
+.goods:has([data-k=boom]){grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -3473,6 +3484,254 @@ const Snow = ARCADE.snow = (() => {
   return { RULE, SHOP, start, pause, stop, hit, host, hostStop, get me() { return me; } };
 })();
 </script>
+<script>// ===== 全班守城堡（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
+// 怪物的種類、路線、時間由「房號＋第幾波」算出來，每台裝置都一樣，所以不用傳怪物的位置。
+// 網路只傳：誰射中哪隻怪物幾下（放自己的 bag），以及老師端算的城堡血量和每一波的強度（放 meta/opt）。
+const Castle = (() => {
+  const RULE = {
+    arrows: 12, wrong: 4,   // 答對補滿幾支箭；答錯補幾支
+    cool: 450, fly: 420,    // 兩箭最少隔多久、箭飛多久（毫秒）
+    hp: 100, leak: 14,      // 城堡血量；一整波都沒擋住會扣多少
+    first: 4, wave: 20,     // 第一波幾秒後開始；每波隔幾秒
+    from: 0.14, to: 0.31,   // 怪物強度：每人每秒要射中幾下，從開始到最後慢慢變強
+    easy: [[25, 0.5], [50, 0.75], [90, 1]], hard: 1.3, // 城堡血量低於幾點，之後的怪物變成幾倍；血量很滿時變強成幾倍
+    fix: 5, boom: 3, boomR: 0.17   // 修城牆加多少血；爆炸箭的威力和範圍
+  };
+  const KIND = {
+    bat: { icon: "🦇", hp: 1, sec: 15, size: 0.8 }, ghost: { icon: "👻", hp: 2, sec: 22, size: 1 },
+    ogre: { icon: "👹", hp: 4, sec: 27, size: 1.25 }, dragon: { icon: "🐲", hp: 10, sec: 32, size: 1.9 }
+  };
+  const SHOP = {
+    fix: { icon: "🧱", name: "修城牆", cost: 20, max: 99, text: "全班的城堡加 " + RULE.fix + " 點血" },
+    boom: { icon: "💣", name: "爆炸箭", cost: 20, max: 6, add: 2, text: "接下來 2 支會炸到旁邊的怪物" },
+    pack: { icon: "🎒", name: "大箭筒", cost: 30, max: 3, text: "每次多補 3 支箭" },
+    bow: { icon: "💪", name: "強力弓", cost: 50, max: 1, text: "每一箭的力量變兩倍" }
+  };
+  const full = b => RULE.arrows + 3 * (b.pack || 0);
+  const waves = secs => Math.max(1, Math.floor((secs - RULE.first - 12) / RULE.wave)); // 最後一波要留時間打
+  const begin = n => RULE.first + n * RULE.wave;
+  // 第 n 波的總血量
+  function power(n, all, people, hp) {
+    const e = RULE.easy.find(([k]) => hp < k), r = RULE.from + (RULE.to - RULE.from) * (all > 1 ? n / (all - 1) : 0);
+    return Math.max(2, Math.round(people * RULE.wave * r * (e ? e[1] : n > 2 ? RULE.hard : 1)));
+  }
+  // 第 n 波有哪些怪物。at 出現的秒數、end 走到城堡的秒數
+  function wave(seed, n, S) {
+    let a = (seed * 31 + n * 7919) >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const k = Math.max(1, Math.round(S / 40)), list = []; let left = S; // 人多時每隻變耐打，不會擠滿畫面
+    const add = (kind, hp) => { list.push({ kind, hp }); left -= hp; };
+    if (n % 5 === 4 && S >= 8) add("dragon", Math.max(KIND.dragon.hp * k > S / 2 ? 4 : 0, Math.min(KIND.dragon.hp * k, Math.round(S / 2))));
+    while (left > 0) { const r = rnd(), kind = n > 1 && r < 0.25 ? "ogre" : r < 0.6 || n < 1 ? "ghost" : "bat"; add(kind, Math.min(left, KIND[kind].hp * k)); }
+    let x = rnd();
+    return list.map((m, i) => { x = (x + 0.3 + rnd() * 0.4) % 1; const at = begin(n) + (i + rnd() * 0.6) / list.length * (RULE.wave - 2); return { ...m, id: "m" + (n * 100 + i), x: 0.08 + x * 0.84, at, end: at + KIND[m.kind].sec, hurt: Math.max(1, Math.round(RULE.leak * m.hp / S)), sway: rnd() * 6 }; });
+  }
+  return { RULE, KIND, SHOP, full, waves, begin, power, wave };
+})();
+if (typeof module !== "undefined") module.exports = Castle;
+else (() => {
+  const { RULE, KIND, SHOP, full } = Castle;
+  Modes.LIST.castle = { icon: "🏰", name: "全班守城堡", rule: "點怪物射箭，箭射完就答題。全班一起守住城堡，撐到時間結束！", unit: " 下" };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ink = "#5A4234";
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), tint = id => css(colorOf(id).slice(4, -1));
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+  // ===== 全班共用的狀態 =====
+  const opt = () => { const o = meta && meta.opt || {}; return o.cr === meta.round ? o : { ch: RULE.hp, ck: 0, ct: 0, cf: 0 }; }; // 老師端還沒準備好這一場時，當作全新
+  const total = () => meta.minutes * 60, now = () => (serverNow() - meta.endsAt) / 1000 + total(); // 這場開始後第幾秒
+  const cache = {};
+  function monsters() { // 還沒走到城堡、也還沒結算的怪物
+    const o = opt(), t = now(), out = [];
+    for (let n = Math.max(0, Math.floor((t - RULE.first) / RULE.wave) - 5); Castle.begin(n) <= t; n++) if (o["w" + n]) {
+      const k = [code, meta.round, n, o["w" + n]].join(); out.push(...cache[k] || (cache[k] = Castle.wave(+code * 97 + meta.round, n, o["w" + n])));
+    }
+    return out;
+  }
+  // 大家一共射中幾下；mine 是自己還沒送出的紀錄
+  const hits = (id, mine) => Object.entries(players).reduce((s, [k, p]) => s + (((mine && k === uid ? mine : p.bag) || {})[id] || 0), 0);
+  const field = mine => { const t = now(); return monsters().filter(m => m.at <= t && t < m.end).map(m => ({ ...m, left: m.hp - hits(m.id, mine), t })).filter(m => m.left > 0); };
+  const kills = mine => { const o = opt(), t = now(); return (o.ck || 0) + monsters().filter(m => m.at <= t && m.end * 1000 > (o.ct || 0) && hits(m.id, mine) >= m.hp).length; };
+
+  // ===== 畫面（學生和大螢幕共用） =====
+  function text(g, t, x, y, s, c = ink) { g.font = "700 " + s + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = c; g.fillText(t, x, y); }
+  function label(g, t, x, y, s, bg, max) {
+    g.font = "700 " + s + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; while (t.length > 1 && g.measureText(t).width > max - 10) t = t.slice(0, -1);
+    const w = g.measureText(t).width + 10; x = clamp(x, w / 2 + 2, g.W - w / 2 - 2);
+    g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.roundRect(x - w / 2, y - s * 0.65, w, s * 1.3, 7); g.fill(); g.stroke(); text(g, t, x, y + 1, s);
+  }
+  function scene(box, big, mine, each) {
+    box.textContent = "";
+    const c = el(box, "canvas", "castleC"), g = c.getContext("2d"), v = { c, g, w: 0, h: 0, shots: [], puffs: [], seen: {}, shake: 0, ch: null, list: [] };
+    let raf = 0;
+    const loop = T => {
+      raf = requestAnimationFrame(loop);
+      const w = box.clientWidth, h = box.clientHeight, r = Math.min(2, devicePixelRatio || 1); if (!w || !h || !meta || !meta.endsAt) return;
+      if (v.w !== w || v.h !== h || v.r !== r) { Object.assign(v, { w, h, r }); c.width = w * r; c.height = h * r; }
+      const s = v.s = clamp(Math.min(w / 9, h / 8), 30, 78), W = v.wall = h - clamp(Math.min(w / Math.max(1, byJoin().length) * 0.7, 60) + clamp(h * 0.06, 24, 40) + (big ? 52 : 30), 76, Math.max(84, h * 0.26)), o = opt(); g.W = w;
+      // 城堡被打到：閃紅、晃一下
+      if (v.ch != null && o.ch < v.ch) { v.shake = T + 450; puff(v, w / 2, W - s * 0.3, "城堡 −" + (v.ch - o.ch), "#FDD5BE"); } else if (v.ch != null && o.ch > v.ch && v.round === meta.round) puff(v, w / 2, W - s * 0.3, "城牆修好了 ＋" + (o.ch - v.ch), "#CDEFD9");
+      v.ch = o.ch; v.round = meta.round;
+      g.setTransform(r, 0, 0, r, !calm && T < v.shake ? Math.sin(T / 18) * 5 * r : 0, 0);
+      ground(v);
+      v.list = field(mine && mine()).map(m => { const p = (m.t - m.at) / (m.end - m.at); return { ...m, px: (m.x + Math.sin(m.t * 1.3 + m.sway) * 0.02) * w, py: -s * 0.3 + p * (W - s * 0.1), ps: s * KIND[m.kind].size }; }).sort((a, b) => a.py - b.py);
+      for (const m of v.list) {
+        text(g, KIND[m.kind].icon, m.px, m.py + (calm ? 0 : Math.abs(Math.sin(m.t * 4 + m.sway)) * -s * 0.08), m.ps);
+        if (m.hp > 1) { const bw = m.ps * 0.9, y = m.py - m.ps * 0.68; g.fillStyle = "#fff"; g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.roundRect(m.px - bw / 2, y, bw, 9, 4); g.fill(); g.fillStyle = "#F08CA8"; g.beginPath(); g.roundRect(m.px - bw / 2, y, bw * m.left / m.hp, 9, 4); g.fill(); g.beginPath(); g.roundRect(m.px - bw / 2, y, bw, 9, 4); g.stroke(); }
+      }
+      v.at = wall(v, big, o, T < v.shake);
+      others(v, T, mine);
+      if (each) each(v, T);
+      v.shots = v.shots.filter(a => {
+        const m = v.list.find(m => m.id === a.id); if (m) a.to = [m.px, m.py]; const k = (T - a.t) / RULE.fly;
+        if (k >= 1 || !a.to) { if (a.to) a.end ? a.end(a) : puff(v, a.to[0], a.to[1], "", ""); return false; }
+        const x = a.from[0] + (a.to[0] - a.from[0]) * k, y = a.from[1] + (a.to[1] - a.from[1]) * k, d = Math.atan2(a.to[1] - a.from[1], a.to[0] - a.from[0]), L = s * (a.end ? 0.5 : 0.35);
+        if (a.boom) text(g, "💣", x, y, s * 0.5);
+        else { g.save(); g.translate(x, y); g.rotate(d); g.strokeStyle = ink; g.fillStyle = "#F9D86B"; g.lineWidth = a.end ? 5 : 3; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L * 0.5, 0); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(L, 0); g.lineTo(L * 0.3, -L * 0.32); g.lineTo(L * 0.3, L * 0.32); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+        return true;
+      });
+      v.puffs = v.puffs.filter(p => T - p.at < 900);
+      for (const p of v.puffs) {
+        const k = (T - p.at) / 900; g.globalAlpha = Math.min(1, 2 - 2 * k);
+        if (!p.t || p.boom) { if (!calm) { g.strokeStyle = p.boom ? "#F08CA8" : "#F9D86B"; g.lineWidth = 5 * (1 - k) + 1; g.beginPath(); g.arc(p.x, p.y, (p.boom || s * 0.5) * (0.3 + k * 0.7), 0, 7); g.stroke(); } }
+        if (p.t) label(g, p.t, p.x, p.y - s * k * 0.7, clamp(s * 0.36, 15, 28), p.bg, w);
+        g.globalAlpha = 1;
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    v.stop = () => { cancelAnimationFrame(raf); box.textContent = ""; };
+    return v;
+  }
+  const puff = (v, x, y, t, bg, boom) => v.puffs.push({ x, y, t, bg, boom, at: performance.now() });
+  function ground({ g, w, h, wall: W, s }) {
+    g.fillStyle = "#CDEFD9"; g.fillRect(-9, 0, w + 18, h); g.fillStyle = "#BFE6CC";
+    for (let i = 0; i < 26; i++) { const x = (i * 0.381 % 1) * w, y = (i * 0.237 % 1) * W; g.beginPath(); g.ellipse(x, y, s * 0.3, s * 0.12, 0, 0, 7); g.fill(); }
+    g.fillStyle = "#FBE49A"; g.globalAlpha = 0.5; g.fillRect(-9, W - s * 0.55, w + 18, s * 0.6); g.globalAlpha = 1; // 快到城牆的危險區
+  }
+  // 城牆、血量和站在牆上的同學；回傳每個人的位置
+  function wall({ g, w, h, wall: W, s }, big, o, red) {
+    const n = Math.max(7, Math.round(w / 70)), t = w / n; g.fillStyle = red ? "#FDD5BE" : "#C9DDF7"; g.strokeStyle = ink; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-9, h + 9); g.lineTo(-9, W);
+    for (let i = 0; i < n; i++) { g.lineTo(i * t, W); g.lineTo(i * t, W - 12); g.lineTo((i + 0.55) * t, W - 12); g.lineTo((i + 0.55) * t, W); } g.lineTo(w + 9, W); g.lineTo(w + 9, h + 9); g.closePath(); g.fill(); g.stroke();
+    const bh = clamp((h - W) * 0.26, 24, 40), by = h - bh - 8, bx = 12, bw = w - 24, k = clamp(o.ch / RULE.hp, 0, 1);
+    g.fillStyle = "#fff"; g.beginPath(); g.roundRect(bx, by, bw, bh, bh / 2); g.fill();
+    if (k > 0) { g.save(); g.clip(); g.fillStyle = k < 0.3 ? "#F08CA8" : "#F9D86B"; g.fillRect(bx, by, bw * k, bh); g.restore(); }
+    g.beginPath(); g.roundRect(bx, by, bw, bh, bh / 2); g.stroke(); text(g, "🏰 城堡 " + Math.max(0, o.ch), w / 2, by + bh / 2 + 1, bh * 0.62);
+    const list = byJoin(), cw = w / list.length, rows = h - W - bh - 12, fs = clamp(Math.min(cw * 0.7, rows * (big ? 0.62 : 0.8)), 14, 64), at = {};
+    list.forEach(([id, p], i) => {
+      const x = cw * (i + 0.5), y = W + fs * 0.45, me = !big && id === uid; at[id] = [x, y]; g.globalAlpha = p.on ? 1 : 0.35;
+      if (me) { g.fillStyle = "#F08CA8"; g.beginPath(); g.arc(x, y, fs * 0.66, 0, 7); g.fill(); }
+      text(g, ICONS[p.icon], x, y, fs); if ((p.bag || {}).q) text(g, "✏️", x + fs * 0.45, y - fs * 0.4, fs * 0.5);
+      if (big) label(g, p.name, x, y + fs * 0.5 + clamp(cw / 9, 10, 20) * 0.7, clamp(cw / 9, 10, 20), tint(id), cw);
+      g.globalAlpha = 1;
+    });
+    return at;
+  }
+  // 別人射中的紀錄變多，就畫出他射的箭
+  function others(v, T, mine) {
+    for (const [id, p] of Object.entries(players)) {
+      if (mine && id === uid) continue; const b = p.bag || {}, old = v.seen[id]; if (old === b) continue; v.seen[id] = b; if (!old) continue;
+      for (const k in b) if (/^m\d/.test(k) && b[k] > (old[k] || 0) && v.at[id]) { const m = v.list.find(m => m.id === k), last = monsters().find(m => m.id === k); if (m || last) v.shots.push({ t: T, from: v.at[id], id: k, to: m ? [m.px, m.py] : [last.x * v.w, clamp((now() - last.at) / (last.end - last.at), 0, 1) * v.wall] }); }
+    }
+  }
+
+  // ===== 學生 =====
+  let me = null;
+  function start(box, api) {
+    const b = api.game.bag = { coin: 0, n: RULE.arrows, ...players[uid].bag, q: 0 };
+    const top = el(box, "div", "bar caTop"), hud = ["arrows", "kills", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "ca_" + k), o), {}), go = el(top, "button", "small", "⛺ 休息站");
+    const s = me = { api, b, hud, cool: 0, busy: false, dirty: true, sent: 0, pick: null, kb: false };
+    const v = s.v = scene(el(box, "div", "grow castle"), false, () => b, (v, T) => frame(s, v, T)), c = v.c;
+    c.onpointerdown = e => {
+      e.preventDefault(); s.kb = false; const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      let best = null, d = 1; for (const m of v.list) { const k = Math.hypot(m.px - x, m.py - y) / Math.max(46, m.ps * 0.75); if (k < d) { d = k; best = m; } }
+      if (best) shoot(s, best);
+    };
+    c.oncontextmenu = e => e.preventDefault();
+    addEventListener("keydown", s.kd = e => {
+      if (s.busy || e.ctrlKey || e.metaKey || e.altKey || !["ArrowLeft", "ArrowRight", " "].includes(e.key)) return;
+      if (e.target.closest && e.target.closest("button")) e.target.blur();
+      e.preventDefault(); s.kb = true; const m = aim(s); if (!m) return;
+      if (e.key === " ") return void (e.repeat || shoot(s, m));
+      const l = [...v.list].sort((a, b) => a.px - b.px), i = l.findIndex(k => k.id === m.id); s.pick = l[(i + (e.key === "ArrowRight" ? 1 : l.length - 1)) % l.length].id;
+    });
+    s.timer = setInterval(() => { flush(s); draw(s); }, 200);
+    go.onclick = () => { if (!s.busy) api.shop({ title: "⛺ 休息站", items: SHOP, go: "🏹 回去守城堡", bought: k => { if (k === "pack") b.n += 3; } }, () => resume(s)); };
+    api.show(); draw(s);
+  }
+  // 鍵盤瞄準：沒有特別選時，瞄準靠近城堡、也離自己近的，大家才不會都射同一隻
+  const aim = s => { const x = (s.v.at[uid] || [0])[0], far = m => Math.abs(m.px - x) * 0.4 - m.py; return s.v.list.find(m => m.id === s.pick) || (s.pick = null, [...s.v.list].sort((a, b) => far(a) - far(b))[0]); };
+  function shoot(s, m) {
+    const T = performance.now(), b = s.b; if (s.busy || b.n <= 0 || T < s.cool || opt().ch <= 0) return;
+    s.cool = T + RULE.cool; b.n--; s.shot = s.dirty = true; const boom = b.boom > 0; if (boom) b.boom--;
+    s.v.shots.push({ t: T, from: s.v.at[uid] || [s.v.w / 2, s.v.wall], id: m.id, to: [m.px, m.py], boom, end: a => land(s, a) });
+  }
+  function land(s, a) {
+    if (me !== s) return; const { v, b } = s, hit = (m, n) => { const d = Math.min(n, m.left); b[m.id] = (b[m.id] || 0) + d; s.api.game.score += d; if (d >= m.left) puff(v, m.px, m.py, "擊退！", "#F9D86B"); else puff(v, m.px, m.py, "", ""); };
+    const m = v.list.find(m => m.id === a.id), p = b.bow ? 2 : 1; s.dirty = true;
+    if (a.boom) { const R = RULE.boomR * Math.max(v.w, v.wall); puff(v, a.to[0], a.to[1], "", "", R); const l = v.list.filter(k => Math.hypot(k.px - a.to[0], k.py - a.to[1]) < R); l.forEach(k => hit(k, RULE.boom * p)); if (l.length) return; b.boom = (b.boom || 0) + 1; }
+    else if (m) return hit(m, p);
+    b.n = Math.min(full(b), b.n + 1); puff(v, a.to[0], a.to[1], "已經被擊退，還你一支箭", "#fff");
+  }
+  function frame(s, v, T) {
+    const { g, w, s: z } = v, m = s.kb && aim(s);
+    if (m) { g.strokeStyle = "#F08CA8"; g.lineWidth = 5; g.setLineDash([12, 8]); g.beginPath(); g.arc(m.px, m.py, m.ps * 0.72, 0, 7); g.stroke(); g.setLineDash([]); }
+    const f = clamp(w / 24, 15, 24), t = now(), o = opt();
+    if (t > 8 && !Object.keys(o).some(k => /^w\d/.test(k))) label(g, "等老師的大螢幕連線…", w / 2, v.wall * 0.4, f, "#fff", w);
+    else if (t < RULE.first + 1) label(g, "怪物要來了！", w / 2, v.wall * 0.4, f * 1.3, "#F9D86B", w);
+    else if (!s.shot) label(g, matchMedia("(pointer:coarse)").matches ? "點怪物射箭，別讓牠走到城堡" : "點怪物，或按空白鍵射箭（← → 換目標）", w / 2, v.wall * 0.5, f, "#F9D86B", w);
+    if (s.b.n <= 0 && !s.busy && !v.shots.some(a => a.end) && T > s.cool) ask(s);
+  }
+  function flush(s) {
+    if (!s.dirty || performance.now() - s.sent < 500) return;
+    const t = now(); for (const k in s.b) if (/^m\d/.test(k) && Castle.begin(Math.floor(+k.slice(1) / 100)) + 130 < t) delete s.b[k]; // 早就結算過的怪物不用再記
+    s.dirty = false; s.sent = performance.now(); s.api.sync(true);
+  }
+  function pause() { const s = me; if (!s || s.busy) return; s.busy = true; s.b.q = 1; s.dirty = true; }
+  function resume(s) { if (me !== s) return; s.busy = false; s.b.q = 0; s.dirty = true; s.api.show(); draw(s); }
+  function ask(s) {
+    const b = s.b;
+    s.api.quiz("箭射完了！答對補滿 " + full(b) + " 支", (c, ok) => { b.n = ok ? full(b) : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！箭補滿，＋" + c.score + " 金幣" : "先補 " + RULE.wrong + " 支箭"; }, () => resume(s));
+  }
+  function draw(s) {
+    if (!meta || !players[uid]) return; const h = s.hud;
+    h.arrows.textContent = "🏹 " + s.b.n + " 支" + (s.b.boom > 0 ? "　💣 " + s.b.boom : ""); h.arrows.classList.toggle("few", s.b.n < 4); h.kills.textContent = "全班擊退 " + kills(s.b) + " 隻"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+  }
+  function stop() {
+    const s = me; if (!s) return; me = null; removeEventListener("keydown", s.kd); clearInterval(s.timer); s.v.stop();
+    if (s.dirty && s.api.alive() && meta && meta.state !== "lobby" && meta.round === s.api.game.round && players[uid]) s.api.sync(true); // 最後半秒的紀錄
+  }
+
+  // ===== 老師大螢幕：出怪物、算城堡血量 =====
+  let big = null;
+  function host(box) {
+    if (big && big.round === meta.round && big.code === code) return; hostStop();
+    const top = el(box, "div", "bar caTop"), k = el(top, "b", "big"); big = { round: meta.round, code, box };
+    big.v = scene(el(box, "div", "grow castle"), true); big.timer = setInterval(run, 400);
+    function run() {
+      if (!big || !meta || meta.state !== "play" || meta.game !== "castle") return hostStop();
+      if (!online) return;
+      const raw = meta.opt || {}, t = now(), up = {}, all = Castle.waves(total()); let o = opt();
+      if (raw.cr !== meta.round) { for (const x in raw) if (/^w\d+$/.test(x)) up[x] = null; o = Object.assign({}, o); Object.assign(up, { cr: meta.round, ch: RULE.hp, ck: 0, ct: 0, cf: 0 }); }
+      // 先寫好一分鐘內的波次，老師暫時切到別的分頁也不會中斷
+      const n = Object.values(players).filter(p => p.on).length;
+      for (let i = 0; n && i < all && Castle.begin(i) < t + 65; i++) if (!o["w" + i] && t < Castle.begin(i) + 1) up["w" + i] = Castle.power(i, all, n, o.ch);
+      // 走到城堡的怪物：沒被擊退就扣血。多等 1 秒，讓慢到的箭也算數
+      let { ch, ck = 0, ct = 0, cf = 0 } = o;
+      for (const m of monsters().filter(m => m.end * 1000 > ct && m.end < t - 1).sort((a, b) => a.end - b.end)) { hits(m.id) >= m.hp ? ck++ : ch -= m.hurt; ct = Math.ceil(m.end * 1000); }
+      const f = Object.values(players).reduce((s, p) => s + ((p.bag || {}).fix || 0), 0);
+      if (f > cf && ch > 0) ch = Math.min(RULE.hp, ch + (f - cf) * RULE.fix); cf = f; ch = Math.max(0, ch);
+      if (ch !== o.ch || ct !== (o.ct || 0) || cf !== (o.cf || 0)) Object.assign(up, { ch, ck, ct, cf });
+      if (Object.keys(up).length) room("meta/opt").update(up).catch(console.error);
+      if (!big) return; k.textContent = "全班擊退 " + kills() + " 隻怪物";
+      if (ch <= 0) finish();
+    }
+    run();
+  }
+  function hostStop() { if (big) { clearInterval(big.timer); big.v.stop(); big.box.textContent = ""; big = null; } }
+  // 合作型：結束畫面看有沒有守住，不看名次
+  const result = () => opt().ch > 0 ? "🎉 全班守住城堡了！" : "🏰 城堡倒了，下次再挑戰！";
+  ARCADE.castle = { start, pause, stop, host, result, rank: () => "🏰 城堡 " + Math.max(0, opt().ch), get me() { return me; }, field, kills, now };
+})();
+</script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
   apiKey: "AIzaSyAQGBnC63tGznvYPCTFpMmeceJobM25ssQ",
@@ -3627,6 +3886,8 @@ twice($("leave"), "確定離開？", goAway); twice($("leave2"), "確定離開�
 $("swap").onclick = () => room("players/" + uid + "/icon").set(freeIcon(players)).catch(console.error);
 
 let game = null; // 這一場的作答狀態
+// 合作型的動作遊戲可以自己決定要顯示的文字：rank 遊戲中的名次、result 結束時的標題
+const teamText = k => { const d = ARCADE[meta.game]; return d && d[k] ? d[k]() : ""; };
 const isOver = () => meta.state === "end" || (meta.state === "play" && (serverNow() >= meta.endsAt || (meta.game === "boss" && hpLeft() <= 0)));
 function studentDraw() {
   if (!meta || !players[uid]) return;
@@ -3642,7 +3903,7 @@ function studentDraw() {
     return tags($("waitList"));
   }
   if (!game || game.round !== meta.round) startGame();
-  $("meRank").textContent = meta.game === "boss" ? "🐲 剩下 " + hpLeft() : "第 " + rankOf(uid) + " 名";
+  $("meRank").textContent = meta.game === "boss" ? "🐲 剩下 " + hpLeft() : teamText("rank") || "第 " + rankOf(uid) + " 名";
   if (shown("vShop")) shopDraw();
 }
 function stopGame() { if (game) { clearInterval(game.tick); clearTimeout(game.wait); if (game.off) game.off(); if (game.arcade) game.arcade.stop(); } game = null; }
@@ -3764,7 +4025,7 @@ function studentEnd() {
   stopGame();
   const p = players[uid];
   $("toast").hidden = true;
-  $("doneRank").textContent = meta.game === "boss" ? (hpLeft() ? "🐲 魔王逃走了，下次再挑戰" : "🎉 全班打倒魔王了！") : ICONS[p.icon] + " 第 " + rankOf(uid) + " 名";
+  $("doneRank").textContent = meta.game === "boss" ? (hpLeft() ? "🐲 魔王逃走了，下次再挑戰" : "🎉 全班打倒魔王了！") : teamText("result") || ICONS[p.icon] + " 第 " + rankOf(uid) + " 名";
   $("doneTop").textContent = byScore().slice(0, 3).filter(([, q]) => q.score > 0).map(([id, q]) => MEDAL[rankOf(id) - 1] + ICONS[q.icon] + q.name).join("　");
   $("doneSum").textContent = mode().icon + " " + pts(p.score) + "　答對 " + p.right + " 次　答錯 " + p.wrong + " 次";
   missed(p.miss || {}, $("doneMiss"), $("doneHead"), "我答錯過的題目", "全部答對，太厲害了！", n => "答錯 " + n + " 次");
@@ -3959,7 +4220,7 @@ function podium() {
   if (pod === sig) return;
   const fresh = !pod.startsWith(JSON.stringify([code, meta.round]).slice(0, -1)); pod = sig;
   if (fresh) missShow(false);
-  $("endHead").textContent = boss ? (hpLeft() ? "🐲 魔王逃走了，下次再挑戰！" : "🎉 全班打倒魔王了！") : mode().icon + " " + mode().name + "頒獎";
+  $("endHead").textContent = boss ? (hpLeft() ? "🐲 魔王逃走了，下次再挑戰！" : "🎉 全班打倒魔王了！") : teamText("result") || mode().icon + " " + mode().name + "頒獎";
   const box = $("podium"); box.textContent = ""; box.classList.toggle("anim", fresh);
   if (!win.length) return void el(box, "b", "big", "這次還沒有人得分，再玩一次吧！");
   for (const r of [2, 1, 3]) {
