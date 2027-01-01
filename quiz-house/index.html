@@ -85,11 +85,11 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 #toast{pointer-events:none;position:fixed;z-index:6;left:50%;top:12px;transform:translateX(-50%);max-width:94vw;background:var(--highlight);border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);padding:8px 18px;text-align:center}
 #waitMode,#modeRule{text-align:center}
 /* 商店 */
-#goods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:12px;max-height:560px}
-#goods button{border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 8px;line-height:1.25;overflow:hidden;min-width:0}
-#goods b{font-size:clamp(20px,3.4vmin,28px)}
-#goods span{font-size:18px}
-#goods em{font-style:normal;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 14px}
+.goods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:12px;max-height:560px}
+.goods button{border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 8px;line-height:1.25;overflow:hidden;min-width:0}
+.goods b{font-size:clamp(20px,3.4vmin,28px)}
+.goods span{font-size:18px}
+.goods em{font-style:normal;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:0 14px}
 /* 魔王 */
 #boss{text-align:center;flex:none}
 #bossFace{font-size:clamp(70px,22vmin,190px);line-height:1.1}
@@ -123,8 +123,21 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 .anim>div{animation:rise .6s backwards}.anim .s3{animation-delay:.3s}.anim .s2{animation-delay:1.1s}.anim .s1{animation-delay:2s}
 @keyframes rise{from{transform:translateY(100%);opacity:0}}
 @media (prefers-reduced-motion:reduce){.anim>div,#bossFace.hit{animation:none}#podium s{display:none}}
-@media (max-width:480px){#goods{grid-template-columns:1fr 1fr}#modes button{padding:6px 10px;min-height:48px}}
-@media (max-height:480px){#bossFace{font-size:48px;display:none}#modeRule{display:none}#goods span{font-size:16px}#goods{gap:8px}}
+@media (max-width:480px){.goods{grid-template-columns:1fr 1fr}#modes button{padding:6px 10px;min-height:48px}}
+@media (max-height:480px){#bossFace{font-size:48px;display:none}#modeRule{display:none}.goods span{font-size:16px}.goods{gap:8px}}
+
+/* 上樓梯 */
+#vStage{touch-action:none;user-select:none;-webkit-user-select:none;gap:8px;max-width:none}
+#stTop{justify-content:space-around;max-width:700px;width:100%;margin:0 auto}
+#stEnergy{position:relative;flex:none;height:30px;width:min(700px,100%);margin:0 auto;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;text-align:center}
+#stEnergy i{position:absolute;inset:0;background:var(--pick-mint);transform-origin:left}
+#stEnergy b{position:relative;font-size:18px;line-height:24px}
+#stBox{display:flex;align-items:center;justify-content:center;gap:12px}
+#stHold{height:100%;display:flex;align-items:center;justify-content:center;max-width:620px;min-width:0}
+#stage{border-radius:18px;outline:3px solid var(--ink);display:block}
+.arrow{font-size:44px;color:var(--ink-soft);opacity:.6;width:1.2em;text-align:center}
+@media (max-width:600px){.arrow{position:fixed;bottom:16px;z-index:2;pointer-events:none}.arrow:first-child{left:14px}.arrow:last-child{right:14px}}
+.goods:has([data-k=rocket]){grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -166,7 +179,20 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 <!-- 學生：金幣商店 -->
 <div class="view" id="vShop" hidden>
   <div class="bar"><b class="big" id="shopCoin"></b><button class="main" id="shopBack">⬅ 回去答題</button><span id="shopMsg" role="status"></span></div>
-  <div class="grow" id="goods"></div>
+  <div class="grow goods" id="goods"></div>
+</div>
+
+<!-- 學生：上樓梯 -->
+<div class="view" id="vStage" hidden>
+  <div class="bar" id="stTop"><b id="stFloor"></b><span id="stRank"></span><span id="stCoin"></span><span id="stBag"></span><span id="stLeft"></span></div>
+  <div id="stEnergy"><i></i><b></b></div>
+  <div class="grow" id="stBox"><span class="arrow">◀</span><div class="grow" id="stHold"><canvas id="stage"></canvas></div><span class="arrow">▶</span></div>
+</div>
+<!-- 學生：休息站 -->
+<div class="view" id="vRest" hidden>
+  <div class="bar"><b class="big" id="restHead"></b><b id="restCoin"></b></div>
+  <div class="bar"><button id="restQuiz"></button><button class="main" id="restGo">⬆ 繼續往上</button></div>
+  <div class="grow goods" id="restGoods"></div>
 </div>
 <div id="toast" role="status" hidden></div>
 
@@ -2797,6 +2823,7 @@ if (typeof module !== "undefined") module.exports = Quiz;
 <script>// ===== 各種玩法的規則。要調整數字，改這個檔案就好 =====
 const Modes = (() => {
   const LIST = {
+    stairs: { icon: "🧗", name: "上樓梯", rule: "往上跳，體力用完就答題。爬最高的人獲勝。", unit: " 階", arcade: 1 },
     basic: { icon: "⭐", name: "答題衝分", rule: "答對得分，分數最高的人獲勝。", unit: " 分" },
     shop: { icon: "💰", name: "金幣商店", rule: "答對賺金幣，答錯扣金幣。用金幣買升級，最後金幣最多的人獲勝。", unit: " 金幣" },
     climb: { icon: "⛰️", name: "往上爬", rule: "答對往上爬，答錯會滑下來，最多滑到營地。爬最高的人獲勝。", unit: " 公尺" },
@@ -2845,6 +2872,201 @@ const Modes = (() => {
   return { LIST, SHOP, COOL, avg, bag, price, camp, answer, bossHp };
 })();
 if (typeof module !== "undefined") module.exports = Modes;
+</script>
+<script>// ===== 上樓梯：遊戲規則和物理（不含畫面）。要調整難度，改最上面的數字 =====
+const Stairs = (() => {
+  const W = 360, VIEW = 540;      // 遊戲世界的寬、看得到的高
+  const GAP = 80;                 // 每一階的距離
+  const REST = 20;                // 每幾階有一個休息站（一關）
+  const G = 1100, JUMP = 600, RUN = 260; // 重力、跳的力道、左右速度
+  const FULL = 22, LITTLE = 8;    // 體力：每跳一下用 1 格；答對補滿、答錯補這麼多
+  const FALL = 5, BACK = 4;       // 掉下去扣幾格體力、退回幾階
+  // 道具：cost 是題目平均 10 分時的價錢；max 最多能有幾個
+  const ITEMS = {
+    balloon: { icon: "🎈", name: "救命氣球", cost: 20, max: 3, text: "掉下去時救你一次，不扣體力" },
+    boots: { icon: "👟", name: "彈跳鞋", cost: 20, max: 45, add: 15, text: "接下來 15 下跳得更高" },
+    bottle: { icon: "💧", name: "大水壺", cost: 30, max: 3, text: "體力上限多 5 格" },
+    rocket: { icon: "🚀", name: "火箭", cost: 40, max: 1, text: "離開休息站時直接飛上 10 階" }
+  };
+  const bag = b => ({ coin: 0, energy: FULL, station: 0, balloon: 0, boots: 0, bottle: 0, rocket: 0, ...b });
+  const full = b => FULL + 5 * b.bottle;
+  const price = (k, a) => Math.max(1, Math.round(ITEMS[k].cost * a / 10));
+  // 同一間房、同一場，每個人的樓梯都一樣
+  const rnd = (seed, i, k) => { let h = (seed ^ (i * 374761393) ^ (k * 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+  // s.bag 和外面共用；on(事件)：rest 到休息站、empty 體力用完、fall 掉下去、land 踩到
+  function create(seed, b, best, on) {
+    const memo = {};
+    function plat(i) {
+      if (memo[i]) return memo[i];
+      if (i % REST === 0) return memo[i] = { i, type: "rest", w: W, x0: W / 2 };
+      const L = Math.floor(i / REST), w = Math.max(66, 116 - 9 * L), r = rnd(seed, i, 1);
+      const type = r > 0.93 ? "spring" : L >= 1 && r < 0.3 ? "move" : L >= 2 && r < 0.5 ? "crack" : "";
+      const side = type === "move" ? 60 : 0;
+      return memo[i] = { i, type, w, x0: w / 2 + side + rnd(seed, i, 2) * (W - w - 2 * side), side, ph: rnd(seed, i, 3) * 6 };
+    }
+    const s = { x: W / 2, y: 0, vx: 0, vy: 0, t: 0, cam: 0, best, bag: b, broken: {}, fly: 0, plat };
+    const px = (p, t = s.t) => p.type === "move" ? p.x0 + Math.sin(t * 1.1 + p.ph) * p.side : p.x0;
+    const gone = p => s.broken[p.i] > s.t;
+    s.px = px; s.gone = gone;
+    function put(i) { const p = plat(i); delete s.broken[i]; s.x = px(p); s.y = i * GAP; s.vx = 0; s.vy = JUMP; s.cam = s.y - 150; }
+    s.put = put;
+    put(Math.max(b.station, best - BACK, 0));
+    s.launch = () => { if (b.rocket) { b.rocket = 0; s.fly = (Math.round(s.y / GAP) + 10) * GAP; } };
+    function tick(dt, dir) {
+      s.t += dt;
+      s.vx += Math.max(-RUN * 8 * dt, Math.min(RUN * 8 * dt, dir * RUN - s.vx));
+      s.x = (s.x + s.vx * dt + W) % W; // 從左邊出去，會從右邊回來
+      if (s.fly) { s.y += 900 * dt; if (s.y >= s.fly) { s.fly = 0; s.vy = 250; const f = Math.floor(s.y / GAP); if (f > s.best) s.best = f; } }
+      else {
+        const y0 = s.y; s.vy = Math.max(-700, s.vy - G * dt); s.y += s.vy * dt;
+        if (s.vy < 0) for (let i = Math.floor(y0 / GAP); i * GAP >= s.y && i >= 0; i--) {
+          const p = plat(i); if (i * GAP > y0 || gone(p)) continue;
+          let d = Math.abs(s.x - px(p)); d = Math.min(d, W - d);
+          if (d > p.w / 2 + 12) continue;
+          s.y = i * GAP; b.energy--;
+          s.vy = p.type === "spring" ? 900 : b.boots > 0 ? 730 : JUMP; if (b.boots > 0) b.boots--;
+          if (p.type === "crack") s.broken[i] = s.t + 4;
+          if (i > s.best) s.best = i;
+          on("land", p);
+          if (p.type === "rest" && i > b.station) { b.station = i; return on("rest", i), true; }
+          if (b.energy <= 0) { b.energy = 0; return on("empty"), true; }
+          break;
+        }
+        if (s.y < s.cam - 30) {
+          const saved = b.balloon > 0; saved ? b.balloon-- : b.energy = Math.max(0, b.energy - FALL);
+          put(Math.max(b.station, s.best - (saved ? 1 : BACK), 0)); on("fall", saved);
+          if (b.energy <= 0) return on("empty"), true;
+        }
+      }
+      s.cam = Math.max(s.cam, s.y - 340);
+    }
+    // 固定小步計算，快慢不同的裝置玩起來都一樣
+    let rest = 0;
+    s.step = (sec, dir) => { rest = Math.min(0.1, rest + sec); while (rest >= 1 / 120) { rest -= 1 / 120; if (tick(1 / 120, dir)) { rest = 0; return; } } };
+    return s;
+  }
+  return { W, VIEW, GAP, REST, LITTLE, ITEMS, bag, full, price, create };
+})();
+if (typeof module !== "undefined") module.exports = Stairs;
+</script>
+<script>// ===== 動作遊戲的畫面與操作（上樓梯）。規則在 stairs.js =====
+// 流程：玩 → 體力用完就答題 → 接著玩；到休息站可以答題賺金幣、換道具
+function startStairs() {
+  const g = game, b = g.bag = Stairs.bag(players[uid].bag), cv = $("stage"), ctx = cv.getContext("2d");
+  const seed = +code * 97 + meta.round, avg = g.avg;
+  let on = false, raf = 0, last = 0, sent = 0, hold = 0, left = 0, why = "", note = "", noteT = 0, squash = 0;
+  const keys = new Set(), fingers = new Map();
+  const say = t => { note = t; noteT = performance.now() + 1600; };
+  const s = Stairs.create(seed, b, g.score, (e, v) => {
+    if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } if (v.type === "spring") say("彈簧！"); }
+    else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，體力少 5");
+    else if (e === "empty") quizFor("energy");
+    else if (e === "rest") { left = 3; sync(true); pause(); showRest("第 " + v / Stairs.REST + " 關過關！"); }
+  });
+  // 分數最多每 2 秒送一次，省流量；重要的時候馬上送
+  let later = 0;
+  function sync(now) { clearTimeout(later); const wait = sent + 2000 - Date.now(); if (now || wait <= 0) { sent = Date.now(); save(); } else later = setTimeout(() => game === g && sync(true), wait); }
+  function pause() { on = false; cancelAnimationFrame(raf); keys.clear(); fingers.clear(); }
+  function play() { view("vStage"); hud(); size(); on = true; hold = performance.now() + 700; last = 0; raf = requestAnimationFrame(frame); }
+  function quizFor(w) { why = w; pause(); sync(true); view("vPlay"); $("nextQ").textContent = "繼續"; ask(); $("fbText").textContent = w === "energy" ? "體力用完了！答對就補滿" : "答對可以拿雙倍金幣"; }
+  const dir = () => { const f = [...fingers.values()].pop(); if (f) return f; return (keys.has("R") ? 1 : 0) - (keys.has("L") ? 1 : 0); };
+
+  // --- 畫面 ---
+  let W = 1, H = 1, k = 1, ox = 0;
+  function size() {
+    const r = cv.parentNode.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+    k = Math.min(r.width / Stairs.W, r.height / Stairs.VIEW); W = Stairs.W * k; H = Stairs.VIEW * k;
+    cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ctx.setTransform(k * d, 0, 0, k * d, 0, 0);
+  }
+  const INK = "#5A4234", SKY = ["#CDEFD9", "#C9DDF7", "#FDD5BE", "#C4E8EE", "#F9C6D4", "#FBE49A"];
+  const FILL = { rest: "#F7D56A", move: "#C9DDF7", crack: "#FDD5BE", spring: "#F08CA8", "": "#FFFFFF" };
+  const Y = y => Stairs.VIEW - (y - s.cam) - 20; // 世界座標 → 畫面
+  function box(x, y, w, h, c) { ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x, y + 4, w, h, 7); ctx.fill(); ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill(); ctx.stroke(); }
+  function text(t, x, y, size, align = "center", color = INK) { ctx.font = "700 " + size + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(t, x, y); }
+  function draw() {
+    const L = Math.floor(Math.max(0, s.y) / (Stairs.REST * Stairs.GAP));
+    ctx.fillStyle = SKY[L % SKY.length]; ctx.fillRect(0, 0, Stairs.W, Stairs.VIEW);
+    const lo = Math.max(0, Math.floor((s.cam - 20) / Stairs.GAP)), hi = Math.ceil((s.cam + Stairs.VIEW) / Stairs.GAP);
+    for (let i = lo; i <= hi; i++) {
+      const p = s.plat(i), y = Y(i * Stairs.GAP), x = s.px(p);
+      if (p.type === "rest") { box(-6, y, Stairs.W + 12, 16, FILL.rest); text(i ? "⛺ 休息站 " + i : "起點", Stairs.W / 2, y + 30, 16); continue; }
+      if (s.gone(p)) continue;
+      box(x - p.w / 2, y, p.w, 14, FILL[p.type]);
+      if (p.type === "crack") { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y + 1); ctx.lineTo(x - 2, y + 7); ctx.lineTo(x - 6, y + 13); ctx.moveTo(x + 10, y + 1); ctx.lineTo(x + 5, y + 8); ctx.stroke(); }
+      if (p.type === "spring") text("⬆", x, y + 7, 13, "center", "#fff");
+      if (i % 5 === 0) text(i, x, y + 26, 14);
+    }
+    // 同學爬到的最高點
+    let n = 0;
+    for (const [id, p] of Object.entries(players)) {
+      if (id === uid || !p.on) continue; const y = Y(p.score * Stairs.GAP);
+      if (y < 20 || y > Stairs.VIEW) continue;
+      ctx.globalAlpha = .65; text(ICONS[p.icon], 18 + (n % 3) * 26, y - 14, 22); text(p.name.slice(0, 4), 18 + (n % 3) * 26, y - 32, 10); ctx.globalAlpha = 1; n++;
+    }
+    // 自己；靠近邊邊時兩邊都畫
+    squash = Math.max(0, squash - .08);
+    for (const dx of [0, Stairs.W, -Stairs.W]) {
+      const x = s.x + dx; if (x < -30 || x > Stairs.W + 30) continue;
+      ctx.save(); ctx.translate(x, Y(s.y)); ctx.scale(1 + squash * .2, 1 - squash * .2);
+      if (s.fly) text("🔥", 0, 12, 24); if (b.balloon) text("🎈", 16, -46, 22);
+      text(ICONS[players[uid] ? players[uid].icon : 0], 0, -18, 36); ctx.restore();
+    }
+    if (performance.now() < noteT) { ctx.fillStyle = "#fff"; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(50, 70, Stairs.W - 100, 40, 18); ctx.fill(); ctx.stroke(); text(note, Stairs.W / 2, 91, 18); }
+    if (performance.now() < hold) text("準備！", Stairs.W / 2, Stairs.VIEW / 2 - 60, 44);
+  }
+  function hud() {
+    const f = Stairs.full(b);
+    $("stFloor").textContent = "第 " + g.score + " 階"; $("stCoin").textContent = "💰 " + b.coin;
+    $("stRank").textContent = "第 " + rankOf(uid) + " 名"; $("stLeft").textContent = "⏰ " + clock(meta.endsAt - serverNow());
+    $("stEnergy").firstElementChild.style.transform = "scaleX(" + Math.min(1, b.energy / f) + ")"; $("stEnergy").lastElementChild.textContent = "體力 " + b.energy;
+    $("stBag").textContent = [b.balloon && "🎈×" + b.balloon, b.boots && "👟×" + b.boots].filter(Boolean).join(" ");
+  }
+  function frame(t) {
+    if (!on || game !== g || !players[uid]) return;
+    const dt = last ? (t - last) / 1000 : 0; last = t;
+    if (performance.now() >= hold) s.step(dt, dir());
+    if (!on) return;
+    draw(); hud(); raf = requestAnimationFrame(frame);
+  }
+
+  // --- 休息站 ---
+  function showRest(t) {
+    view("vRest"); if (t) $("restHead").textContent = "⛺ " + t;
+    $("restCoin").textContent = "💰 " + b.coin; $("restQuiz").textContent = left ? "📝 答題賺金幣（還有 " + left + " 題）" : "這站的題目答完了"; $("restQuiz").disabled = !left;
+    const bx = $("restGoods");
+    if (!bx.children.length) for (const key in Stairs.ITEMS) { const d = el(bx, "button"); d.dataset.k = key; el(d, "b"); el(d, "span"); el(d, "em"); }
+    [...bx.children].forEach((d, i) => {
+      const key = d.dataset.k, it = Stairs.ITEMS[key], cost = Stairs.price(key, avg), max = b[key] + (it.add || 1) > it.max;
+      d.children[0].textContent = it.icon + " " + it.name + (b[key] ? " ×" + b[key] : ""); d.children[1].textContent = it.text; d.children[2].textContent = max ? "已經夠多了" : "💰 " + cost;
+      d.disabled = max || b.coin < cost; d.style.background = "var(" + COLORS[i % 5] + ")";
+      d.onclick = () => { if (b.coin < cost) return; b.coin -= cost; b[key] += it.add || 1; if (key === "bottle") b.energy += 5; sync(true); showRest(); };
+    });
+  }
+  $("restQuiz").onclick = () => { if (left) { left--; quizFor("coin"); } };
+  $("restGo").onclick = () => { s.launch(); sync(true); play(); };
+
+  // --- 操作：按住左半邊或右半邊，或用 ← → 鍵 ---
+  const st = $("vStage"), side = e => e.clientX < innerWidth / 2 ? -1 : 1;
+  const down = e => { e.preventDefault(); fingers.delete(e.pointerId); fingers.set(e.pointerId, side(e)); }, move = e => { if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side(e)); }, up = e => fingers.delete(e.pointerId);
+  const kd = e => { const d = { ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R" }[e.key]; if (d && on) { e.preventDefault(); e.type === "keydown" ? keys.add(d) : keys.delete(d); } else if (d) keys.delete(d); };
+  const blur = () => { keys.clear(); fingers.clear(); };
+  st.addEventListener("pointerdown", down); st.addEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, up);
+  addEventListener("keydown", kd); addEventListener("keyup", kd); addEventListener("blur", blur);
+
+  g.arcade = {
+    s, play, size: () => { size(); if (on) draw(); },
+    // 答完題：補體力或給金幣；回傳要顯示的文字
+    score(c, ok) {
+      if (why === "coin") { if (!ok) return ""; b.coin += c.score * 2; return "答對了！＋" + c.score * 2 + " 金幣"; }
+      b.energy = ok ? Stairs.full(b) : Stairs.LITTLE; if (ok) b.coin += c.score;
+      return ok ? "答對了！體力補滿，＋" + c.score + " 金幣" : "先補 " + Stairs.LITTLE + " 格體力";
+    },
+    next() { why === "coin" ? showRest() : play(); },
+    stop() { pause(); clearTimeout(later); $("nextQ").textContent = "下一題"; st.removeEventListener("pointerdown", down); st.removeEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) removeEventListener(t, up); removeEventListener("keydown", kd); removeEventListener("keyup", kd); removeEventListener("blur", blur); }
+  };
+  play();
+}
 </script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
@@ -3018,16 +3240,17 @@ function studentDraw() {
   $("meRank").textContent = meta.game === "boss" ? "🐲 剩下 " + hpLeft() : "第 " + rankOf(uid) + " 名";
   if (shown("vShop")) shopDraw();
 }
-function stopGame() { if (game) { clearInterval(game.tick); clearTimeout(game.wait); if (game.off) game.off(); } game = null; }
+function stopGame() { if (game) { clearInterval(game.tick); clearTimeout(game.wait); if (game.off) game.off(); if (game.arcade) game.arcade.stop(); } game = null; }
 function startGame() {
   stopGame();
   const p = players[uid], miss = p.miss || {};
-  game = { round: meta.round, mode: meta.game, avg: Modes.avg(quiz), bag: Modes.bag(p.bag), used: {}, ice: 0, score: p.score, right: p.right, wrong: p.wrong, miss: { ...miss },
+  game = { round: meta.round, mode: meta.game, avg: Modes.avg(quiz), arcade: null, bag: Modes.bag(p.bag), used: {}, ice: 0, score: p.score, right: p.right, wrong: p.wrong, miss: { ...miss },
     deck: Quiz.create(quiz, Quiz.shuffle(Object.keys(miss).map(k => +k.slice(1)).filter(i => quiz[i]))) };
   game.tick = setInterval(tick, 200);
   $("toShop").hidden = game.mode !== "shop";
   const fx = room("fx/" + uid), hit = s => hitBy(s.key, s.val());
   if (game.mode === "shop") { fx.on("child_added", hit); game.off = () => fx.off("child_added", hit); }
+  if (game.mode === "stairs") return startStairs();
   view("vPlay"); ask();
 }
 function ask() {
@@ -3060,7 +3283,7 @@ function answer(k) {
   game.open = false;
   const c = game.cur, ok = k === c.ans, bs = [...$("opts").children];
   bs.forEach(b => b.disabled = true); bs[c.ans].classList.add("yes");
-  const text = Modes.answer(game.mode, game, c, ok, game.avg);
+  const text = game.arcade ? game.arcade.score(c, ok) : Modes.answer(game.mode, game, c, ok, game.avg);
   if (ok) game.right++;
   else { if (k >= 0) bs[k].classList.add("no"); game.wrong++; game.miss["q" + c.i] = (game.miss["q" + c.i] || 0) + 1; game.deck.wrong(c.i); }
   // 斷線時 Firebase 會先記著，連上後再送出
@@ -3068,9 +3291,11 @@ function answer(k) {
   scoreDraw();
   $("fbText").textContent = ok ? text : (k < 0 ? "時間到，看正確答案" : "答錯了，看正確答案") + (text ? "（" + text + "）" : "");
   // 答對自動下一題；答錯停一下，讓學生看答案再按
-  game.wait = setTimeout(() => { if (!ok) $("nextQ").hidden = false; else if (game.shopAt) game.later = true; else ask(); }, ok ? 1000 : 1500);
+  game.wait = setTimeout(() => { if (!ok) $("nextQ").hidden = false; else if (game.shopAt) game.later = true; else goOn(); }, ok ? 1000 : 1500);
 }
-$("nextQ").onclick = () => { if (game && !game.open) ask(); };
+// 下一題；動作遊戲則是回去玩
+const goOn = () => game.arcade ? game.arcade.next() : ask();
+$("nextQ").onclick = () => { if (game && !game.open) goOn(); };
 const scoreDraw = () => game && ($("meScore").textContent = mode().icon + " " + pts(game.score));
 const save = () => room("players/" + uid).update({ score: game.score, right: game.right, wrong: game.wrong, miss: game.miss, bag: game.bag }).catch(console.error);
 let toastT = 0;
@@ -3232,7 +3457,7 @@ $("open").onclick = async () => {
     // 隨機房號；剛好有人在用就換一個
     for (let i = 0; ; i++) {
       code = String(1000 + Math.floor(Math.random() * 9000));
-      try { await limit(room().set({ meta: { host: uid, state: "lobby", game: store.get("mode") in Modes.LIST ? store.get("mode") : "shop", created: NOW, round: 1, minutes, opt: { items: 1 } }, quiz: q })); break; }
+      try { await limit(room().set({ meta: { host: uid, state: "lobby", game: store.get("mode") in Modes.LIST ? store.get("mode") : "stairs", created: NOW, round: 1, minutes, opt: { items: 1 } }, quiz: q })); break; }
       catch (e) { if (e.code !== "PERMISSION_DENIED" || i >= 4) throw e; }
     }
     store.set("host", code); hostRoom(q);
@@ -3262,8 +3487,8 @@ function hostDraw() {
   } else if (meta.state === "play") {
     view("vRank");
     const g = meta.game, box = $("rank"); box.textContent = "";
-    $("boss").hidden = g !== "boss"; $("hill").hidden = g !== "climb"; box.hidden = g === "climb";
-    if (g === "climb") { hill(); return hostTick(); }
+    $("boss").hidden = g !== "boss"; const up = g === "climb" || g === "stairs"; $("hill").hidden = !up; box.hidden = up;
+    if (up) { hill(); return hostTick(); }
     if (g === "boss") bossDraw();
     byScore().forEach(([id, p]) => {
       const d = el(box, "div", "p" + (p.on ? "" : " off")); d.style.background = colorOf(id);
@@ -3299,9 +3524,9 @@ function bossDraw() {
 }
 // 往上爬：每人一條路線，越高的人越上面
 function hill() {
-  const box = $("hill"), list = byJoin(), step = Modes.camp(Modes.avg(quiz)), top = Math.max(step * 4, ...list.map(([, p]) => p.score)) * 1.08;
-  const sig = Math.floor(top); 
-  if (+box.dataset.top !== sig) {
+  const box = $("hill"), list = byJoin(), step = meta.game === "stairs" ? Stairs.REST : Modes.camp(Modes.avg(quiz)), top = Math.max(step * 4, ...list.map(([, p]) => p.score)) * 1.08;
+  const sig = meta.round + "_" + Math.floor(top);
+  if (box.dataset.top !== sig) {
     box.dataset.top = sig; box.querySelectorAll("hr,u").forEach(e => e.remove());
     const gap = step * Math.ceil(top / step / 8); // 最多畫 8 條線
     for (let y = gap; y < top; y += gap) { const h = y / top * 100 + "%"; el(box, "hr").style.bottom = h; el(box, "u", "", "⛺ " + y).style.bottom = h; }
@@ -3353,7 +3578,7 @@ $("replay").onclick = () => {
 document.querySelectorAll("[data-close]").forEach(b => twice(b, "確定關閉？", () => room().remove().catch(console.error)));
 
 // ===== 開啟網頁時 =====
-addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (role === "host") hostDraw(); else if (role) studentDraw(); });
+addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (shown("vStage")) game.arcade.size(); else if (role === "host") hostDraw(); else if (role) studentDraw(); });
 (async () => {
   const want = new URLSearchParams(location.search).get("room"), last = store.get("room");
   $("name").value = store.get("name") || "";
