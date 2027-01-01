@@ -254,19 +254,37 @@ function makeLevels(set){
 /* ===== 產生迷宮 ===== */
 const near=(p,N)=>{const r=p/N|0,c=p%N,o=[];if(r)o.push(p-N);if(r<N-1)o.push(p+N);if(c)o.push(p-1);if(c<N-1)o.push(p+1);return o};
 // 找一條不會碰到自己的彎曲路線（避免出現捷徑）
+function onePath(N,L){
+  const edge=p=>{const r=p/N|0,c=p%N;return r===0||c===0||r===N-1||c===N-1};
+  const path=[rnd(N*N)],on=new Set(path);let budget=250+L*12;
+  const go=()=>{
+    if(path.length===L)return true;if(--budget<0)return false;
+    const cur=path.at(-1),d=cur-path.at(-2),d2=path.at(-2)-path.at(-3);
+    const next=near(cur,N).filter(p=>!on.has(p)&&near(p,N).filter(q=>on.has(q)).length===1)
+      // 分數低的先走：留意剩下的空間、少直走、少走樓梯、多回折、少貼邊
+      .map(p=>[near(p,N).filter(q=>!on.has(q)).length*.8+(p-cur===d?.5:0)+(p-cur===d2&&d!==d2?.9:0)-(p-cur===-d2?.5:0)+(edge(p)?.9:0)+Math.random()*2.6,p]).sort((a,b)=>a[0]-b[0]);
+    for(const[,p]of next){path.push(p);on.add(p);if(go())return true;path.pop();on.delete(p);if(budget<0)return false}
+    return false};
+  return go()?path:null;
+}
+// 路線難度：多回折、少走外圈、沒有長直線或長樓梯、分布到整張迷宮
+function twisty(path,N){
+  const mv=path.slice(1).map((p,i)=>p-path[i]),L=path.length,R=path.map(p=>p/N|0),C=path.map(p=>p%N);
+  let fold=0,run=1,long=1,stair=1,steps=1;
+  mv.forEach((m,i)=>{if(!i)return;
+    if(m===mv[i-1]){run++;long=Math.max(long,run)}else run=1;
+    if(i>1){if(m===-mv[i-2])fold++;if(m===mv[i-2]&&m!==mv[i-1]){stair++;steps=Math.max(steps,stair)}else stair=1}});
+  const edge=path.filter((p,i)=>!R[i]||!C[i]||R[i]===N-1||C[i]===N-1).length;
+  const box=(Math.max(...R)-Math.min(...R)+1)*(Math.max(...C)-Math.min(...C)+1)/N/N;
+  return fold/L*3-Math.max(0,edge/L-.25)*3-Math.max(0,long-3)*.3-Math.max(0,steps-3)*.3+box*.8;
+}
 function findPath(N,L){
-  for(let t=0;t<60;t++){
-    const path=[rnd(N*N)],on=new Set(path);let budget=1500+L*40;
-    const go=()=>{
-      if(path.length===L)return true;if(--budget<0)return false;
-      const cur=path.at(-1);
-      const next=near(cur,N).filter(p=>!on.has(p)&&near(p,N).filter(q=>on.has(q)).length===1)
-        .map(p=>[near(p,N).filter(q=>!on.has(q)).length+Math.random()*2.5,p]).sort((a,b)=>a[0]-b[0]);
-      for(const[,p]of next){path.push(p);on.add(p);if(go())return true;path.pop();on.delete(p);if(budget<0)return false}
-      return false};
-    if(go())return path;
+  let best=null,top=-99,got=0;const t0=performance.now();
+  for(let t=0;t<500&&got<60&&performance.now()-t0<120;t++){ // 產生很多條，挑最彎的
+    const p=onePath(N,L);if(!p)continue;got++;
+    const s=twisty(p,N);if(s>top){top=s;best=p}
   }
-  return null;
+  return best;
 }
 const wrapWord=w=>/^[\x21-\x7e]{9,}$/.test(w)?w.slice(0,Math.ceil(w.length/2))+'-\n'+w.slice(Math.ceil(w.length/2)):w; // 太長的英文分兩行
 const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
