@@ -4726,8 +4726,9 @@ const Tower = (() => {
   const RULE = {
     uses: 4,            // 一次有幾塊積木；用完要答對才有新的
     wide: 100,          // 積木最寬多少
-    speed: [95, 210],   // 積木晃動的速度：[一開始, 最快]，越高越快
-    fast: 80,           // 疊到幾層時最快
+    speed: 140,         // 一開始積木晃動的速度
+    faster: 5,          // 每疊一層，速度加多少
+    top: 480,           // 最快到多少
     swing: 105,         // 積木往左右各晃多遠
     near: 5,            // 差多少以內算「完美」，不會被切
     combo: 3, grow: 15, // 連續幾次完美，塔加寬多少
@@ -4753,7 +4754,7 @@ const Tower = (() => {
   function create(b, g, rnd = Math.random) {
     const w = { side: rnd() < 0.5 ? -1 : 1, t: 0, x: 0 };
     const put = (x, wd, floor) => { b.tx = x; b.tw = wd; b["b" + g.score % KEEP] = enc({ x, w: wd, floor }); g.score++; };
-    w.speed = () => (RULE.speed[0] + (RULE.speed[1] - RULE.speed[0]) * Math.min(1, g.score / RULE.fast)) * (b.slow > 0 ? 0.55 : 1);
+    w.speed = () => Math.min(RULE.top, RULE.speed + RULE.faster * g.score) * (b.slow > 0 ? 0.55 : 1);
     // 新的一塊輪流從左邊、右邊出來
     w.next = () => { w.side = -w.side; w.t = 0; w.x = b.tx + w.side * RULE.swing; };
     w.step = dt => { w.t += dt * w.speed(); const s = RULE.swing, k = w.t % (s * 4); w.x = b.tx + w.side * (k < s * 2 ? s - k : k - s * 3); };
@@ -4781,7 +4782,7 @@ const Tower = (() => {
 
 if (typeof module !== "undefined") module.exports = Tower;
 else {
-Modes.LIST.tower = { icon: "🏗️", name: "疊高塔", rule: "看準時機放下積木，沒對齊的部分會被切掉。積木用完就答題，疊得最高的人獲勝。", unit: " 層" };
+Modes.LIST.tower = { icon: "🏗️", name: "疊高塔", rule: "看準時機放下積木，沒對齊的部分會被切掉，越高晃得越快。積木用完就答題，疊得最高的人獲勝。", unit: " 層" };
 ARCADE.tower = (() => {
   const { RULE, SHOP, full } = Tower, ink = "#5A4234", FONT = 'px "jf-openhuninn","Zen Maru Gothic",sans-serif', BH = 26, GAP = 40, FALL = 0.16;
   const PAINT = ["#C9DDF7", "#E2D4F5", "#CDEFD9", "#FDD5BE", "#C4E8EE", "#F9C6D4"];
@@ -4880,7 +4881,7 @@ ARCADE.tower = (() => {
     if (r.kind === "miss") { piece(r.from, Math.sign(r.from.x - s.b.tx) * 30); say(s, "沒疊到！", "#FDD5BE"); sfx("fall"); }
     else if (r.kind === "perfect") { say(s, r.grow ? "連續 " + RULE.combo + " 次完美，塔變寬了！" : s.b.hot > 1 ? "完美 ×" + s.b.hot : "完美！", "#F9D86B"); s.shine = s.t; sfx(r.grow ? "gold" : "shield"); }
     else { piece(r.cut, Math.sign(r.cut.x - s.b.tx) * 45); sfx("bonk"); }
-    if (r.kind !== "miss" && s.game.score % 10 === 0) { say(s, "🎉 " + s.game.score + " 層！", "#fff", 1); sfx("level"); }
+    if (r.kind !== "miss" && s.game.score % 10 === 0) { say(s, "🎉 " + s.game.score + " 層！越來越快囉", "#fff", 1); sfx("level"); }
     if (s.b.n <= 0) s.empty = s.t;
     hud(s);
   }
