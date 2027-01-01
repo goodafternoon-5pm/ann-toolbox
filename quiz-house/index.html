@@ -3136,6 +3136,7 @@ function stairsUI(api) {
   const keys = new Set(), fingers = new Map();
   const say = t => { note = t; noteT = performance.now() + 1600; };
   const s = Stairs.create(api.seed, b, g.score, (e, v) => {
+    sfx({ fall: v ? "shield" : "fall", hurt: "hurt", rest: "level" }[e]);
     if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } }
     else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，少跳 " + Stairs.FALL + " 下");
     else if (e === "hurt") { squash = 1; say("踩到尖刺，少跳 " + Stairs.THORN + " 下"); if (s.best > g.score) { g.score = s.best; sync(); } }
@@ -3208,7 +3209,7 @@ function stairsUI(api) {
   function frame(t) {
     if (!on || game !== g || !players[uid]) return;
     const dt = last ? (t - last) / 1000 : 0; last = t;
-    if (performance.now() >= hold) s.step(dt, dir(), jump());
+    if (performance.now() >= hold) { const g0 = s.ground; s.step(dt, dir(), jump()); if (g0 && !s.ground && s.vy > 400) sfx("jump"); }
     if (!on) return;
     draw(); hud(); raf = requestAnimationFrame(frame);
   }
@@ -3468,7 +3469,7 @@ const Snow = ARCADE.snow = (() => {
     const to = { x: clamp(a.x + (q.x - a.x) * k, 20, RULE.w - 20), y: clamp(a.y + (q.y - a.y) * k, 20, RULE.h - 20) };
     // 沒有點到人，但落點旁邊有同學，也算丟他
     if (!id && pvp() && online) { let n = 130; for (const [i, p] of Object.entries(players)) if (s.pos[i] && canHit(s, i, p) && far(s.pos[i], to) < n) { n = far(s.pos[i], to); id = i; } }
-    s.cool = now + RULE.cool * (1 - 0.2 * (s.b.glove || 0)); s.b.n--; s.dirty = s.threw = true;
+    s.cool = now + RULE.cool * (1 - 0.2 * (s.b.glove || 0)); s.b.n--; s.dirty = s.threw = true; sfx("throw");
     const big = s.b.big > 0 ? 1 : 0; if (big) s.b.big--;
     if (id) { s.seen[id] = now + RULE.same; s.api.send(id, "snow", pack(to.x, to.y, big)); }
     s.out.push({ at: now, ms: flyMs(a, to), a, b: to, id, big });
@@ -3512,13 +3513,13 @@ const Snow = ARCADE.snow = (() => {
       const z = (now - o.at) / o.ms; if (z < 1) { ball(g, ...arc(o.a, o.b, z, 90), o.big ? 20 : 13); return true; }
       if (!o.land) {
         o.land = true; const R = (o.big ? RULE.bigR : RULE.hitR) + 8;
-        for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > now) && far(m, o.b) < R) { const n = m.gold ? RULE.ptGold : RULE.ptMan; gain(s, n); puff(v, m.x, m.y, S, "＋" + n); s.gone[i] = now + RULE.manBack; o.man = true; } }
+        for (let i = 0; i < RULE.men; i++) { const m = man(i); if (m.on && !(s.gone[i] > now) && far(m, o.b) < R) { const n = m.gold ? RULE.ptGold : RULE.ptMan; gain(s, n); puff(v, m.x, m.y, S, "＋" + n); sfx(m.gold ? "gold" : "hit"); s.gone[i] = now + RULE.manBack; o.man = true; } }
         if (!o.man) puff(v, o.b.x, o.b.y, 34);
       }
       if (!o.id) return false;
       if (!o.res && now - o.at < 5000) return true;
       const q = s.pos[o.id] || o.b, say = n => puff(v, q.x, q.y, S, n);
-      if (o.res === "hit") { gain(s, RULE.ptMate); say("丟中！＋" + RULE.ptMate); } else if (o.res === "dodge") say("被躲開了"); else if (o.res === "wall") say("雪牆擋住了");
+      if (o.res === "hit") { gain(s, RULE.ptMate); say("丟中！＋" + RULE.ptMate); sfx("hit"); } else if (o.res === "dodge") say("被躲開了"); else if (o.res === "wall") say("雪牆擋住了");
       else if (!o.man) { b.n = Math.min(full(b), b.n + 1); if (o.big) b.big = (b.big || 0) + 1; s.dirty = true; say("沒丟到，還你一顆"); }
       return false;
     });
@@ -3527,9 +3528,9 @@ const Snow = ARCADE.snow = (() => {
       const z = (now - q.at) / q.ms; if (z < 1) { ball(g, ...arc(q.a, q.b, z, 90), q.big ? 24 : 16); return true; }
       const say = t => puff(v, p.x, p.y, S, t);
       if (b.h + RULE.safe > serverNow()) reply(q.from, "safe");
-      else if (far(p, q.b) > (q.big ? RULE.bigR : RULE.hitR)) { gain(s, RULE.ptDodge); say("躲開！＋" + RULE.ptDodge); reply(q.from, "dodge"); }
-      else if (b.wall) { b.wall = 0; s.dirty = true; say("雪牆擋住了"); reply(q.from, "wall"); }
-      else { b.h = serverNow(); s.dirty = true; say(((players[q.from] || {}).name || "同學") + "丟中你了"); reply(q.from, "hit"); }
+      else if (far(p, q.b) > (q.big ? RULE.bigR : RULE.hitR)) { gain(s, RULE.ptDodge); say("躲開！＋" + RULE.ptDodge); sfx("dodge"); reply(q.from, "dodge"); }
+      else if (b.wall) { b.wall = 0; s.dirty = true; say("雪牆擋住了"); sfx("shield"); reply(q.from, "wall"); }
+      else { b.h = serverNow(); s.dirty = true; say(((players[q.from] || {}).name || "同學") + "丟中你了"); sfx("hurt"); reply(q.from, "hit"); }
       return false;
     });
     puffs(v, now); flat(v);
@@ -3675,7 +3676,7 @@ else (() => {
       if (v.w !== w || v.h !== h || v.r !== r) { Object.assign(v, { w, h, r }); c.width = w * r; c.height = h * r; }
       const s = v.s = clamp(Math.min(w / 9, h / 8), 30, 78), W = v.wall = h - clamp(Math.min(w / Math.max(1, byJoin().length) * 0.7, 60) + clamp(h * 0.06, 24, 40) + (big ? 52 : 30), 76, Math.max(84, h * 0.26)), o = opt(); g.W = w;
       // 城堡被打到：閃紅、晃一下
-      if (v.ch != null && o.ch < v.ch) { v.shake = T + 450; puff(v, w / 2, W - s * 0.3, "城堡 −" + (v.ch - o.ch), "#FDD5BE"); } else if (v.ch != null && o.ch > v.ch && v.round === meta.round) puff(v, w / 2, W - s * 0.3, "城牆修好了 ＋" + (o.ch - v.ch), "#CDEFD9");
+      if (v.ch != null && o.ch < v.ch) { v.shake = T + 450; if (big) sfx("bump"); puff(v, w / 2, W - s * 0.3, "城堡 −" + (v.ch - o.ch), "#FDD5BE"); } else if (v.ch != null && o.ch > v.ch && v.round === meta.round) { puff(v, w / 2, W - s * 0.3, "城牆修好了 ＋" + (o.ch - v.ch), "#CDEFD9"); if (big) sfx("level"); }
       v.ch = o.ch; v.round = meta.round;
       g.setTransform(r, 0, 0, r, !calm && T < v.shake ? Math.sin(T / 18) * 5 * r : 0, 0);
       ground(v);
@@ -3770,13 +3771,13 @@ else (() => {
   const aim = s => { const x = (s.v.at[uid] || [0])[0], far = m => Math.abs(m.px - x) * 0.4 - m.py; return s.v.list.find(m => m.id === s.pick) || (s.pick = null, [...s.v.list].sort((a, b) => far(a) - far(b))[0]); };
   function shoot(s, m) {
     const T = performance.now(), b = s.b; if (s.busy || b.n <= 0 || T < s.cool || opt().ch <= 0) return;
-    s.cool = T + RULE.cool; b.n--; s.shot = s.dirty = true; const boom = b.boom > 0; if (boom) b.boom--;
+    s.cool = T + RULE.cool; b.n--; s.shot = s.dirty = true; const boom = b.boom > 0; if (boom) b.boom--; sfx("arrow");
     s.v.shots.push({ t: T, from: s.v.at[uid] || [s.v.w / 2, s.v.wall], id: m.id, to: [m.px, m.py], boom, end: a => land(s, a) });
   }
   function land(s, a) {
-    if (me !== s) return; const { v, b } = s, hit = (m, n) => { const d = Math.min(n, m.left); b[m.id] = (b[m.id] || 0) + d; s.api.game.score += d; if (d >= m.left) puff(v, m.px, m.py, "擊退！", "#F9D86B"); else puff(v, m.px, m.py, "", ""); };
+    if (me !== s) return; const { v, b } = s, hit = (m, n) => { const d = Math.min(n, m.left); b[m.id] = (b[m.id] || 0) + d; s.api.game.score += d; sfx(d >= m.left ? "down" : "hit"); if (d >= m.left) puff(v, m.px, m.py, "擊退！", "#F9D86B"); else puff(v, m.px, m.py, "", ""); };
     const m = v.list.find(m => m.id === a.id), p = b.bow ? 2 : 1; s.dirty = true;
-    if (a.boom) { const R = RULE.boomR * Math.max(v.w, v.wall); puff(v, a.to[0], a.to[1], "", "", R); const l = v.list.filter(k => Math.hypot(k.px - a.to[0], k.py - a.to[1]) < R); l.forEach(k => hit(k, RULE.boom * p)); if (l.length) return; b.boom = (b.boom || 0) + 1; }
+    if (a.boom) { const R = RULE.boomR * Math.max(v.w, v.wall); sfx("boom"); puff(v, a.to[0], a.to[1], "", "", R); const l = v.list.filter(k => Math.hypot(k.px - a.to[0], k.py - a.to[1]) < R); l.forEach(k => hit(k, RULE.boom * p)); if (l.length) return; b.boom = (b.boom || 0) + 1; }
     else if (m) return hit(m, p);
     b.n++; puff(v, a.to[0], a.to[1], "已經被擊退，還你一支箭", "#fff");
   }
@@ -4577,7 +4578,7 @@ ARCADE.mole = (() => {
     const gold = s.b.gold > 0, out = s.w.hit(i); s.swing = { i, at: s.w.t, gold };
     for (const o of out) {
       const say = { miss: "敲空了", rabbit: o.pt ? "是兔子！－" + o.pt : "是兔子！", bell: "鈴鐺擋住了", hat: "再敲一下！", hit: "＋" + o.pt }[o.kind];
-      s.fx.push({ i: o.i, at: s.w.t, kind: o.kind, say }); if (o.kind === "hit") s.hits++;
+      s.fx.push({ i: o.i, at: s.w.t, kind: o.kind, say }); sfx({ miss: "miss", rabbit: "squeak", bell: "shield", hat: "clank", hit: o.pt > 2 ? "gold" : "bonk" }[o.kind]); if (o.kind === "hit") s.hits++;
     }
     if (!out.length) return;
     s.dirty = true; s.api.sync();
@@ -4886,7 +4887,7 @@ function answer(k) {
   if (!game || !game.open || game.ice) return;
   game.open = false;
   const c = game.cur, ok = k === c.ans, bs = [...$("opts").children];
-  bs.forEach(b => b.disabled = true); bs[c.ans].classList.add("yes");
+  bs.forEach(b => b.disabled = true); bs[c.ans].classList.add("yes"); sfx(ok ? "right" : "wrong");
   const text = game.arcade ? game.arcade.score(c, ok) : Modes.answer(game.mode, game, c, ok, game.avg);
   if (ok) game.right++;
   else { if (k >= 0) bs[k].classList.add("no"); game.wrong++; game.miss["q" + c.i] = (game.miss["q" + c.i] || 0) + 1; game.deck.wrong(c.i, game.arcade ? 1 : undefined); /* 動作遊戲要答對才能繼續，所以剛看過答案的題目隔一題就再出現 */ }
@@ -4950,7 +4951,7 @@ function buy(k) {
 function hitBy(key, v) {
   room("fx/" + uid + "/" + key).remove().catch(console.error);
   if (!game || !v) return;
-  const who = (players[v.from] || {}).name || "有人";
+  const who = (players[v.from] || {}).name || "有人"; sfx(game.bag.shield ? "shield" : "hurt");
   if (game.bag.shield) { game.bag.shield = 0; toast("🛡️ 護盾擋下了" + who + "的道具！"); }
   else if (v.type === "cat") { const n = Math.min(game.score, v.n); game.score -= n; toast("🐾 " + who + "的小偷貓拿走 " + n + " 金幣"); }
   else if (v.type === "ice") {
@@ -5283,6 +5284,174 @@ addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (shown
   // 學生重新整理網頁：自動回到剛才的房間
   if (last && $("name").value && (!want || want === last)) $("vJoin").requestSubmit();
 })();
+</script>
+<script>// ===== 音效和背景音樂。全部用程式即時合成，旋律是自己編的，沒有用到別人的音檔 =====
+// 遊戲裡要出聲音，寫一行 sfx("名稱") 就好，名稱看下面的 FX。
+// 背景音樂只在老師的大螢幕播；學生裝置只有短音效。音樂、開始結束、按鈕聲由這個檔案自己判斷，遊戲不用管。
+const Sound = (() => {
+  const VOL = { music: 0.42, host: 0.8, student: 0.55 }; // 音量：背景音樂、大螢幕音效、學生音效（0～1）
+  const HURRY = 30; // 剩下幾秒時，音樂變快
+
+  // --- 樂譜：一個字是半拍。1～7 是 Do～Si，a～g 是高音的 Do～Si，- 是延長，. 是休息 ---
+  // 每行是「和弦|旋律」，form 是段落順序；每唱完一輪會換一個調，聽久了比較不膩
+  const SONG = {
+    lobby: { bpm: 104, swing: 0.16, lead: "bell", form: "AABA", A: "C|1.3.5.3. F|4.6.5-.. C|3.5.a.5. G|2.3.2-.. C|1.3.5.3. F|4.6.a-.. G|7.b.7.5. C|a-.a5-..", B: "F|6.6.a.6. C|5.5.a-.. F|4.4.6.4. C|3.3.5-.. F|6.6.a.6. C|5.a.c-.. G|b.a.7.b. G|5-6-7-.." },
+    play: { bpm: 126, swing: 0, lead: "marimba", form: "AABA", A: "C|35.5a-5. Am|6a.a6-5. F|46.6a-6. G|5.432-.. C|35.5a-5. Am|6a.a6-5. F|4.6.a.6. C|a-5.a-..", B: "F|a-a.6-4. C|5-5.3-1. Dm|4.4.6.4. G|5-6.7-.. F|a-a.6-4. C|5.3.5.a. G|b.b.7.5. C|a-5.3-1." },
+    fort: { bpm: 120, swing: 0, lead: "marimba", form: "AABA", A: "Am|6.6.a.7. F|6-4-6-.. C|5.5.a.5. G|7.5.7-.. Am|6.6.a.7. F|a-6-4-.. C|5.a.c.a. G|b-7-5-..", B: "F|d-d.c.a. C|c-c.a.5. G|b-b.7.5. Am|a.7.6-.. F|d-d.c.a. C|c.a.5.a. G|b.7.b.d. G|b-7-5-.." },
+    sea: { bpm: 104, swing: 0, lead: "bell", beat: 6, form: "AABA", A: "C|5---3- G|2---5- Am|a---6- Em|7---5- F|6---4- C|5---3- F|4-6-a- G|7-----", B: "F|a---6- C|5---a- Dm|d---a- G|b---7- F|6-a-d- C|c-a-5- G|b---7- C|a-----" },
+    party: { bpm: 132, swing: 0.12, lead: "bell", form: "AAB", A: "C|a.aaa.5. C|c.b.a-.. F|6.a.6.4. G|5.6.7-.. C|a.aaa.5. C|c.b.a-.. G|7.7.b.7. C|a-.ca-..", B: "F|6.6.a-.. C|5.5.a-.. F|d.c.a.6. G|7.b.7-.. F|6.6.a-.. C|5.a.c-.. G|b.7.5.7. C|a-.aa-.." }
+  };
+  const TUNE = { castle: "fort", fish: "sea" }; // 沒寫的遊戲用 play
+  const SHIFT = { snow: 3, mole: 5, boss: -2 }; // 同一首換個調，聽起來不一樣
+  const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+
+  let ac = null, fx = null, pop = null, mus = null, noiseBuf = null;
+  function setup(ctx) {
+    ac = ctx; const out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 5; out.connect(ac.destination);
+    fx = ac.createGain(); mus = ac.createGain(); fx.connect(out); mus.connect(out); fx.gain.value = VOL.host; mus.gain.value = VOL.music;
+    pop = ac.createGain(); pop.gain.value = 2.3; pop.connect(fx); // 單音比鈴聲小聲，補大一點
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  // 一個音：f 頻率、to 滑到哪個頻率、d 多長、v 音量、a 起音多快
+  function tone(out, t, f, d, v, { type = "sine", to = 0, a = 0.005, end = 0.06 } = {}) { // end：快結束時還剩多少音量，越小越像敲鐘
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(v * end, t + d); g.gain.linearRampToValueAtTime(0, t + d + 0.03);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.04);
+  }
+  function noise(out, t, d, v, f, { to = 0, q = 1, type = "bandpass" } = {}) {
+    const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 0.5, d + 0.02);
+  }
+  const PLAY = {
+    bell: (o, t, m, d, v) => { tone(o, t, hz(m), Math.max(0.6, d * 1.6), v, { end: 0.005 }); tone(o, t, hz(m) * 2, 0.35, v * 0.3, { end: 0.01 }); tone(o, t, hz(m) * 4, 0.14, v * 0.16, { end: 0.01 }); },
+    marimba: (o, t, m, d, v) => { tone(o, t, hz(m), Math.max(0.28, d), v * 1.1, { end: 0.02 }); tone(o, t, hz(m) * 4, 0.07, v * 0.35, { end: 0.02 }); },
+    pluck: (o, t, m, d, v) => tone(o, t, hz(m), d, v, { type: "triangle", end: 0.03 })
+  };
+  const bell = (t, ms, gap = 0.08, v = 0.3, d = 0.25) => ms.forEach((m, i) => PLAY.bell(fx, t + i * gap, m, d, v));
+
+  // --- 音效。t 是開始時間 ---
+  const FX = {
+    tap: t => tone(pop, t, 620, 0.07, 0.16, { to: 880 }),
+    join: t => { tone(pop, t, 420, 0.1, 0.3, { to: 900 }); tone(pop, t + 0.09, 700, 0.12, 0.25, { to: 1300 }); },
+    right: t => bell(t, [76, 79, 84], 0.075),
+    wrong: t => { tone(pop, t, 330, 0.16, 0.2, { type: "triangle", to: 260 }); tone(pop, t + 0.15, 262, 0.28, 0.2, { type: "triangle", to: 190 }); }, // 小小聲，不讓人難堪
+    quiz: t => bell(t, [79, 74], 0.14, 0.22),
+    buy: t => { bell(t, [88, 93], 0.06, 0.24); noise(pop, t, 0.05, 0.12, 6000); },
+    start: t => { bell(t, [67, 67, 67], 0.3, 0.3); bell(t + 0.9, [79, 84], 0.0, 0.3, 0.6); },
+    tick: t => tone(pop, t, 1050, 0.06, 0.22, { type: "triangle" }),
+    jump: t => tone(pop, t, 300, 0.16, 0.24, { to: 760 }),
+    level: t => bell(t, [72, 76, 79, 84, 88], 0.07, 0.26),
+    fall: t => tone(pop, t, 800, 0.45, 0.24, { to: 170 }),
+    hurt: t => { tone(pop, t, 240, 0.2, 0.3, { type: "triangle", to: 110 }); tone(pop, t + 0.1, 190, 0.22, 0.22, { type: "triangle", to: 90 }); },
+    shield: t => { PLAY.bell(fx, t, 91, 0.3, 0.24); PLAY.bell(fx, t + 0.05, 96, 0.4, 0.2); },
+    "throw": t => noise(pop, t, 0.22, 2, 500, { to: 2200, q: 1.5 }),
+    hit: t => { tone(pop, t, 180, 0.1, 0.35, { to: 90 }); noise(pop, t, 0.1, 0.3, 1400); bell(t + 0.05, [84, 88], 0.05, 0.2); },
+    gold: t => bell(t, [84, 88, 91, 96], 0.055, 0.26),
+    dodge: t => tone(pop, t, 500, 0.14, 0.24, { to: 1300 }),
+    arrow: t => { tone(pop, t, 900, 0.09, 0.16, { type: "triangle", to: 420 }); noise(pop, t, 0.14, 0.9, 2500, { to: 900 }); },
+    down: t => { tone(pop, t, 520, 0.09, 0.28, { to: 1000 }); tone(pop, t + 0.08, 900, 0.14, 0.24, { to: 1700 }); },
+    boom: t => { tone(pop, t, 160, 0.3, 0.5, { to: 50 }); noise(pop, t, 0.35, 0.45, 900, { to: 150, type: "lowpass" }); },
+    bump: t => { tone(pop, t, 130, 0.22, 0.5, { to: 65 }); tone(pop, t + 0.12, 110, 0.2, 0.35, { to: 60 }); },
+    bonk: t => { tone(pop, t, 300, 0.09, 0.42, { to: 150 }); tone(pop, t + 0.05, 700, 0.12, 0.24, { to: 1250 }); }, // 敲中地鼠：咚、啾
+    clank: t => { tone(pop, t, 1320, 0.12, 0.16, { type: "triangle" }); tone(pop, t, 1990, 0.1, 0.1); },
+    miss: t => tone(pop, t, 260, 0.1, 0.24, { to: 170 }),
+    squeak: t => { tone(pop, t, 1100, 0.09, 0.2, { to: 1700 }); tone(pop, t + 0.11, 1250, 0.13, 0.2, { to: 850 }); }, // 敲到兔子
+    cast: t => noise(pop, t, 0.3, 1.3, 1800, { to: 500, q: 2 }),
+    plop: t => { tone(pop, t, 260, 0.1, 0.34, { to: 620 }); tone(pop, t + 0.09, 420, 0.07, 0.16, { to: 860 }); },
+    bite: t => { tone(pop, t, 880, 0.07, 0.3, { type: "triangle" }); tone(pop, t + 0.1, 880, 0.07, 0.3, { type: "triangle" }); tone(pop, t + 0.2, 1175, 0.12, 0.3, { type: "triangle" }); },
+    snap: t => { noise(pop, t, 0.05, 0.4, 3000); tone(pop, t + 0.03, 700, 0.3, 0.2, { to: 200 }); },
+    "catch": t => { FX.plop(t); bell(t + 0.12, [79, 84, 88], 0.08, 0.26); },
+    rare: t => { bell(t, [72, 76, 79, 84, 88, 91, 96], 0.07, 0.24); bell(t + 0.55, [84, 88, 91], 0, 0.2, 0.7); },
+    aw: t => { bell(t, [76, 74, 72], 0.22, 0.26); bell(t + 0.75, [76, 79], 0.12, 0.26, 0.5); }, // 沒成功，最後兩個音往上，鼓勵再試一次
+    // 頒獎：小鼓聲，第三名、第二名、第一名依序出現（時間配合頒獎台的動畫）
+    podium: t => { for (let i = 0; i < 40; i++) noise(pop, t + i * 0.05, 0.05, 0.05 + i * 0.004, 1800); bell(t + 0.4, [67, 72], 0.05, 0.28); bell(t + 1.2, [71, 74], 0.05, 0.28); [[72, 76, 79], [72, 76, 79], [77, 81, 84], [79, 84, 88]].forEach((c, i) => c.forEach(m => PLAY.bell(fx, t + [2.05, 2.25, 2.45, 2.75][i], m, i > 2 ? 1.2 : 0.2, 0.22))); }
+  };
+  const lastAt = {};
+  // 出聲。還沒點過畫面、靜音、或同一種聲音太密集時，就安靜略過
+  function sfx(name) {
+    const now = performance.now(); if (!FX[name] || !ac || ac.state !== "running" || !loud() || document.hidden || now - (lastAt[name] || -99) < 60) return;
+    lastAt[name] = now; api.played.push(name); if (api.played.length > 50) api.played.shift();
+    fx.gain.value = role === "host" ? VOL.host : VOL.student; FX[name](ac.currentTime + 0.005);
+  }
+
+  // --- 背景音樂 ---
+  let song = null;
+  const parse = s => s.split(" ").map(b => b.split("|"));
+  function compose(name, up = 0) { const s = SONG[name]; return { name, up, ...s, beat: s.beat || 8, bars: [...s.form].flatMap(k => parse(s[k])), i: 0, t: 0, out: null }; }
+  const pitch = c => { const k = "1234567".indexOf(c), h = "abcdefg".indexOf(c); return k >= 0 ? 72 + STEP[k] : h >= 0 ? 84 + STEP[h] : 0; };
+  // 排第 i 個半拍，回傳這半拍多長
+  function step(s, fast) {
+    const n = s.beat, bar = Math.floor(s.i / n), at = s.i % n, [name, mel] = s.bars[bar % s.bars.length], round = Math.floor(bar / s.bars.length), up = s.up + [0, 2, -3, 5][round % 4];
+    const half = 30 / (s.bpm * (fast ? 1.17 : 1)), t = s.t + (at % 2 ? half * s.swing : 0), c = CHORD[name], o = s.out, m = pitch(mel[at]);
+    // 每隔一輪，第一段只留伴奏，讓耳朵休息
+    if (m && !(round % 2 && bar % s.bars.length < 8)) { let l = 1; while (mel[at + l] === "-") l++; PLAY[s.lead](o, t, m + up, half * l, 0.3); }
+    if (at === 0) PLAY.pluck(o, t, 36 + c[0] % 12 + up, half * 2.2, 0.5);
+    if (n === 8 && at === 4) PLAY.pluck(o, t, 36 + (c[2] % 12) + up, half * 2, 0.42);
+    if (at && at % 2 === 0 && (n === 6 || at !== 4)) c.forEach((k, j) => PLAY.pluck(o, t + j * 0.012, 60 + k % 12 + up, half * 1.3, 0.1)); // 烏克麗麗的刷弦
+    if (n === 8) { noise(o, t, 0.04, at % 4 === 2 ? 0.1 : 0.035, 7000); if (at === 6 && bar % 2) tone(o, t, 820, 0.05, 0.1, { type: "triangle" }); }
+    s.i++; s.t += half;
+  }
+  function music(name, up) {
+    if (song && song.name === name && song.up === (up || 0)) return;
+    if (song) { const o = song.out; o.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => o.disconnect(), 900); song = null; }
+    if (!name) return;
+    song = compose(name, up || 0); song.out = ac.createGain(); song.out.connect(mus); song.t = ac.currentTime + 0.12;
+  }
+
+  // --- 開關：老師大螢幕三段、學生自己的靜音、老師一次關掉全班的音效 ---
+  let hostMode = +(store.get("snd") || 0), mine = store.get("mute") !== "1";
+  const kids = () => !((meta && meta.opt || {}).quiet);
+  const loud = () => role === "host" ? hostMode < 2 : mine && (!meta || kids());
+  const HOST = [["🎵", "音樂＋音效"], ["🔔", "只有音效"], ["🔇", "靜音"]]; // 畫面小的時候只留圖示
+  const btn = (box, cls, run) => { const b = el(box, "button", "small " + cls); b.type = "button"; b.onclick = () => { run(); labels(); }; return b; };
+  for (const id of ["vHost", "vRank", "vEnd"]) {
+    const box = $(id).querySelector(".bar" + (id === "vRank" ? "" : ":last-child"));
+    btn(box, "sndH", () => { hostMode = (hostMode + 1) % 3; store.set("snd", hostMode); });
+    btn(box, "sndK", () => room("meta/opt/quiet").set(kids() ? 1 : 0).catch(console.error));
+  }
+  for (const id of ["vWait", "vPlay", "vRest", "vDone"]) btn($(id).querySelector(".bar"), "sndM", () => { mine = !mine; store.set("mute", mine ? null : "1"); });
+  el(document.head, "style", "", "@media (max-width:1000px),(max-height:480px){.sndH .wide,.sndK .wide{display:none}.sndH,.sndK{padding:6px 12px}}");
+  const put = (b, t, more = "") => { if (b.textContent === t + more) return; b.textContent = t; if (more) { el(b, "span", "wide", more); b.setAttribute("aria-label", more); } };
+  function labels() {
+    document.querySelectorAll(".sndH").forEach(b => put(b, HOST[hostMode][0], " " + HOST[hostMode][1]));
+    document.querySelectorAll(".sndK").forEach(b => put(b, kids() ? "📱🔊" : "📱🔇", " 學生音效：" + (kids() ? "開" : "關")));
+    document.querySelectorAll(".sndM").forEach(b => { put(b, mine && kids() ? "🔊" : "🔇"); b.disabled = !kids(); b.setAttribute("aria-label", kids() ? (mine ? "關掉聲音" : "打開聲音") : "老師關掉了聲音"); });
+  }
+
+  // --- 看現在的畫面，決定放什麼音樂、什麼時候出聲 ---
+  const was = {}; let holdTill = 0;
+  function look() {
+    labels();
+    const state = role && meta ? meta.state : "", key = role + code + "_" + (meta ? meta.round : ""), same = was.key === key, n = Object.keys(players).length, left = state === "play" ? Math.ceil((meta.endsAt - serverNow()) / 1000) : 99;
+    const quiz = role === "student" && shown("vPlay") && game && game.arcade ? game.cur : null;
+    if (role === "host") {
+      if (same && state === "lobby" && n > was.n) sfx("join");
+      if (same && was.state === "lobby" && state === "play") { sfx("start"); holdTill = performance.now() + 1700; }
+      if (same && was.state === "play" && state === "end") { const sad = /下次再/.test($("endHead").textContent); sfx(sad ? "aw" : "podium"); holdTill = performance.now() + (sad ? 2000 : 4600); }
+      if (left !== was.left && left > 0 && left <= 5) sfx("tick");
+    }
+    if (quiz && !was.quiz) sfx("quiz");
+    Object.assign(was, { key, state, n, left, quiz });
+    if (!ac || ac.state !== "running") return;
+    const on = role === "host" && state && (shown("vHost") || shown("vRank") || shown("vEnd")) && hostMode === 0 && // 老師在改題庫時不放音樂
+      performance.now() > holdTill;
+    if (!on) music(null); else if (state === "play") music(TUNE[meta.game] || "play", SHIFT[meta.game]); else music(state === "lobby" ? "lobby" : "party");
+    if (!song) return;
+    const ahead = ac.currentTime + (document.hidden ? 1.6 : 0.4); if (song.t < ac.currentTime) song.t = ac.currentTime + 0.05; // 分頁睡著過，從現在接著彈
+    while (song.t < ahead) step(song, left <= HURRY);
+  }
+  setInterval(look, 120);
+
+  // iPhone、iPad 要先點過畫面才能出聲；切到別的 App 再回來，也要再叫醒一次
+  function wake() { if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { setup(new C()); } catch (e) { return console.error(e); } } if (ac.state !== "running") ac.resume().catch(() => {}); }
+  for (const t of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(t, wake, { capture: true, passive: true });
+  addEventListener("click", e => { const b = e.target.closest && e.target.closest("button,.btn"); if (b && !b.closest("#opts")) sfx(b.closest("#goods,#restGoods") ? "buy" : "tap"); }, true);
+
+  const api = { sfx, FX, SONG, played: [], setup, compose, step, get song() { return song; }, get bus() { return mus; }, get ac() { return ac; } };
+  return api;
+})();
+function sfx(name) { Sound.sfx(name); }
 </script>
 </body>
 </html>
