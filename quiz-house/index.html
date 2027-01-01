@@ -3990,7 +3990,7 @@ document.querySelectorAll("[data-close]").forEach(b => twice(b, "確定關閉？
 // iPhone 會把連按當成「點兩下放大」，放大後遊戲畫面又擋住縮小的手勢，就卡住了
 const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.02;
 for (const id of ["vStage", "vArcade"]) for (const t of ["touchstart", "touchmove", "touchend"])
-  $(id).addEventListener(t, e => { if (e.cancelable && !(zoomed() && e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+  $(id).addEventListener(t, e => { if (e.cancelable && !e.target.closest("button") && !(zoomed() && e.touches.length > 1)) e.preventDefault(); }, { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault());
 document.addEventListener("gesturestart", e => { if (!zoomed()) e.preventDefault(); });
 if (window.visualViewport) visualViewport.addEventListener("resize", () => document.documentElement.classList.toggle("zoomed", zoomed()));
