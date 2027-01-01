@@ -3561,10 +3561,10 @@ const Snow = ARCADE.snow = (() => {
 // 網路只傳：誰射中哪隻怪物幾下（放自己的 bag），以及老師端算的城堡血量和每一波的強度（放 meta/opt）。
 const Castle = (() => {
   const RULE = {
-    arrows: 5, wrong: 2,    // 答對給幾支箭；答錯給幾支。其他的要用金幣買
+    arrows: 5,              // 答對給幾支箭；答錯就再出一題。其他的要用金幣買
     buy: 5, price: 10,      // 一次買幾支、多少金幣
     cool: 450, fly: 420,    // 兩箭最少隔多久、箭飛多久（毫秒）
-    hp: 100, leak: 11,      // 城堡血量；一整波都沒擋住會扣多少
+    hp: 100, leak: 9,       // 城堡血量；一整波都沒擋住會扣多少
     first: 2, wave: 15,     // 第一波幾秒後開始；每波隔幾秒
     from: 0.1, to: 0.22,   // 怪物強度：每人每秒要射中幾下，從開始到最後慢慢變強
     easy: [[45, 0.45], [75, 0.7], [90, 1]], hard: 1.3, // 城堡血量低於幾點，之後的怪物變成幾倍；血量很滿時變強成幾倍
@@ -3765,11 +3765,7 @@ else (() => {
   function resume(s) { if (me !== s) return; s.busy = false; s.b.q = 0; s.dirty = true; s.api.show(); draw(s); }
   function ask(s) {
     const b = s.b;
-    s.api.quiz("箭射完了！答對給 " + full(b) + " 支箭", (c, ok) => { b.n = ok ? full(b) : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！" + full(b) + " 支箭，＋" + c.score + " 金幣" : "先給 " + RULE.wrong + " 支箭"; }, () => resume(s));
-    // 剛剛還在連點射箭：等手停下來（最多 2.5 秒）才收答案，免得不小心選到
-    const o = $("opts"), t0 = performance.now(); let tap = t0; const seen = () => tap = performance.now();
-    o.style.pointerEvents = "none"; addEventListener("pointerdown", seen, true);
-    const t = setInterval(() => { const n = performance.now(); if (n - t0 < 600 || (n - tap < 400 && n - t0 < 2500)) return; clearInterval(t); removeEventListener("pointerdown", seen, true); o.style.pointerEvents = ""; }, 50);
+    s.api.quiz("箭射完了！答對給 " + full(b) + " 支箭", (c, ok) => { if (!ok) return ""; b.n = full(b); b.coin += c.score; return "答對了！" + full(b) + " 支箭，＋" + c.score + " 金幣"; }, () => resume(s));
   }
   function draw(s) {
     if (!meta || !players[uid]) return; const h = s.hud;
