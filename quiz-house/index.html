@@ -5295,15 +5295,16 @@ const Sound = (() => {
   // --- 樂譜：一個字是半拍。1～7 是 Do～Si，a～g 是高音的 Do～Si，- 是延長，. 是休息 ---
   // 每行是「和弦|旋律」，form 是段落順序；每唱完一輪會換一個調，聽久了比較不膩
   const SONG = {
-    lobby: { bpm: 104, swing: 0.16, lead: "bell", form: "AABA", A: "C|1.3.5.3. F|4.6.5-.. C|3.5.a.5. G|2.3.2-.. C|1.3.5.3. F|4.6.a-.. G|7.b.7.5. C|a-.a5-..", B: "F|6.6.a.6. C|5.5.a-.. F|4.4.6.4. C|3.3.5-.. F|6.6.a.6. C|5.a.c-.. G|b.a.7.b. G|5-6-7-.." },
-    play: { bpm: 126, swing: 0, lead: "marimba", form: "AABA", A: "C|35.5a-5. Am|6a.a6-5. F|46.6a-6. G|5.432-.. C|35.5a-5. Am|6a.a6-5. F|4.6.a.6. C|a-5.a-..", B: "F|a-a.6-4. C|5-5.3-1. Dm|4.4.6.4. G|5-6.7-.. F|a-a.6-4. C|5.3.5.a. G|b.b.7.5. C|a-5.3-1." },
-    fort: { bpm: 120, swing: 0, lead: "marimba", form: "AABA", A: "Am|6.6.a.7. F|6-4-6-.. C|5.5.a.5. G|7.5.7-.. Am|6.6.a.7. F|a-6-4-.. C|5.a.c.a. G|b-7-5-..", B: "F|d-d.c.a. C|c-c.a.5. G|b-b.7.5. Am|a.7.6-.. F|d-d.c.a. C|c.a.5.a. G|b.7.b.d. G|b-7-5-.." },
-    sea: { bpm: 104, swing: 0, lead: "bell", beat: 6, form: "AABA", A: "C|5---3- G|2---5- Am|a---6- Em|7---5- F|6---4- C|5---3- F|4-6-a- G|7-----", B: "F|a---6- C|5---a- Dm|d---a- G|b---7- F|6-a-d- C|c-a-5- G|b---7- C|a-----" },
+    lobby: { bpm: 118, swing: 0.14, lead: "bell", form: "AABA", A: "C|1.3.5.3. F|4.6.5-.. C|3.5.a.5. G|2.3.2-.. C|1.3.5.3. F|4.6.a-.. G|7.b.7.5. C|a-.a5-..", B: "F|6.6.a.6. C|5.5.a-.. F|4.4.6.4. C|3.3.5-.. F|6.6.a.6. C|5.a.c-.. G|b.a.7.b. G|5-6-7-.." },
+    // 遊戲中：drive 是有鼓聲和快步低音的競賽節奏（2 最強，1 比較輕）
+    play: { bpm: 144, swing: 0, drive: 2, lead: "race", form: "AABA", A: "Am|6.66a.6. F|4.44a.6. C|5.5a.5a. G|7.b.7.5. Am|6.66a.c. F|a-6.4.6. G|7.7b.7b. C|a.5.a-..", B: "Am|c-a.c.e. Am|e.d.c.a. F|d.c.a.6. G|b.7.5.7. Am|c-a.c.e. F|d-c.a.6. G|b.7.b.d. E|b.7.b-.." },
+    fort: { bpm: 138, swing: 0, drive: 2, lead: "race", form: "AABA", A: "Am|6.6.a.7. F|6-4-6-.. C|5.5.a.5. G|7.5.7-.. Am|6.6.a.7. F|a-6-4-.. C|5.a.c.a. G|b-7-5-..", B: "F|d-d.c.a. C|c-c.a.5. G|b-b.7.5. Am|a.7.6-.. F|d-d.c.a. C|c.a.5.a. G|b.7.b.d. G|b-7-5-.." },
+    sea: { bpm: 132, swing: 0, drive: 1, lead: "marimba", beat: 6, form: "AABA", A: "C|5---3- G|2---5- Am|a---6- Em|7---5- F|6---4- C|5---3- F|4-6-a- G|7-----", B: "F|a---6- C|5---a- Dm|d---a- G|b---7- F|6-a-d- C|c-a-5- G|b---7- C|a-----" },
     party: { bpm: 132, swing: 0.12, lead: "bell", form: "AAB", A: "C|a.aaa.5. C|c.b.a-.. F|6.a.6.4. G|5.6.7-.. C|a.aaa.5. C|c.b.a-.. G|7.7.b.7. C|a-.ca-..", B: "F|6.6.a-.. C|5.5.a-.. F|d.c.a.6. G|7.b.7-.. F|6.6.a-.. C|5.a.c-.. G|b.7.5.7. C|a-.aa-.." }
   };
   const TUNE = { castle: "fort", fish: "sea" }; // 沒寫的遊戲用 play
   const SHIFT = { snow: 3, mole: 5, boss: -2 }; // 同一首換個調，聽起來不一樣
-  const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
+  const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], E: [4, 8, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
   let ac = null, fx = null, pop = null, mus = null, noiseBuf = null;
@@ -5326,6 +5327,7 @@ const Sound = (() => {
   const PLAY = {
     bell: (o, t, m, d, v) => { tone(o, t, hz(m), Math.max(0.6, d * 1.6), v, { end: 0.005 }); tone(o, t, hz(m) * 2, 0.35, v * 0.3, { end: 0.01 }); tone(o, t, hz(m) * 4, 0.14, v * 0.16, { end: 0.01 }); },
     marimba: (o, t, m, d, v) => { tone(o, t, hz(m), Math.max(0.28, d), v * 1.1, { end: 0.02 }); tone(o, t, hz(m) * 4, 0.07, v * 0.35, { end: 0.02 }); },
+    race: (o, t, m, d, v) => { PLAY.marimba(o, t, m, d, v); tone(o, t, hz(m - 12), Math.max(0.12, d * 0.8), v * 0.22, { type: "square", end: 0.05 }); }, // 木琴加一點電玩聲
     pluck: (o, t, m, d, v) => tone(o, t, hz(m), d, v, { type: "triangle", end: 0.03 })
   };
   const bell = (t, ms, gap = 0.08, v = 0.3, d = 0.25) => ms.forEach((m, i) => PLAY.bell(fx, t + i * gap, m, d, v));
@@ -5338,6 +5340,7 @@ const Sound = (() => {
     wrong: t => { tone(pop, t, 330, 0.16, 0.2, { type: "triangle", to: 260 }); tone(pop, t + 0.15, 262, 0.28, 0.2, { type: "triangle", to: 190 }); }, // 小小聲，不讓人難堪
     quiz: t => bell(t, [79, 74], 0.14, 0.22),
     buy: t => { bell(t, [88, 93], 0.06, 0.24); noise(pop, t, 0.05, 0.12, 6000); },
+    hurry: t => { for (let i = 0; i < 3; i++) bell(t + i * 0.24, [84, 91], 0.1, 0.26); }, // 剩 30 秒
     start: t => { bell(t, [67, 67, 67], 0.3, 0.3); bell(t + 0.9, [79, 84], 0.0, 0.3, 0.6); },
     tick: t => tone(pop, t, 1050, 0.06, 0.22, { type: "triangle" }),
     jump: t => tone(pop, t, 300, 0.16, 0.24, { to: 760 }),
@@ -5383,11 +5386,16 @@ const Sound = (() => {
   // 排第 i 個半拍，回傳這半拍多長
   function step(s, fast) {
     const n = s.beat, bar = Math.floor(s.i / n), at = s.i % n, [name, mel] = s.bars[bar % s.bars.length], round = Math.floor(bar / s.bars.length), up = s.up + [0, 2, -3, 5][round % 4];
-    const half = 30 / (s.bpm * (fast ? 1.17 : 1)), t = s.t + (at % 2 ? half * s.swing : 0), c = CHORD[name], o = s.out, m = pitch(mel[at]);
+    const half = 30 / (s.bpm * (fast ? 1.25 : 1)), t = s.t + (at % 2 ? half * s.swing : 0), c = CHORD[name], o = s.out, m = pitch(mel[at]);
     // 每隔一輪，第一段只留伴奏，讓耳朵休息
-    if (m && !(round % 2 && bar % s.bars.length < 8)) { let l = 1; while (mel[at + l] === "-") l++; PLAY[s.lead](o, t, m + up, half * l, 0.3); }
-    if (at === 0) PLAY.pluck(o, t, 36 + c[0] % 12 + up, half * 2.2, 0.5);
-    if (n === 8 && at === 4) PLAY.pluck(o, t, 36 + (c[2] % 12) + up, half * 2, 0.42);
+    if (m && !(round % 2 && !fast && bar % s.bars.length < 8)) { let l = 1; while (mel[at + l] === "-") l++; PLAY[s.lead](o, t, m + up, half * l, 0.3); }
+    if (s.drive) {
+      PLAY.pluck(o, t, 36 + c[at === n - 2 ? 2 : 0] % 12 + (at % 2 ? 12 : 0) + up, half * 0.9, at % 2 ? 0.26 : 0.42); // 低音一直跑，像在追趕
+      if (at % 4 === 0 && (n === 8 || at === 0)) tone(o, t, 150, 0.12, 0.6, { to: 50 });                            // 大鼓
+      if (n === 8 ? at % 4 === 2 : at > 0 && at % 2 === 0) noise(o, t, 0.09, s.drive > 1 ? 0.3 : 0.14, 2000, { q: 0.7 }); // 小鼓
+      if (fast) noise(o, t + half / 2, 0.03, 0.14, 8000);                                                          // 最後 30 秒多一層沙鈴
+    } else if (at === 0) PLAY.pluck(o, t, 36 + c[0] % 12 + up, half * 2.2, 0.5);
+    if (!s.drive && n === 8 && at === 4) PLAY.pluck(o, t, 36 + (c[2] % 12) + up, half * 2, 0.42);
     if (at && at % 2 === 0 && (n === 6 || at !== 4)) c.forEach((k, j) => PLAY.pluck(o, t + j * 0.012, 60 + k % 12 + up, half * 1.3, 0.1)); // 烏克麗麗的刷弦
     if (n === 8) { noise(o, t, 0.04, at % 4 === 2 ? 0.1 : 0.035, 7000); if (at === 6 && bar % 2) tone(o, t, 820, 0.05, 0.1, { type: "triangle" }); }
     s.i++; s.t += half;
@@ -5429,6 +5437,7 @@ const Sound = (() => {
       if (same && state === "lobby" && n > was.n) sfx("join");
       if (same && was.state === "lobby" && state === "play") { sfx("start"); holdTill = performance.now() + 1700; }
       if (same && was.state === "play" && state === "end") { const sad = /下次再/.test($("endHead").textContent); sfx(sad ? "aw" : "podium"); holdTill = performance.now() + (sad ? 2000 : 4600); }
+      if (same && was.state === "play" && was.left > HURRY && left <= HURRY && left > 5) sfx("hurry");
       if (left !== was.left && left > 0 && left <= 5) sfx("tick");
     }
     if (quiz && !was.quiz) sfx("quiz");
