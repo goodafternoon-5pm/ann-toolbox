@@ -65,7 +65,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 #walked{white-space:nowrap;overflow:hidden;direction:rtl}#walked bdi{direction:ltr}
 #pills{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center}
 #pills span{padding:0 10px;border-radius:999px;border:2px solid transparent;color:var(--soft);font-size:20px}
-#pills .now{background:var(--cream);border-color:var(--ink);color:var(--ink);font-size:24px}#pills .ok{background:var(--blue)}
+#pills .now{background:var(--cream);border-color:var(--ink);color:var(--ink);font-size:24px}#pills .ok{color:var(--ink)}
 #say.bad{background:#FFE1E1}
 #box{grid-area:maze;display:grid;place-items:center;overflow:visible}
 #maze{display:grid;gap:3px;background:var(--ink);border:4px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);touch-action:none}
@@ -173,6 +173,7 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 /* ===== 設定：想改的話改這裡 ===== */
 const SITE='https://goodafternoon-5pm.github.io/ann-toolbox/recite-maze/'; // 正式網址（給 QR Code 用）
 const DIFF=['簡單','普通','困難'];
+const GREENS=['#C9EFC4','#7FCF94','#A9E0A6','#66BF8A','#DDF3B4','#93D6B4']; // 英文單字完成後的綠色，依序輪流
 const LENS=[15,20,28];            // 課文每關字數選項
 const WORD_LETTERS=18;            // 英文單字每關大約幾個字母
 const QR_MAX=900;                 // 一張 QR Code 最多放幾個字元
@@ -307,13 +308,15 @@ function draw(){
   const k=right(),wrong=trail.length-k;
   if(!wrong)red=false;else if(wrong>=2&&!red){red=true;errs++;beep(170,.3,'sawtooth')}
   const pos=new Map(trail.map((p,i)=>[p,i]));
-  [...$('maze').children].forEach((e,p)=>{const i=pos.get(p);e.classList.toggle('walk',i!==undefined);e.classList.toggle('bad',red&&i>=k);e.classList.toggle('me',p===trail.at(-1));e.classList.remove('tip')});
+  // 整個單字都走對，才把那幾格換成綠色
+  const green=[];let sum=0;(levels[lv].words||[]).forEach((w,j)=>{const a=sum;sum+=w.letters.length;if(sum<=k)for(let i=a;i<sum;i++)green[i]=GREENS[j%GREENS.length]});
+  [...$('maze').children].forEach((e,p)=>{const i=pos.get(p);e.classList.toggle('walk',i!==undefined);e.classList.toggle('bad',red&&i>=k);e.classList.toggle('me',p===trail.at(-1));e.style.background=i<k&&green[i]||'';e.classList.remove('tip')});
   clearTimeout(tipT);
   const L=levels[lv],sep=set.t==='sent'?' ':'';
   $('say').classList.toggle('bad',red);
   let pills='';
   if(L.words){let n=0;const s=L.words.map(w=>{const a=n;n+=w.letters.length;return[a,n,w]});
-    pills=s.map(([a,b,w])=>`<span class="${k>=b?'ok':k>=a?'now':''}">${esc(w.zh||'？')}</span>`).join('');
+    pills=s.map(([a,b,w])=>`<span class="${k>=b?'ok':k>=a?'now':''}" style="${k>=b?'background:'+green[a]:''}">${esc(w.zh||'？')}</span>`).join('');
     if(k===0)pills=pills.replace('""','"now"')}
   else if(L.zh)pills=`<span class="now">${esc(L.zh)}</span>`;
   $('pills').innerHTML=pills;$('pills').hidden=!pills;
