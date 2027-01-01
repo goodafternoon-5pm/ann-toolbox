@@ -3421,7 +3421,7 @@ const Snow = ARCADE.snow = (() => {
     // 還沒丟過、還沒跑過，就提示怎麼玩
     const tip = clamp(Math.min(w / 24, h / 20), 15, 24), touch = matchMedia("(pointer:coarse)").matches;
     if (!s.threw) label(g, touch ? "點雪人或同學，丟雪球" : "點一下或按空白鍵，丟雪球", w / 2, h * 0.05, tip, "#F9D86B", w);
-    if (!s.ran) label(g, touch ? "◀ 手指按住這裡跑 ▶" : "◀ 按 ← → 鍵跑，躲雪球 ▶", w / 2, h * 0.96, tip, "#fff", w);
+    if (!s.ran) label(g, touch ? "手指按住這裡，左右跑" : "按左右方向鍵跑，躲雪球", w / 2, h * 0.96, tip, "#fff", w);
     puffs(v, now);
     // 雪球用完，而且都落地了，才出題
     if (s.b.n <= 0 && !s.out.length && !s.inc.length && !stuck && !s.busy && now > s.cool) ask(s);
