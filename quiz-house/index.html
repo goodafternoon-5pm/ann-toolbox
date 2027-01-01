@@ -166,7 +166,8 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 .castle{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
 .castleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
 #arcHost .castleC{cursor:default}
-.goods:has([data-k=boom]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ca_buy{white-space:nowrap}
+@media (max-width:480px){.caTop{gap:6px 8px}.caTop b{font-size:17px}.caTop button{font-size:17px;padding:4px 12px}}
 
 /* 釣魚圖鑑 */
 #vArcade:has(.fiSea){gap:8px;max-width:none}
@@ -3514,25 +3515,27 @@ const Snow = ARCADE.snow = (() => {
 // 網路只傳：誰射中哪隻怪物幾下（放自己的 bag），以及老師端算的城堡血量和每一波的強度（放 meta/opt）。
 const Castle = (() => {
   const RULE = {
-    arrows: 12, wrong: 4,   // 答對補滿幾支箭；答錯補幾支
+    arrows: 5, wrong: 2,    // 答對給幾支箭；答錯給幾支。其他的要用金幣買
+    buy: 5, price: 10,      // 一次買幾支、多少金幣
     cool: 450, fly: 420,    // 兩箭最少隔多久、箭飛多久（毫秒）
-    hp: 100, leak: 14,      // 城堡血量；一整波都沒擋住會扣多少
-    first: 4, wave: 20,     // 第一波幾秒後開始；每波隔幾秒
-    from: 0.14, to: 0.31,   // 怪物強度：每人每秒要射中幾下，從開始到最後慢慢變強
-    easy: [[25, 0.5], [50, 0.75], [90, 1]], hard: 1.3, // 城堡血量低於幾點，之後的怪物變成幾倍；血量很滿時變強成幾倍
+    hp: 100, leak: 11,      // 城堡血量；一整波都沒擋住會扣多少
+    first: 2, wave: 15,     // 第一波幾秒後開始；每波隔幾秒
+    from: 0.1, to: 0.22,   // 怪物強度：每人每秒要射中幾下，從開始到最後慢慢變強
+    easy: [[45, 0.45], [75, 0.7], [90, 1]], hard: 1.3, // 城堡血量低於幾點，之後的怪物變成幾倍；血量很滿時變強成幾倍
     fix: 5, boom: 3, boomR: 0.17   // 修城牆加多少血；爆炸箭的威力和範圍
   };
   const KIND = {
-    bat: { icon: "🦇", hp: 1, sec: 15, size: 0.8 }, ghost: { icon: "👻", hp: 2, sec: 22, size: 1 },
-    ogre: { icon: "👹", hp: 4, sec: 27, size: 1.25 }, dragon: { icon: "🐲", hp: 10, sec: 32, size: 1.9 }
+    bat: { icon: "🦇", hp: 1, sec: 12, size: 0.8 }, ghost: { icon: "👻", hp: 1, sec: 18, size: 1 },
+    ogre: { icon: "👹", hp: 2, sec: 23, size: 1.25 }, dragon: { icon: "🐲", hp: 6, sec: 28, size: 1.9 }
   };
   const SHOP = {
+    ammo: { icon: "🏹", name: "買箭", cost: RULE.price, max: 9999, text: "馬上多 " + RULE.buy + " 支箭" },
     fix: { icon: "🧱", name: "修城牆", cost: 20, max: 99, text: "全班的城堡加 " + RULE.fix + " 點血" },
     boom: { icon: "💣", name: "爆炸箭", cost: 20, max: 6, add: 2, text: "接下來 2 支會炸到旁邊的怪物" },
-    pack: { icon: "🎒", name: "大箭筒", cost: 30, max: 3, text: "每次多補 3 支箭" },
+    pack: { icon: "🎒", name: "大箭筒", cost: 30, max: 2, text: "每次答題多給 2 支箭" },
     bow: { icon: "💪", name: "強力弓", cost: 50, max: 1, text: "每一箭的力量變兩倍" }
   };
-  const full = b => RULE.arrows + 3 * (b.pack || 0);
+  const full = b => RULE.arrows + 2 * (b.pack || 0);
   const waves = secs => Math.max(1, Math.floor((secs - RULE.first - 12) / RULE.wave)); // 最後一波要留時間打
   const begin = n => RULE.first + n * RULE.wave;
   // 第 n 波的總血量
@@ -3546,7 +3549,7 @@ const Castle = (() => {
     const k = Math.max(1, Math.round(S / 40)), list = []; let left = S; // 人多時每隻變耐打，不會擠滿畫面
     const add = (kind, hp) => { list.push({ kind, hp }); left -= hp; };
     if (n % 5 === 4 && S >= 8) add("dragon", Math.max(KIND.dragon.hp * k > S / 2 ? 4 : 0, Math.min(KIND.dragon.hp * k, Math.round(S / 2))));
-    while (left > 0) { const r = rnd(), kind = n > 1 && r < 0.25 ? "ogre" : r < 0.6 || n < 1 ? "ghost" : "bat"; add(kind, Math.min(left, KIND[kind].hp * k)); }
+    while (left > 0) { const r = rnd(), kind = n > 1 && r < 0.2 ? "ogre" : r < 0.6 || n < 1 ? "ghost" : "bat"; add(kind, Math.min(left, KIND[kind].hp * k)); }
     let x = rnd();
     return list.map((m, i) => { x = (x + 0.3 + rnd() * 0.4) % 1; const at = begin(n) + (i + rnd() * 0.6) / list.length * (RULE.wave - 2); return { ...m, id: "m" + (n * 100 + i), x: 0.08 + x * 0.84, at, end: at + KIND[m.kind].sec, hurt: Math.max(1, Math.round(RULE.leak * m.hp / S)), sway: rnd() * 6 }; });
   }
@@ -3555,7 +3558,7 @@ const Castle = (() => {
 if (typeof module !== "undefined") module.exports = Castle;
 else (() => {
   const { RULE, KIND, SHOP, full } = Castle;
-  Modes.LIST.castle = { icon: "🏰", name: "全班守城堡", rule: "點怪物射箭，箭射完就答題。全班一起守住城堡，撐到時間結束！", unit: " 下" };
+  Modes.LIST.castle = { icon: "🏰", name: "全班守城堡", rule: "點怪物射箭，箭射完就答題，也可以用金幣買箭。全班一起守住城堡，撐到時間結束！", unit: " 下" };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ink = "#5A4234";
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), tint = id => css(colorOf(id).slice(4, -1));
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -3662,8 +3665,8 @@ else (() => {
   let me = null;
   function start(box, api) {
     const b = api.game.bag = { coin: 0, n: RULE.arrows, ...players[uid].bag, q: 0 };
-    const top = el(box, "div", "bar caTop"), hud = ["arrows", "kills", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "ca_" + k), o), {}), go = el(top, "button", "small", "⛺ 休息站");
-    const s = me = { api, b, hud, cool: 0, busy: false, dirty: true, sent: 0, pick: null, kb: false };
+    const top = el(box, "div", "bar caTop"), hud = ["arrows", "kills", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "ca_" + k), o), {}), buy = el(top, "button", "small main ca_buy"), go = el(top, "button", "small", "⛺ 休息站");
+    const s = me = { api, b, hud, buy, price: Math.max(1, Math.round(RULE.price * api.game.avg / 10)), cool: 0, busy: false, dirty: true, sent: 0, pick: null, kb: false };
     const v = s.v = scene(el(box, "div", "grow castle"), false, () => b, (v, T) => frame(s, v, T)), c = v.c;
     c.onpointerdown = e => {
       e.preventDefault(); s.kb = false; const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -3672,14 +3675,16 @@ else (() => {
     };
     c.oncontextmenu = e => e.preventDefault();
     addEventListener("keydown", s.kd = e => {
-      if (s.busy || e.ctrlKey || e.metaKey || e.altKey || !["ArrowLeft", "ArrowRight", " "].includes(e.key)) return;
+      if (s.busy || e.ctrlKey || e.metaKey || e.altKey || !["b", "B", "ArrowLeft", "ArrowRight", " "].includes(e.key)) return;
       if (e.target.closest && e.target.closest("button")) e.target.blur();
-      e.preventDefault(); s.kb = true; const m = aim(s); if (!m) return;
+      e.preventDefault(); if (/b/i.test(e.key)) return void (e.repeat || buy.click()); s.kb = true; const m = aim(s); if (!m) return;
       if (e.key === " ") return void (e.repeat || shoot(s, m));
       const l = [...v.list].sort((a, b) => a.px - b.px), i = l.findIndex(k => k.id === m.id); s.pick = l[(i + (e.key === "ArrowRight" ? 1 : l.length - 1)) % l.length].id;
     });
     s.timer = setInterval(() => { flush(s); draw(s); }, 200);
-    go.onclick = () => { if (!s.busy) api.shop({ title: "⛺ 休息站", items: SHOP, go: "🏹 回去守城堡", bought: k => { if (k === "pack") b.n += 3; } }, () => resume(s)); };
+    go.onclick = () => { if (!s.busy) api.shop({ title: "⛺ 休息站", items: SHOP, go: "🏹 回去守城堡", bought: k => { if (k === "ammo") { b.n += RULE.buy; delete b.ammo; } if (k === "pack") b.n += 2; } }, () => resume(s)); };
+    // 不用進休息站，直接在遊戲裡買箭；電腦也可以按 B
+    buy.onclick = () => { if (s.busy || b.coin < s.price) return; b.coin -= s.price; b.n += RULE.buy; s.dirty = true; draw(s); };
     api.show(); draw(s);
   }
   // 鍵盤瞄準：沒有特別選時，瞄準靠近城堡、也離自己近的，大家才不會都射同一隻
@@ -3694,7 +3699,7 @@ else (() => {
     const m = v.list.find(m => m.id === a.id), p = b.bow ? 2 : 1; s.dirty = true;
     if (a.boom) { const R = RULE.boomR * Math.max(v.w, v.wall); puff(v, a.to[0], a.to[1], "", "", R); const l = v.list.filter(k => Math.hypot(k.px - a.to[0], k.py - a.to[1]) < R); l.forEach(k => hit(k, RULE.boom * p)); if (l.length) return; b.boom = (b.boom || 0) + 1; }
     else if (m) return hit(m, p);
-    b.n = Math.min(full(b), b.n + 1); puff(v, a.to[0], a.to[1], "已經被擊退，還你一支箭", "#fff");
+    b.n++; puff(v, a.to[0], a.to[1], "已經被擊退，還你一支箭", "#fff");
   }
   function frame(s, v, T) {
     const { g, w, s: z } = v, m = s.kb && aim(s);
@@ -3714,11 +3719,15 @@ else (() => {
   function resume(s) { if (me !== s) return; s.busy = false; s.b.q = 0; s.dirty = true; s.api.show(); draw(s); }
   function ask(s) {
     const b = s.b;
-    s.api.quiz("箭射完了！答對補滿 " + full(b) + " 支", (c, ok) => { b.n = ok ? full(b) : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！箭補滿，＋" + c.score + " 金幣" : "先補 " + RULE.wrong + " 支箭"; }, () => resume(s));
+    s.api.quiz("箭射完了！答對給 " + full(b) + " 支箭", (c, ok) => { b.n = ok ? full(b) : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！" + full(b) + " 支箭，＋" + c.score + " 金幣" : "先給 " + RULE.wrong + " 支箭"; }, () => resume(s));
+    // 剛剛還在連點射箭：等手停下來（最多 2.5 秒）才收答案，免得不小心選到
+    const o = $("opts"), t0 = performance.now(); let tap = t0; const seen = () => tap = performance.now();
+    o.style.pointerEvents = "none"; addEventListener("pointerdown", seen, true);
+    const t = setInterval(() => { const n = performance.now(); if (n - t0 < 600 || (n - tap < 400 && n - t0 < 2500)) return; clearInterval(t); removeEventListener("pointerdown", seen, true); o.style.pointerEvents = ""; }, 50);
   }
   function draw(s) {
     if (!meta || !players[uid]) return; const h = s.hud;
-    h.arrows.textContent = "🏹 " + s.b.n + " 支" + (s.b.boom > 0 ? "　💣 " + s.b.boom : ""); h.arrows.classList.toggle("few", s.b.n < 4); h.kills.textContent = "全班擊退 " + kills(s.b) + " 隻"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+    h.arrows.textContent = "🏹 " + s.b.n + " 支" + (s.b.boom > 0 ? "　💣 " + s.b.boom : ""); h.arrows.classList.toggle("few", s.b.n < 3); s.buy.textContent = "買 " + RULE.buy + " 支 💰" + s.price; s.buy.disabled = s.b.coin < s.price; h.kills.textContent = "全班擊退 " + kills(s.b) + " 隻"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
   }
   function stop() {
     const s = me; if (!s) return; me = null; removeEventListener("keydown", s.kd); clearInterval(s.timer); s.v.stop();
