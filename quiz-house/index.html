@@ -195,6 +195,7 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 .fiBook{position:fixed;inset:0;z-index:4;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:10px}
 .fiGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;width:100%;max-width:1400px;margin:0 auto}
 .fiGrid.z0{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fiGrid.z4{grid-template-columns:repeat(2,minmax(0,1fr))}
 .fiTabs{display:flex;gap:6px;width:100%;order:1;justify-content:center}.fiTabs button{flex:1;max-width:220px;min-width:0;min-height:46px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:clamp(13px,2.2vmin,20px);white-space:nowrap}.fiTabs .on{background:#F9D86B}
 .fiGrid>button{border-radius:16px;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;overflow:hidden;padding:3px;line-height:1.2;box-shadow:0 3px 0 var(--ink)}
 .fiGrid .no{background:#EFE7DA;border-style:dashed}
@@ -203,8 +204,8 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 .fiMore{position:absolute;inset:0;z-index:1;background:#5A423480;display:flex;align-items:center;justify-content:center;padding:10px}
 .fiMore .card{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .fiMore canvas{width:100%;height:min(34vh,240px);flex:0 1 auto;min-height:60px}
-@media (min-aspect-ratio:1/1){.fiGrid{grid-template-columns:repeat(5,minmax(0,1fr))}.fiGrid.z0{grid-template-columns:repeat(7,minmax(0,1fr))}}
-@media (max-width:480px){.fiTabs i{display:none}.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}.fiMore{font-size:18px}}
+@media (min-aspect-ratio:1/1){.fiGrid{grid-template-columns:repeat(5,minmax(0,1fr))}.fiGrid.z4{grid-template-columns:repeat(5,minmax(0,1fr))}.fiGrid.z0{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media (max-width:480px){.fiTabs i{display:none}.fiTabs{gap:4px}.fiTabs button{flex:1 1 auto;padding:4px 5px}.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}.fiMore{font-size:18px}}
 @media (max-height:480px){#vArcade:has(.fiSea){display:grid;grid-template:auto 1fr/1fr auto}.fiTop{grid-column:1/3}.fiFoot{flex-direction:column;align-items:stretch}.fiFoot button{font-size:17px;padding:6px 12px}.fiBook{padding:6px;gap:6px}.fiBook .big{font-size:20px}.fiBook .bar{flex-wrap:nowrap}.fiTabs{order:0;width:auto;flex:1}.fiTabs button{min-height:40px}.fiGrid{gap:5px}.fiMore{font-size:16px}.fiMore .card{width:640px;gap:3px}.fiMore canvas{height:110px}}
 
 /* 打地鼠 */
@@ -3892,8 +3893,8 @@ const Fish = (() => {
   const conv = (v, a, b) => { let i = 1; while (i < SEA.length - 1 && v > SEA[i][a]) i++; const p = SEA[i - 1], q = SEA[i]; return p[b] + (Math.max(0, Math.min(1, (v - p[a]) / (q[a] - p[a])))) * (q[b] - p[b]); };
   const yOf = m => conv(m, 0, 1), mOf = y => conv(y, 1, 0);
   // 真實的海洋生物（新的加在最後面，圖也要照順序加）。t 稀有度；m 遊戲裡出現的深度（常見的範圍，最深到 4000）；real 圖鑑上寫的深度（公尺）
-  // len 釣到時的大小（公分）；max 最大紀錄；what 量哪裡；up 畫的時候保持直立
-  // 資料來源：FishBase、SeaLifeBase、MBARI、英國自然史博物館、Animal Diversity Web、MarLIN、維基百科（2027-01-01 查）
+  // len 釣到時的大小（公分）；max 最大紀錄；what 量哪裡；up 畫的時候保持直立；dive 會上下潛水，數字是畫多大
+  // 資料來源：FishBase、SeaLifeBase、MBARI、英國自然史博物館、Animal Diversity Web、MarLIN、NOAA、金氏世界紀錄、澳洲南極局、維基百科（2027-01-01 查）
   const FISH = [
     { name: "飛魚", t: 0, m: [0, 10], real: "0～10", len: [20, 38], max: 40, fact: "會張開大大的胸鰭，在海面上滑翔。" },
     { name: "小丑魚", t: 0, m: [1, 15], real: "1～15", len: [5, 11], max: 11, fact: "住在海葵裡，爸爸會照顧魚卵。" },
@@ -3954,10 +3955,21 @@ const Fish = (() => {
     { name: "雪人蟹", t: 3, m: [2150, 2250], real: "大約 2200", len: [10, 15], max: 15, up: 1, fact: "住在海底熱泉旁邊，大螯長滿像毛的東西。" },
     { name: "深海蜥魚", t: 0, m: [1000, 2500], real: "600～3500", len: [25, 64], max: 64, fact: "趴在海底不動，等獵物經過再咬。" },
     { name: "夢海鼠", t: 2, m: [1000, 4000], real: "500～7000", len: [8, 25], max: 25, up: 1, fact: "會游泳的海參，外號叫「無頭雞怪物」。" },
-    { name: "巨海蜘蛛", t: 2, m: [1000, 4000], real: "420～5200", len: [30, 70], max: 70, what: "腳張開", up: 1, fact: "最大的海蜘蛛，腳張開有 70 公分。" }
+    { name: "巨海蜘蛛", t: 2, m: [1000, 4000], real: "420～5200", len: [30, 70], max: 70, what: "腳張開", up: 1, fact: "最大的海蜘蛛，腳張開有 70 公分。" },
+    // 會在海面和深海之間來回潛水的動物
+    { name: "柏氏中喙鯨", t: 3, m: [0, 1400], dive: 1.6, real: "0～1408", len: [300, 460], max: 460, fact: "公鯨的下巴彎彎的，有兩顆露出來的大牙，常長著藤壺。" },
+    { name: "抹香鯨", t: 3, m: [0, 2000], dive: 1.9, real: "0～2000", len: [800, 1580], max: 1600, fact: "頭非常大，愛吃深海的魷魚，一次可以憋氣 45 分鐘。" },
+    { name: "柯維氏喙鯨", t: 3, m: [0, 2992], dive: 1.7, real: "0～2992", len: [450, 800], max: 800, fact: "潛水最深的哺乳類，紀錄是 2992 公尺。" },
+    { name: "南象鼻海豹", t: 2, m: [0, 2388], dive: 1.4, real: "0～2388", len: [250, 580], max: 685, fact: "公海豹的鼻子很大，可以發出非常響亮的吼聲。" },
+    { name: "皇帝企鵝", t: 1, m: [0, 564], dive: 1, real: "0～564", len: [110, 120], max: 120, fact: "潛水最深的鳥類，可以憋氣大約 20 分鐘。" },
+    { name: "革龜", t: 2, m: [0, 1280], dive: 1.3, real: "0～1280", len: [180, 265], max: 270, what: "全長", fact: "潛水最深的海龜，背上沒有硬硬的殼片，愛吃水母。" },
+    { name: "威德爾海豹", t: 1, m: [0, 720], dive: 1.3, real: "0～720", len: [250, 340], max: 350, fact: "會用牙齒把冰磨開，留一個洞來呼吸。" },
+    { name: "一角鯨", t: 3, m: [0, 2370], dive: 1.6, real: "0～2370", len: [300, 540], max: 550, fact: "長長的「角」其實是一顆牙齒，可以長到 3 公尺。" },
+    { name: "短肢領航鯨", t: 1, m: [0, 1000], dive: 1.6, real: "0～1000", len: [370, 720], max: 730, fact: "會用很快的速度往下衝，追捕深海的大魷魚。" },
+    { name: "鯨鯊", t: 2, m: [0, 1928], dive: 1.9, real: "0～1928", len: [400, 1700], max: 2000, fact: "世界上最大的魚，用大嘴巴過濾小生物來吃。" }
   ];
-  for (const f of FISH) { f.lo = Math.max(.05, yOf(f.m[0])); f.hi = Math.max(.1, yOf(f.m[1])); f.mid = (yOf(f.m[0]) + yOf(f.m[1])) / 2; f.zone = Math.min(3, Math.floor(f.mid * 4)); }
-  const ZONE = ["0～50", "50～200", "200～1000", "1000～4000"]; // 圖鑑的分頁，依常見深度的中間分
+  for (const f of FISH) { f.lo = Math.max(.05, yOf(f.m[0])); f.hi = Math.max(.1, yOf(f.m[1])); f.mid = (yOf(f.m[0]) + yOf(f.m[1])) / 2; f.zone = f.dive ? 4 : Math.min(3, Math.floor(f.mid * 4)); }
+  const ZONE = ["0～50", "50～200", "200～1000", "1000～4000", "會潛水"]; // 圖鑑的分頁，依常見深度的中間分；會潛水的自己一頁
   // 釣竿：reach 最深放到哪；str 線多耐拉；reel 收線速度
   const ROD = [
     { name: "竹釣竿", reach: .5, str: 1, reel: .34, color: "#C79A5B" },
@@ -3986,9 +3998,12 @@ const Fish = (() => {
   function create(b, on, rnd = Math.random) {
     const s = { mode: "idle", t: 0, y: 0, tens: 0, burst: false, fish: [], target: null, hold: false, asp: 1.5, got: null };
     const weigh = l => { let n = rnd() * l.reduce((a, i) => a + TIER[FISH[i].t].often, 0); for (const i of l) if ((n -= TIER[FISH[i].t].often) < 0) return i; return l[0]; };
+    const path = o => { const f = FISH[o.k], u = clamp(o.x, 0, 1); return f.lo + (o.deep - f.lo) * (1 - Math.cos(u * 2 * Math.PI)) / 2; };
     const spawn = (k, y, x) => {
       const f = FISH[k], dir = rnd() < .5 ? 1 : -1;
       const o = { k, dir, x: x ?? (dir > 0 ? -.08 : 1.08), y: y ?? f.lo + rnd() * (f.hi - f.lo), v: .05 + rnd() * .05 + f.t * .012, p: rnd() * 9 };
+      // 會潛水的：從海面附近游進來，潛到 deep，再浮上去離開
+      if (f.dive) { o.deep = f.lo + (.55 + rnd() * .45) * (f.hi - f.lo); if (y == null) o.y = path(o); }
       s.fish.push(o); return o;
     };
     // 先選稀有度，再選魚，稀有度的機率才不會受種類多寡影響
@@ -4021,7 +4036,7 @@ const Fish = (() => {
     s.home = home;
     s.step = dt => {
       s.t += dt;
-      for (const f of s.fish) if (!f.busy) { f.x += f.dir * f.v * dt * 1.5 / Math.max(1, s.asp); f.p += dt; }
+      for (const f of s.fish) if (!f.busy) { f.x += f.dir * f.v * dt * 1.5 / Math.max(1, s.asp); f.p += dt; f.tilt = 0; if (f.deep) { const d = clamp(path(f) - f.y, -.16 * dt, .16 * dt); f.y += d; f.tilt = clamp(d / dt * 6, -.7, .7) * f.dir; } }
       s.fish = s.fish.filter(f => f.busy || (f.x > -.1 && f.x < 1.1)); while (s.fish.length < RULE.many) spawn(any());
       const rod = ROD[rodOf(b)], f = s.target;
       if (s.mode === "sink") { s.y = Math.min(rod.reach, s.y + RULE.sink * dt); if (s.y >= rod.reach) go("wait"); }
@@ -4060,6 +4075,8 @@ Fish.more = ({ shape, oval, grad, eye, curve, limb, smile, fish, ink, TAU }) => 
   // 鮪魚：新月形尾巴、小離鰭
   const tuna = (top, bot, fin, long) => g => { shape(g, fin, g => { g.moveTo(-.68, 0); g.quadraticCurveTo(-.8, -.3, -.98, -.5); g.quadraticCurveTo(-.84, 0, -.98, .5); g.quadraticCurveTo(-.8, .3, -.68, 0); }); shape(g, fin, g => { g.moveTo(.2, -.28); g.lineTo(.1, -.52); g.lineTo(-.04, -.3); g.moveTo(-.12, -.28); g.quadraticCurveTo(-.3, -.5, long ? -.5 : -.3, long ? -.86 : -.56); g.lineTo(-.28, -.24); g.moveTo(-.12, .28); g.quadraticCurveTo(-.3, .5, long ? -.5 : -.3, long ? .86 : .56); g.lineTo(-.28, .24); }); shape(g, grad(g, top, bot, .36), g => { g.moveTo(.92, .02); g.bezierCurveTo(.6, -.44, -.1, -.44, -.72, -.03); g.lineTo(-.72, .05); g.bezierCurveTo(-.1, .46, .6, .44, .92, .02); }); g.fillStyle = "#F2C230"; for (let i = 0; i < 4; i++) for (const d of [-1, 1]) { g.beginPath(); g.moveTo(-.36 - i * .09, d * (.2 - i * .045)); g.lineTo(-.44 - i * .09, d * (.29 - i * .045)); g.lineTo(-.43 - i * .09, d * (.16 - i * .045)); g.fill(); } shape(g, fin, g => { g.moveTo(.34, .04); g.quadraticCurveTo(.1, .02, -.05, .18); g.quadraticCurveTo(.15, .2, .34, .04); }); eye(g, .62, -.07, .08); smile(g, .76, .09); };
   const shark = (g, top, bot, fin) => { shape(g, fin, g => { g.moveTo(-.62, 0); g.lineTo(-.98, -.48); g.quadraticCurveTo(-.84, -.05, -.9, .24); g.closePath(); }); shape(g, fin, g => { g.moveTo(.16, -.2); g.lineTo(-.06, -.62); g.lineTo(-.16, -.18); g.moveTo(.24, .16); g.lineTo(-.02, .56); g.lineTo(-.06, .16); g.moveTo(-.4, .1); g.lineTo(-.52, .3); g.lineTo(-.55, .06); }); shape(g, grad(g, top, bot, .28), g => { g.moveTo(.8, 0); g.bezierCurveTo(.5, -.34, -.1, -.3, -.7, -.05); g.lineTo(-.7, .05); g.bezierCurveTo(-.1, .32, .5, .32, .8, 0); }); curve(g, ink, .03, g => { for (const x of [.28, .34, .4]) { g.moveTo(x, -.1); g.lineTo(x - .02, .06); } }); };
+  // 鯨魚的尾巴
+  const fluke = (g, c) => shape(g, c, g => { g.moveTo(-.64, -.05); g.quadraticCurveTo(-.78, -.3, -.98, -.34); g.quadraticCurveTo(-.9, -.1, -.84, 0); g.quadraticCurveTo(-.94, .1, -.98, .28); g.quadraticCurveTo(-.78, .24, -.64, .06); g.closePath(); });
   return [
     // 藍倒吊（擬刺尾鯛）
     g => fish(g, { h: .44, top: "#2B6FE0", bot: "#4F92F2", fin: "#FFD23F", tail: .32, back: g => { g.moveTo(.4, -.34); g.quadraticCurveTo(0, -.66, -.5, -.18); }, deco: g => { curve(g, "#1B2452", .13, g => { g.moveTo(.5, -.2); g.bezierCurveTo(.1, -.46, -.4, -.24, -.6, 0); g.moveTo(-.5, -.1); g.bezierCurveTo(-.2, .22, .1, .1, .22, -.02); }); } }),
@@ -4132,7 +4149,28 @@ Fish.more = ({ shape, oval, grad, eye, curve, limb, smile, fish, ink, TAU }) => 
     // 夢海鼠
     g => { for (let i = 0; i < 7; i++) limb(g, "#E88A9A", .06, g => { const x = -.3 + i * .1; g.moveTo(x, -.52); g.quadraticCurveTo(x * 1.3, -.74, x * 1.6, -.86 + Math.abs(i - 3) * .05); }); shape(g, "#F2A7B5", g => { g.moveTo(-.34, -.42); g.quadraticCurveTo(-.86, -.5, -.74, -.1); g.quadraticCurveTo(-.6, .04, -.38, -.06); g.closePath(); g.moveTo(.34, -.42); g.quadraticCurveTo(.86, -.5, .74, -.1); g.quadraticCurveTo(.6, .04, .38, -.06); g.closePath(); }); shape(g, grad(g, "#D9566E", "#F08CA0", .7), g => { g.moveTo(0, -.58); g.bezierCurveTo(.5, -.56, .5, .1, .4, .44); g.quadraticCurveTo(.3, .84, 0, .86); g.quadraticCurveTo(-.3, .84, -.4, .44); g.bezierCurveTo(-.5, .1, -.5, -.56, 0, -.58); }); curve(g, "#8F2F48", .07, g => { g.moveTo(-.05, -.36); g.bezierCurveTo(.3, -.1, -.3, .1, .05, .32); g.quadraticCurveTo(.18, .46, 0, .6); }); shape(g, "#F2A7B5", g => { g.moveTo(-.4, .4); for (let i = 0; i < 4; i++) g.quadraticCurveTo(-.3 + i * .2, .96 + (i % 2) * .06, -.2 + i * .2, .76); g.lineTo(.4, .4); g.quadraticCurveTo(0, .74, -.4, .4); }); },
     // 巨海蜘蛛
-    g => { for (const d of [-1, 1]) for (let i = 0; i < 4; i++) limb(g, "#E8793C", .05, g => { const y = -.16 + i * .12; g.moveTo(d * .08, y); g.lineTo(d * .5, -.72 + i * .36); g.lineTo(d * (.93 - Math.abs(i - 1.5) * .06), -.46 + i * .42); }); limb(g, "#F2A069", .09, g => { g.moveTo(0, -.2); g.lineTo(0, -.52); }); limb(g, "#F2A069", .1, g => { g.moveTo(0, -.2); g.lineTo(0, .34); }); for (let i = 0; i < 4; i++) oval(g, "#F2A069", 0, -.18 + i * .13, .13, .065); eye(g, -.06, -.24, .05); eye(g, .07, -.24, .05); }
+    g => { for (const d of [-1, 1]) for (let i = 0; i < 4; i++) limb(g, "#E8793C", .05, g => { const y = -.16 + i * .12; g.moveTo(d * .08, y); g.lineTo(d * .5, -.72 + i * .36); g.lineTo(d * (.93 - Math.abs(i - 1.5) * .06), -.46 + i * .42); }); limb(g, "#F2A069", .09, g => { g.moveTo(0, -.2); g.lineTo(0, -.52); }); limb(g, "#F2A069", .1, g => { g.moveTo(0, -.2); g.lineTo(0, .34); }); for (let i = 0; i < 4; i++) oval(g, "#F2A069", 0, -.18 + i * .13, .13, .065); eye(g, -.06, -.24, .05); eye(g, .07, -.24, .05); },
+    // ===== 會潛水的動物 =====
+    // 柏氏中喙鯨：下巴往上拱，頂端有牙
+    g => { fluke(g, "#5F6E80"); shape(g, "#5F6E80", g => { g.moveTo(-.28, -.24); g.quadraticCurveTo(-.46, -.44, -.56, -.38); g.lineTo(-.5, -.13); }); shape(g, grad(g, "#6F8094", "#D5DCE3", .34), g => { g.moveTo(.98, -.02); g.quadraticCurveTo(.7, -.04, .52, -.2); g.bezierCurveTo(.3, -.42, -.24, -.38, -.72, -.05); g.lineTo(-.72, .05); g.bezierCurveTo(-.2, .42, .3, .4, .56, .24); g.quadraticCurveTo(.8, .18, .98, .07); g.closePath(); }); shape(g, "#fff", g => { g.moveTo(.56, -.1); g.lineTo(.66, -.32); g.lineTo(.72, -.1); g.closePath(); }); shape(g, "#C3CCD6", g => { g.moveTo(.98, .03); g.quadraticCurveTo(.82, .06, .78, -.04); g.quadraticCurveTo(.66, -.2, .52, -.04); g.quadraticCurveTo(.46, .06, .38, .1); g.quadraticCurveTo(.44, .22, .58, .23); g.quadraticCurveTo(.82, .18, .98, .03); }); shape(g, "#5F6E80", g => { g.moveTo(.14, .18); g.quadraticCurveTo(-.02, .3, -.08, .5); g.quadraticCurveTo(.12, .46, .24, .24); g.closePath(); }); eye(g, .3, -.08, .09); },
+    // 抹香鯨
+    g => { fluke(g, "#5B6470"); shape(g, grad(g, "#6C7683", "#98A2AE", .4), g => { g.moveTo(.94, -.3); g.quadraticCurveTo(1, -.02, .9, .1); g.lineTo(.5, .14); g.quadraticCurveTo(.2, .42, -.2, .3); g.quadraticCurveTo(-.5, .2, -.72, .06); g.lineTo(-.72, -.05); g.lineTo(-.58, -.16); g.lineTo(-.48, -.14); g.lineTo(-.38, -.26); g.quadraticCurveTo(-.2, -.3, .1, -.4); g.quadraticCurveTo(.8, -.54, .94, -.3); }); shape(g, "#C9D0D8", g => { g.moveTo(.4, .15); g.lineTo(.84, .14); g.quadraticCurveTo(.86, .2, .78, .22); g.quadraticCurveTo(.56, .3, .38, .26); g.closePath(); }); shape(g, "#fff", g => { for (let i = 0; i < 4; i++) { const x = .5 + i * .08; g.moveTo(x - .025, .15); g.lineTo(x, .08); g.lineTo(x + .025, .15); } }, 0); shape(g, "#5B6470", g => { g.moveTo(.2, .18); g.quadraticCurveTo(.0, .3, .0, .48); g.quadraticCurveTo(.2, .44, .32, .24); g.closePath(); }); curve(g, "#56606C", .035, g => { for (const x of [-.34, -.16, .02]) { g.moveTo(x, -.08); g.quadraticCurveTo(x + .07, -.03, x + .14, -.08); } }); eye(g, .3, .0, .09); },
+    // 柯維氏喙鯨
+    g => { fluke(g, "#8A6F5C"); shape(g, "#8A6F5C", g => { g.moveTo(-.24, -.24); g.quadraticCurveTo(-.42, -.44, -.52, -.38); g.lineTo(-.46, -.14); }); const p = new Path2D(); p.moveTo(.94, -.02); p.quadraticCurveTo(.84, -.2, .7, -.26); p.bezierCurveTo(.4, -.44, -.2, -.38, -.72, -.05); p.lineTo(-.72, .05); p.bezierCurveTo(-.2, .42, .5, .44, .8, .12); p.quadraticCurveTo(.92, .08, .94, -.02); g.fillStyle = grad(g, "#A58A74", "#D9C5B2", .36); g.fill(p); g.save(); g.clip(p); g.fillStyle = "#F4EDE4"; g.beginPath(); g.ellipse(.84, -.08, .36, .34, 0, 0, TAU); g.fill(); g.restore(); g.stroke(p); curve(g, "#7A604E", .03, g => { for (const [x, y] of [[-.1, -.1], [.1, .05], [-.35, .02], [.2, -.2]]) { g.moveTo(x - .08, y); g.lineTo(x + .08, y - .06); } }); shape(g, "#8A6F5C", g => { g.moveTo(.24, .18); g.quadraticCurveTo(.08, .3, .04, .5); g.quadraticCurveTo(.24, .46, .36, .24); g.closePath(); }); curve(g, ink, .04, g => { g.moveTo(.93, -.01); g.quadraticCurveTo(.8, .02, .68, -.02); }); eye(g, .56, -.1, .09); },
+    // 南象鼻海豹
+    g => { shape(g, "#7D6A5C", g => { g.moveTo(-.64, 0); g.lineTo(-.96, -.26); g.quadraticCurveTo(-.88, -.04, -.98, .06); g.quadraticCurveTo(-.88, .1, -.9, .28); g.closePath(); }); shape(g, grad(g, "#927C6C", "#BBA593", .36), g => { g.moveTo(.6, -.4); g.quadraticCurveTo(.8, -.38, .9, -.2); g.quadraticCurveTo(1.02, .06, .86, .14); g.quadraticCurveTo(.76, .14, .74, .04); g.quadraticCurveTo(.66, .16, .5, .2); g.bezierCurveTo(.3, .46, -.3, .44, -.7, .06); g.lineTo(-.7, -.06); g.bezierCurveTo(-.3, -.36, .2, -.36, .6, -.4); }); curve(g, "#6B584B", .04, g => { g.moveTo(.8, -.22); g.quadraticCurveTo(.88, -.18, .92, -.1); g.moveTo(.78, -.1); g.quadraticCurveTo(.86, -.06, .91, .0); }); curve(g, ink, .04, g => { g.moveTo(.74, .04); g.quadraticCurveTo(.64, .08, .56, .04); }); shape(g, "#7D6A5C", g => { g.moveTo(.26, .16); g.quadraticCurveTo(-.0, .26, -.04, .56); g.quadraticCurveTo(.26, .5, .4, .24); g.closePath(); }); eye(g, .6, -.16, .08); },
+    // 皇帝企鵝（游泳的樣子）
+    g => { shape(g, "#4B4A55", g => { g.moveTo(-.66, .0); g.lineTo(-.96, -.08); g.lineTo(-.94, .1); g.lineTo(-.64, .14); g.closePath(); }); limb(g, "#5A5560", .09, g => { g.moveTo(-.56, .18); g.lineTo(-.8, .3); }); const p = new Path2D(); p.moveTo(.74, -.1); p.quadraticCurveTo(.66, -.32, .42, -.28); p.bezierCurveTo(.1, -.42, -.4, -.34, -.74, .02); p.quadraticCurveTo(-.4, .4, .1, .34); p.quadraticCurveTo(.4, .3, .5, .12); p.quadraticCurveTo(.7, .1, .74, -.1); g.fillStyle = "#3E4658"; g.fill(p); g.save(); g.clip(p); g.fillStyle = "#FFFDF4"; g.beginPath(); g.ellipse(-.1, .26, .62, .26, -.06, 0, TAU); g.fill(); g.fillStyle = "#F9C23C"; g.beginPath(); g.ellipse(.4, .04, .13, .12, 0, 0, TAU); g.fill(); g.restore(); g.stroke(p); shape(g, "#F28C5A", g => { g.moveTo(.72, -.16); g.quadraticCurveTo(.88, -.14, .98, -.02); g.quadraticCurveTo(.82, -.02, .72, .0); g.closePath(); }); shape(g, "#56607A", g => { g.moveTo(.24, -.06); g.quadraticCurveTo(-.06, -.02, -.3, .5); g.quadraticCurveTo(-.3, .6, -.18, .56); g.quadraticCurveTo(.16, .36, .32, .06); g.closePath(); }); eye(g, .58, -.14, .09); },
+    // 革龜
+    g => { shape(g, "#4A5668", g => { g.moveTo(-.5, .1); g.quadraticCurveTo(-.84, .1, -.9, .36); g.quadraticCurveTo(-.62, .42, -.4, .24); g.closePath(); }); shape(g, "#4A5668", g => { g.moveTo(.3, -.14); g.quadraticCurveTo(.1, -.6, -.3, -.78); g.quadraticCurveTo(-.24, -.4, .0, -.1); g.closePath(); }); shape(g, "#5B6A80", g => { g.moveTo(.4, -.14); g.quadraticCurveTo(.66, -.34, .86, -.16); g.quadraticCurveTo(.98, -.02, .88, .08); g.quadraticCurveTo(.66, .2, .4, .16); g.closePath(); }); const p = new Path2D(); p.moveTo(.54, .0); p.quadraticCurveTo(.34, -.44, -.14, -.38); p.quadraticCurveTo(-.56, -.28, -.98, .1); p.quadraticCurveTo(-.5, .32, .0, .3); p.quadraticCurveTo(.42, .28, .54, .0); g.fillStyle = grad(g, "#3F4C60", "#75869C", .4); g.fill(p); g.save(); g.clip(p); curve(g, "#A9B8C9", .035, g => { for (const y of [-.5, -.24, .02, .28]) { g.moveTo(.52, y * .2); g.quadraticCurveTo(-.1, y * 1.5, -.96, .1); } }); dot(g, "#DDE6EE", [[.2, -.18], [-.1, -.24], [-.3, -.08], [.05, .02], [.26, .08], [-.5, .06], [-.15, .16]], .025); g.restore(); g.stroke(p); dot(g, "#DDE6EE", [[.52, .06], [.6, -.16], [.66, .1]], .025); shape(g, "#4A5668", g => { g.moveTo(.4, .12); g.quadraticCurveTo(.3, .6, -.16, .86); g.quadraticCurveTo(-.14, .4, .14, .16); g.closePath(); }); eye(g, .74, -.08, .09); smile(g, .84, .0); },
+    // 威德爾海豹
+    g => { shape(g, "#6E7886", g => { g.moveTo(-.68, 0); g.lineTo(-.96, -.24); g.quadraticCurveTo(-.88, -.02, -.98, .06); g.quadraticCurveTo(-.88, .1, -.9, .26); g.closePath(); }); const p = new Path2D(); p.moveTo(.9, -.06); p.quadraticCurveTo(.86, -.3, .62, -.3); p.quadraticCurveTo(.5, -.28, .4, -.28); p.bezierCurveTo(-.1, -.48, -.5, -.2, -.74, -.05); p.lineTo(-.74, .06); p.bezierCurveTo(-.4, .44, .2, .46, .5, .18); p.quadraticCurveTo(.88, .16, .9, -.06); g.fillStyle = grad(g, "#7C8796", "#DDE3E9", .4); g.fill(p); g.save(); g.clip(p); dot(g, "#F4F7FA", [[-.4, -.08], [-.2, .06], [0, -.18], [.1, .1], [-.1, .22], [-.5, .08], [.24, -.08]], .05); dot(g, "#566170", [[-.3, -.14], [-.1, -.06], [.14, -.12], [-.28, .18], [.06, .26]], .045); g.restore(); g.stroke(p); shape(g, "#6E7886", g => { g.moveTo(.3, .14); g.quadraticCurveTo(.06, .24, .0, .52); g.quadraticCurveTo(.28, .46, .42, .2); g.closePath(); }); oval(g, ink, .88, -.1, .045, .035, 0, 0); eye(g, .66, -.12, .085, "#fff"); smile(g, .78, .0); curve(g, ink, .02, g => { for (const y of [.0, .05]) { g.moveTo(.82, y - .03); g.lineTo(.99, y); } }); },
+    // 一角鯨
+    g => { limb(g, "#FBF3DC", .05, g => { g.moveTo(.5, -.06); g.lineTo(.98, -.3); }); curve(g, "#C9B88C", .025, g => { for (let i = 0; i < 5; i++) { const x = .62 + i * .075, y = -.12 - i * .0375; g.moveTo(x - .01, y - .025); g.lineTo(x + .02, y + .025); } }); fluke(g, "#7F8B99"); const p = new Path2D(); p.moveTo(.62, .0); p.bezierCurveTo(.64, -.3, .4, -.34, .2, -.32); p.bezierCurveTo(-.2, -.34, -.5, -.18, -.72, -.05); p.lineTo(-.72, .05); p.bezierCurveTo(-.3, .38, .2, .4, .5, .2); p.quadraticCurveTo(.62, .14, .62, .0); g.fillStyle = grad(g, "#8D99A7", "#F4F6F8", .32); g.fill(p); g.save(); g.clip(p); dot(g, "#56616E", [[-.5, -.06], [-.34, -.14], [-.16, -.22], [.02, -.18], [.2, -.24], [-.24, -.02], [-.06, -.06], [.12, -.06], [-.4, .06], [-.1, .1], [.26, -.1]], .04); g.restore(); g.stroke(p); shape(g, "#7F8B99", g => { g.moveTo(.2, .16); g.quadraticCurveTo(.02, .26, -.02, .46); g.quadraticCurveTo(.2, .42, .32, .22); g.closePath(); }); eye(g, .42, -.06, .09); smile(g, .5, .05); },
+    // 短肢領航鯨
+    g => { fluke(g, "#3E4450"); shape(g, "#3E4450", g => { g.moveTo(.24, -.26); g.quadraticCurveTo(.1, -.6, -.22, -.56); g.quadraticCurveTo(-.1, -.4, -.16, -.24); g.closePath(); }); shape(g, grad(g, "#4A515E", "#6E7785", .36), g => { g.moveTo(.86, .1); g.quadraticCurveTo(.98, -.12, .84, -.28); g.quadraticCurveTo(.66, -.42, .42, -.32); g.bezierCurveTo(.0, -.34, -.4, -.2, -.72, -.05); g.lineTo(-.72, .05); g.bezierCurveTo(-.3, .32, .3, .4, .7, .2); g.quadraticCurveTo(.82, .18, .86, .1); }); oval(g, "#A9B1BC", .28, .24, .16, .045, -.08, 0); shape(g, "#3E4450", g => { g.moveTo(.34, .16); g.quadraticCurveTo(.1, .24, -.04, .56); g.quadraticCurveTo(.26, .46, .46, .22); g.closePath(); }); eye(g, .62, -.06, .09); curve(g, ink, .04, g => { g.moveTo(.86, .08); g.quadraticCurveTo(.76, .12, .64, .06); }); },
+    // 鯨鯊
+    g => { shape(g, "#4E6F8E", g => { g.moveTo(-.66, 0); g.lineTo(-.96, -.56); g.quadraticCurveTo(-.84, -.06, -.94, .34); g.closePath(); }); shape(g, "#4E6F8E", g => { g.moveTo(-.1, -.26); g.lineTo(-.34, -.56); g.lineTo(-.38, -.18); g.moveTo(.3, .18); g.lineTo(-.04, .56); g.lineTo(.02, .2); }); const p = new Path2D(); p.moveTo(.94, -.14); p.quadraticCurveTo(.7, -.34, .3, -.34); p.bezierCurveTo(-.1, -.34, -.5, -.16, -.74, -.05); p.lineTo(-.74, .05); p.bezierCurveTo(-.2, .34, .4, .36, .84, .2); p.quadraticCurveTo(.96, .06, .94, -.14); g.fillStyle = "#5E83A6"; g.fill(p); g.save(); g.clip(p); g.fillStyle = "#F2F5F7"; g.beginPath(); g.ellipse(.2, .36, .9, .24, 0, 0, TAU); g.fill(); const l = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) l.push([-.56 + i * .13, -.24 + j * .11 + (i % 2) * .04]); dot(g, "#E3EEF7", l, .026); curve(g, "#A9C4DC", .02, g => { for (let i = 0; i < 7; i++) { g.moveTo(-.42 + i * .13, -.32); g.lineTo(-.44 + i * .13, .1); } }); g.restore(); g.stroke(p); curve(g, ink, .03, g => { for (const x of [.42, .48, .54]) { g.moveTo(x, -.08); g.lineTo(x - .01, .1); } }); shape(g, "#6B4B55", g => { g.moveTo(.93, -.08); g.quadraticCurveTo(.76, -.02, .72, .06); g.quadraticCurveTo(.78, .16, .88, .15); g.quadraticCurveTo(.96, .04, .93, -.08); }); eye(g, .68, -.1, .09); }
   ];
 };
 // ===== 釣魚圖鑑的生物圖（自己畫的）。每隻畫在 -1～1 的範圍，頭朝右；順序和 fish.js 的 FISH 一樣 =====
@@ -4328,7 +4366,7 @@ ARCADE.fish = (() => {
     g.textAlign = "left"; g.fillText("4000 公尺", 8, h - foot - tip * .6);
     // 這支釣竿放得到的深度
     if (rod.reach < 1) { const y = Y(rod.reach); g.fillStyle = "#2F4B7C"; g.globalAlpha = .22; g.fillRect(0, y, w, h - foot - y); g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); }
-    for (const f of k.fish) if (f !== k.target || k.mode === "wait") Fish.art(g, f.k, X(f.x), clamp(Y(f.y), top + size * .4, h - foot - size * .4) + Math.sin(f.p * 2) * 3, size, f.dir, f.p);
+    for (const f of k.fish) if (f !== k.target || k.mode === "wait") { const z = size * (FISH[f.k].dive || 1); Fish.art(g, f.k, X(f.x), clamp(Y(f.y), top + z * .4, h - foot - z * .4) + Math.sin(f.p * 2) * 3, z, f.dir, f.p, false, f.busy ? 0 : f.tilt); }
     if (rod.reach < 1) text(g, "換釣竿才放得到這裡", w / 2, Y(rod.reach) + tip * .8, tip * .8, "#fff");
     // 船、釣竿、線、魚鉤
     const bx = w / 2 - me * 1.7, tx = w / 2, ty = top - me * 1.05 + (k.mode === "reel" ? k.tens * me * .5 : 0);
@@ -4364,7 +4402,7 @@ ARCADE.fish = (() => {
     text(g, d.name + "（" + T.name + "）", w / 2, y + bh * .57, f * 1.25);
     text(g, (d.what || "身長") + " " + size1(x.w) + "，在 " + x.deep + " 公尺深釣到", w / 2, y + bh * .68, Math.min(f, bw / 20));
     text(g, x.mul > 1 ? "大小 " + x.pt + " × " + T.name + " " + x.mul + " ＝ " + x.gain + " 分" : "大小 ＋" + x.gain + " 分", w / 2, y + bh * .79, f * 1.15);
-    text(g, [x.isNew ? "📖 新登錄圖鑑！" : "量好了，放回大海", x.coin ? "💰 ＋" + x.coin : ""].filter(Boolean).join("　"), w / 2, y + bh * .91, f);
+    text(g, [x.isNew ? "📖 新登錄圖鑑！" : d.dive ? "📷 拍好照，讓牠游走" : "量好了，放回大海", x.coin ? "💰 ＋" + x.coin : ""].filter(Boolean).join("　"), w / 2, y + bh * .91, f);
     g.restore();
   }
   function hud(s) {
@@ -4380,7 +4418,7 @@ ARCADE.fish = (() => {
     const b = s.b, o = s.book = el($("vArcade"), "div", "fiBook"), bar = el(o, "div", "bar"); el(bar, "b", "big", "📖 圖鑑 " + Fish.count(b) + "/" + FISH.length); el(bar, "button", "main", "🎣 回去釣魚").onclick = () => shut(s);
     // 依深度分四頁；打開時先看最近釣到的那一頁
     const z = s.zone || 0, tabs = el(bar, "div", "fiTabs");
-    Fish.ZONE.forEach((t, i) => { const d = el(tabs, "button", i === z ? "on" : ""); el(el(d, "b", "", t), "i", "", " m"); el(d, "span", "", Fish.count(b, i) + "/" + FISH.filter(f => f.zone === i).length); d.onclick = () => { s.zone = i; book(s); }; });
+    Fish.ZONE.forEach((t, i) => { const d = el(tabs, "button", i === z ? "on" : ""); el(el(d, "b", "", t), "i", "", i < 4 ? " m" : ""); el(d, "span", "", Fish.count(b, i) + "/" + FISH.filter(f => f.zone === i).length); d.onclick = () => { s.zone = i; book(s); }; });
     const grid = el(o, "div", "grow fiGrid z" + z);
     FISH.map((f, i) => [f, i]).filter(x => x[0].zone === z).sort((x, y) => x[0].mid - y[0].mid).forEach(([f, i]) => {
       const n = b["f" + i] || 0, T = TIER[f.t], d = el(grid, "button", n ? "" : "no"); d.style.background = n ? T.color : ""; const c = el(d, "canvas"); c.dataset.k = i; c.dataset.n = n;
@@ -4393,9 +4431,9 @@ ARCADE.fish = (() => {
     const f = FISH[i], T = TIER[f.t], n = s.b["f" + i] || 0, o = el(s.book, "div", "fiMore"), d = el(o, "div", "card"); d.style.background = n ? T.color : "#EFE7DA"; s.more = o;
     const c = el(d, "canvas"); c.dataset.k = i; c.dataset.n = n; el(d, "b", "big", n ? f.name : "？？？");
     el(d, "div", "", T.name + (T.mul > 1 ? "，分數 ×" + T.mul : "") + (n ? "，釣到 " + n + " 隻" : "，還沒釣到"));
-    el(d, "div", "", "🌊 真實深度：" + (f.real ? f.real + " 公尺" : "靠近海面")); 
+    el(d, "div", "", (f.dive ? "🌊 會潛水，真實深度：" : "🌊 真實深度：") + (f.real ? f.real + " 公尺" : "靠近海面")); 
     if (n) { el(d, "div", "", "📏 " + (f.what || "身長") + "：我最大 " + size1(s.b["w" + i]) + "，最大紀錄約 " + size1(f.max)); el(d, "div", "", f.fact); }
-    else el(d, "div", "", f.hi <= .5 ? "一開始的竹釣竿就找得到。" : f.lo < .5 ? "竹釣竿有機會，換釣竿更容易。" : f.lo < .75 ? "要換玻璃釣竿以上才找得到。" : "要換碳纖釣竿以上才找得到。");
+    else el(d, "div", "", f.dive ? "牠會上上下下潛水，每種釣竿都有機會。" : f.hi <= .5 ? "一開始的竹釣竿就找得到。" : f.lo < .5 ? "竹釣竿有機會，換釣竿更容易。" : f.lo < .75 ? "要換玻璃釣竿以上才找得到。" : "要換碳纖釣竿以上才找得到。");
     el(d, "button", "main", "回圖鑑").onclick = o.onclick = e => { if (e.target === o || e.target.tagName === "BUTTON") { o.remove(); s.more = null; } };
     pics(s);
   }
