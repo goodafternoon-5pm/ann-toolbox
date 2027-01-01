@@ -177,14 +177,18 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 .fishC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 #arcHost .fishC{cursor:default}
 .fiBook{position:fixed;inset:0;z-index:4;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:10px}
-.fiGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:1400px;margin:0 auto}
-.fiGrid>div{border:3px solid var(--ink);border-radius:16px;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;overflow:hidden;padding:4px;line-height:1.2;text-align:center}
+.fiGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr));gap:8px;width:100%;max-width:1400px;margin:0 auto}
+.fiGrid>button{border-radius:16px;display:flex;flex-direction:column;align-items:center;min-height:0;min-width:0;overflow:hidden;padding:3px;line-height:1.2;box-shadow:0 3px 0 var(--ink)}
 .fiGrid .no{background:#EFE7DA;border-style:dashed}
 .fiGrid canvas{flex:1;min-height:0;width:100%}
-.fiGrid b{font-size:clamp(15px,2.6vmin,24px)}.fiGrid span,.fiGrid div div{font-size:clamp(12px,2vmin,18px)}.fiGrid span{white-space:nowrap}
-@media (min-aspect-ratio:3/2){.fiGrid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}}
-@media (max-height:480px){#vArcade:has(.fiSea){display:grid;grid-template:auto 1fr/1fr auto}.fiTop{grid-column:1/3}.fiFoot{flex-direction:column;align-items:stretch}.fiFoot button{font-size:17px;padding:6px 12px}.fiBook{padding:6px;gap:6px}.fiBook .big{font-size:22px}}
+.fiGrid b{font-size:clamp(14px,2.4vmin,24px);white-space:nowrap}.fiGrid span{font-size:clamp(12px,1.9vmin,18px);white-space:nowrap}
+.fiMore{position:absolute;inset:0;z-index:1;background:#5A423480;display:flex;align-items:center;justify-content:center;padding:10px}
+.fiMore .card{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.fiMore canvas{width:100%;height:min(34vh,240px);flex:0 1 auto;min-height:60px}
+@media (min-aspect-ratio:1/1){.fiGrid{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr))}}
+@media (min-aspect-ratio:3/2){.fiGrid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}}
+@media (max-width:480px){.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}.fiMore{font-size:18px}}
+@media (max-height:480px){#vArcade:has(.fiSea){display:grid;grid-template:auto 1fr/1fr auto}.fiTop{grid-column:1/3}.fiFoot{flex-direction:column;align-items:stretch}.fiFoot button{font-size:17px;padding:6px 12px}.fiBook{padding:6px;gap:6px}.fiBook .big{font-size:22px}.fiMore{font-size:16px}.fiMore .card{width:640px;gap:3px}.fiMore canvas{height:110px}}
 
 /* 打地鼠 */
 #vArcade:has(.mole){gap:8px;max-width:none}
@@ -3767,45 +3771,61 @@ else (() => {
 })();
 </script>
 <script>// ===== 釣魚圖鑑（登記在 arcade.js 的共用介面）。要調整難度，改 RULE、TIER、ROD、FISH 的數字就好 =====
-// 遊戲在學生自己的裝置上跑，網路只傳總重量、圖鑑和最近釣到的魚，網路慢也不影響操作。
-if (typeof Modes !== "undefined") Modes.LIST.fish = { icon: "🎣", name: "釣魚圖鑑", rule: "放線釣魚、收集圖鑑，稀有的魚重量會加倍。魚餌用完就答題，總重量最重的人獲勝。", unit: " 公斤" };
+// 遊戲在學生自己的裝置上跑，網路只傳分數、圖鑑和最近釣到的魚，網路慢也不影響操作。
+if (typeof Modes !== "undefined") Modes.LIST.fish = { icon: "🎣", name: "釣魚圖鑑", rule: "放線釣魚、收集真實的海洋生物，越稀有分數加倍越多。魚餌用完就答題，分數最高的人獲勝。", unit: " 分" };
 const Fish = (() => {
   const RULE = {
-    bait: 4, wrong: 2,      // 答對補滿幾個魚餌；答錯補幾個
+    bait: 2,                // 答對給幾個魚餌；答錯不給，直接再出一題
     sink: 0.38,             // 放線速度（每秒放多深，整片海是 1）
     swim: 0.4,              // 魚游向魚鉤的速度
     many: 14,               // 海裡同時有幾條魚
     loose: 0.9,             // 放開時，線放鬆的速度
     tug: 0.7,               // 魚用力時還按著，線多快會斷（越小越簡單）
-    first: 5,               // 第一次釣到某種魚，多給幾個金幣
+    first: 2,               // 第一次釣到某種生物，多給幾個金幣
+    quiz: 10,               // 進一次釣具店最多答幾題（答對一題是雙倍金幣，20 個）
     show: 1800, showNew: 2600 // 釣到後的畫面停多久（毫秒）
   };
-  // 稀有度：mul 重量加成倍數；often 出現機率；coin 釣到給的金幣；bite 咬鉤後有幾秒可以拉
+  // 稀有度（遊戲設定，不是保育等級）：mul 分數加倍；often 出現機率；coin 釣到給的金幣，要比答一題（10）少；bite 咬鉤後有幾秒可以拉
   const TIER = [
     { name: "普通", mul: 1, often: 58, coin: 0, bite: 1.5, len: 1, color: "#fff" },
-    { name: "少見", mul: 2, often: 28, coin: 2, bite: 1.3, len: 1.15, color: "#CDEFD9" },
-    { name: "稀有", mul: 3, often: 11, coin: 5, bite: 1.15, len: 1.35, color: "#C9DDF7" },
-    { name: "傳說", mul: 4, often: 3, coin: 10, bite: 1, len: 1.6, color: "#FBE49A" }
+    { name: "少見", mul: 2, often: 28, coin: 1, bite: 1.3, len: 1.15, color: "#CDEFD9" },
+    { name: "稀有", mul: 3, often: 11, coin: 2, bite: 1.15, len: 1.35, color: "#C9DDF7" },
+    { name: "傳說", mul: 4, often: 3, coin: 3, bite: 1, len: 1.6, color: "#FBE49A" }
   ];
-  // t 稀有度；lo～hi 住在多深（0 水面、1 海底）；w 重量範圍（公斤）
+  // 海有多深：畫面的高度（0～1）對應真實的公尺。淺海的生物多，所以淺的地方畫得比較寬
+  const SEA = [[0, 0], [50, .25], [200, .5], [1000, .75], [4000, 1]];
+  const conv = (v, a, b) => { let i = 1; while (i < SEA.length - 1 && v > SEA[i][a]) i++; const p = SEA[i - 1], q = SEA[i]; return p[b] + (Math.max(0, Math.min(1, (v - p[a]) / (q[a] - p[a])))) * (q[b] - p[b]); };
+  const yOf = m => conv(m, 0, 1), mOf = y => conv(y, 1, 0);
+  // 真實的海洋生物，由淺到深。t 稀有度；m 遊戲裡出現的深度（常見的範圍，最深到 4000）；real 圖鑑上寫的深度（公尺）
+  // len 釣到時的大小（公分）；max 最大紀錄；what 量哪裡；up 畫的時候保持直立
+  // 資料來源：FishBase、SeaLifeBase、MBARI、英國自然史博物館、Animal Diversity Web、MarLIN、維基百科（2027-01-01 查）
   const FISH = [
-    { name: "飯糰魚", t: 0, lo: .06, hi: .35, w: [1, 2] },
-    { name: "吐司魚", t: 0, lo: .06, hi: .42, w: [1, 2.4] },
-    { name: "橘子魚", t: 0, lo: .12, hi: .5, w: [1.2, 2.4] },
-    { name: "泡泡魚", t: 0, lo: .25, hi: .8, w: [1, 2.8] },
-    { name: "西瓜魚", t: 0, lo: .35, hi: .9, w: [1.8, 3] },
-    { name: "襪子魚", t: 0, lo: .5, hi: 1, w: [1.4, 3] },
-    { name: "條碼魚", t: 1, lo: .15, hi: .5, w: [1.5, 2.6] },
-    { name: "草莓魚", t: 1, lo: .3, hi: .6, w: [1.6, 2.8] },
-    { name: "布丁魚", t: 1, lo: .4, hi: .75, w: [1.8, 3] },
-    { name: "仙人掌魚", t: 1, lo: .5, hi: .9, w: [2, 3.2] },
-    { name: "燈泡魚", t: 1, lo: .6, hi: 1, w: [2, 3.4] },
-    { name: "彩虹糖魚", t: 2, lo: .4, hi: .7, w: [2.5, 3.6] },
-    { name: "月餅魚", t: 2, lo: .65, hi: .95, w: [2.8, 4] },
-    { name: "幽靈魚", t: 2, lo: .75, hi: 1, w: [3, 4.2] },
-    { name: "皇冠魚", t: 3, lo: .7, hi: .95, w: [4, 5.4] },
-    { name: "銀河魚", t: 3, lo: .85, hi: 1, w: [4.6, 6] }
+    { name: "飛魚", t: 0, m: [0, 10], real: "0～10", len: [20, 38], max: 40, fact: "會張開大大的胸鰭，在海面上滑翔。" },
+    { name: "小丑魚", t: 0, m: [1, 15], real: "1～15", len: [5, 11], max: 11, fact: "住在海葵裡，爸爸會照顧魚卵。" },
+    { name: "海月水母", t: 0, m: [1, 40], real: "", len: [10, 35], max: 40, what: "傘寬", up: 1, fact: "常在靠近海面的地方漂，主要吃浮游生物。" },
+    { name: "花腹鯖", t: 0, m: [87, 200], real: "87～200", len: [20, 48], max: 50, fact: "就是常吃的鯖魚，肚子有很多小斑點。" },
+    { name: "軟絲", t: 0, m: [0, 100], real: "0～100", len: [12, 38], max: 40, what: "身體長", fact: "身體兩側的鰭又寬又長，會變換顏色。" },
+    { name: "刺河豚", t: 1, m: [2, 35], real: "2～200", len: [12, 45], max: 50, fact: "遇到危險會把身體脹大，刺就豎起來。" },
+    { name: "翻車魚", t: 2, m: [30, 70], real: "30～1515", len: [100, 330], max: 333, fact: "可以重達 1 公噸以上，會吃水母。" },
+    { name: "章魚", t: 1, m: [5, 100], real: "0～347", len: [40, 150], max: 180, up: 1, fact: "有 8 隻腳和 3 個心臟。" },
+    { name: "嘉鱲魚", t: 0, m: [10, 200], real: "10～200", len: [20, 90], max: 100, fact: "又叫真鯛，吃貝類、蝦蟹和小魚。" },
+    { name: "白帶魚", t: 0, m: [100, 350], real: "0～589", len: [60, 200], max: 234, fact: "大魚白天到海面附近找食物，晚上回到海底。" },
+    { name: "皇帶魚", t: 3, m: [100, 900], real: "20～1000", len: [200, 780], max: 800, fact: "世界上最長的硬骨魚，休息時會直立在水中。" },
+    { name: "腔棘魚", t: 3, m: [150, 700], real: "150～700", len: [100, 195], max: 200, fact: "白天躲在海底的洞穴，晚上才出來找食物。" },
+    { name: "斧頭魚", t: 0, m: [100, 600], real: "100～2056", len: [3, 8], max: 8.3, fact: "白天在較深的地方，晚上往上游。" },
+    { name: "鸚鵡螺", t: 1, m: [150, 750], real: "最深 750", len: [12, 22], max: 22, what: "殼寬", up: 1, fact: "白天在三、四百公尺深休息，晚上往上找食物。" },
+    { name: "甘氏巨螯蟹", t: 1, m: [50, 600], real: "50～600", len: [150, 370], max: 370, what: "腳張開", up: 1, fact: "腳張開可以到 3.7 公尺，是腳最長的螃蟹。" },
+    { name: "頭盔水母", t: 1, m: [300, 950], real: "0～1000", len: [10, 35], max: 35, what: "傘寬", up: 1, fact: "會發光，可是很怕光，出太陽就躲到更深的地方。" },
+    { name: "吸血鬼烏賊", t: 2, m: [600, 1100], real: "600～1100", len: [12, 30], max: 30, fact: "名字很可怕，其實吃海裡飄下來的碎屑。" },
+    { name: "水滴魚", t: 2, m: [600, 1200], real: "600～1200", len: [15, 30], max: 30, fact: "在深海看起來像一般的魚，撈上來才變得軟趴趴。" },
+    { name: "大王具足蟲", t: 1, m: [400, 2140], real: "310～2140", len: [19, 36], max: 50, fact: "和花盆底下的鼠婦是親戚，但是大很多。" },
+    { name: "黑角鮟鱇", t: 2, m: [500, 1500], real: "100～4500", len: [8, 18], max: 18, fact: "雌魚頭上有會發光的釣竿，雄魚只有 3 公分。" },
+    { name: "寬咽魚", t: 2, m: [1000, 1800], real: "500～7625", len: [40, 100], max: 100, fact: "嘴巴可以張得非常大，像一個大袋子。" },
+    { name: "三腳架魚", t: 1, m: [900, 4000], real: "878～4720", len: [20, 43], max: 43.4, fact: "用三根長長的鰭站在海底，像三腳架。" },
+    { name: "小飛象章魚", t: 3, m: [1200, 4000], real: "1000～7000", len: [20, 40], max: 180, up: 1, fact: "拍動像耳朵的鰭來游泳。" },
+    { name: "海豬", t: 0, m: [1000, 4000], real: "1000～6000", len: [6, 17], max: 17, up: 1, fact: "不是豬，是一種海參，吃海底的碎屑。" }
   ];
+  for (const f of FISH) { f.lo = Math.max(.05, yOf(f.m[0])); f.hi = Math.max(.1, yOf(f.m[1])); }
   // 釣竿：reach 最深放到哪；str 線多耐拉；reel 收線速度
   const ROD = [
     { name: "竹釣竿", reach: .5, str: 1, reel: .34, color: "#C79A5B" },
@@ -3821,9 +3841,9 @@ const Fish = (() => {
   const shop = b => {
     const rod = (k, cost, text) => ({ icon: "🎣", name: ROD[k].name, cost, text, get max() { return rodOf(b) > k ? 0 : 1; } });
     return {
-      rod1: rod(1, 30, "放得更深，線更耐拉"), rod2: rod(2, 70, "可以放到海底"), rod3: rod(3, 120, "最不會斷線，收線最快"),
-      shr: { icon: "🦐", name: "蝦餌", cost: 15, max: 6, add: 2, text: "2 個，只引來少見以上的魚" },
-      star: { icon: "🌟", name: "星星餌", cost: 30, max: 4, text: "1 個，一定引來稀有的魚" },
+      rod1: rod(1, 30, "可以放到 1000 公尺"), rod2: rod(2, 70, "可以放到 4000 公尺"), rod3: rod(3, 120, "最不會斷線，收線最快"),
+      shr: { icon: "🦐", name: "蝦餌", cost: 15, max: 6, add: 2, text: "2 個，只引來少見以上的生物" },
+      star: { icon: "🌟", name: "星星餌", cost: 30, max: 4, text: "1 個，一定引來稀有的生物" },
       box: { icon: "🧰", name: "大餌盒", cost: 30, max: 2, text: "每次多補 1 個魚餌" }
     };
   };
@@ -3849,18 +3869,20 @@ const Fish = (() => {
     const lose = why => { use(); on("lose", why); home(); };
     // 魚鉤停好後，挑一條最近的魚；附近沒有就游進來一條，一定等得到
     function lure() {
-      const min = kind().min, near = f => Math.hypot((f.x - .5) * s.asp, (f.y - s.y) * 2.5);
-      const l = s.fish.filter(f => FISH[f.k].t >= min && Math.abs(f.y - s.y) < .12 && f.x > 0 && f.x < 1).sort((a, c) => near(a) - near(c));
+      const lives = (i, y) => FISH[i].lo <= y + .01 && FISH[i].hi >= y - .01, min = kind().min, near = f => Math.hypot((f.x - .5) * s.asp, (f.y - s.y) * 2.5);
+      const l = s.fish.filter(f => FISH[f.k].t >= min && Math.abs(f.y - s.y) < .12 && lives(f.k, s.y) && f.x > 0 && f.x < 1).sort((a, c) => near(a) - near(c));
       if (l[0]) return l[0];
-      const ok = FISH.map((_, i) => i).filter(i => FISH[i].t >= min), here = ok.filter(i => FISH[i].lo <= s.y + .05 && FISH[i].hi >= s.y - .05);
-      return spawn(here.length ? weigh(here) : ok.sort((a, c) => Math.abs(FISH[a].lo - s.y) - Math.abs(FISH[c].lo - s.y))[0], clamp(s.y, .05, 1));
+      // 這個深度沒有合適的生物，就讓魚鉤漂到最近的、真的有的深度
+      const ok = FISH.map((_, i) => i).filter(i => FISH[i].t >= min && FISH[i].lo <= ROD[rodOf(b)].reach), here = ok.filter(i => lives(i, s.y));
+      const gap = i => Math.abs(clamp(s.y, FISH[i].lo, FISH[i].hi) - s.y), k = here.length ? weigh(here) : ok.sort((a, c) => gap(a) - gap(c))[0];
+      s.want = clamp(s.y, FISH[k].lo, FISH[k].hi); return spawn(k, s.want);
     }
     s.press = () => {
       s.hold = true;
       if (s.mode === "idle") { if (kind().key !== "n" || b.n > 0) go("sink"); }
       else if (s.mode === "sink") { if (s.y > .05) go("wait"); }
       else if (s.mode === "wait") { const f = s.target; if (f && f.nib) { f.nib = 0; f.x = .5 + (f.x < .5 ? -1 : 1) * .3 / s.asp; on("early"); } } // 太早拉，魚嚇跑一下又回來
-      else if (s.mode === "bite") { const f = s.target, d = FISH[f.k]; s.w = r1(d.w[0] + rnd() * (d.w[1] - d.w[0])); s.pull = s.w / 6; s.tens = .15; s.burst = false; s.next = .7 + rnd() * .8; s.top = s.y; go("reel"); on("hook"); }
+      else if (s.mode === "bite") { const f = s.target, d = FISH[f.k]; s.big = 1 + rnd() * 2; s.pull = [.3, .45, .6, .8][d.t] * (.8 + s.big * .1); s.tens = .15; s.burst = false; s.next = .7 + rnd() * .8; s.top = s.y; go("reel"); on("hook"); }
       else if (s.mode === "show" && s.t > .7) home();
     };
     s.release = () => { s.hold = false; };
@@ -3872,7 +3894,8 @@ const Fish = (() => {
       const rod = ROD[rodOf(b)], f = s.target;
       if (s.mode === "sink") { s.y = Math.min(rod.reach, s.y + RULE.sink * dt); if (s.y >= rod.reach) go("wait"); }
       else if (s.mode === "wait") {
-        if (!f) { if (s.t > .35) { s.target = lure(); s.target.busy = 1; s.target.nib = 0; } return; }
+        if (!f) { if (s.t > .35) { s.want = s.y; s.target = lure(); s.target.busy = 1; s.target.nib = 0; } return; }
+        s.y += clamp(s.want - s.y, -RULE.sink * dt, RULE.sink * dt);
         const dx = (.5 - f.x) * s.asp, dy = s.y - f.y, d = Math.hypot(dx, dy); f.dir = dx >= 0 ? 1 : -1; f.p += dt * 2;
         if (!f.nib && d > .035) { const k = Math.min(1, Math.max(RULE.swim, d / 1.6) * dt / d); f.x += dx * k / s.asp; f.y += dy * k; }
         else { f.nib = (f.nib || (.4 + rnd() * .8)) - dt; if (f.nib <= 0) go("bite"); }
@@ -3885,10 +3908,10 @@ const Fish = (() => {
         f.x = .5; f.y = s.y; f.p += dt * (s.burst ? 5 : 2);
         if (s.tens >= 1) return lose("snap");
         if (s.y <= .01) {
-          const k = f.k, d = FISH[k], isNew = !b["f" + k], gain = r1(s.w * TIER[d.t].mul);
-          b["f" + k] = (b["f" + k] || 0) + 1; b["w" + k] = Math.max(b["w" + k] || 0, s.w);
+          const k = f.k, d = FISH[k], isNew = !b["f" + k], pt = r1(s.big), gain = r1(pt * TIER[d.t].mul), cm = r1(d.len[0] + (d.len[1] - d.len[0]) * (s.big - 1) / 2), w = cm < 20 ? cm : Math.round(cm);
+          b["f" + k] = (b["f" + k] || 0) + 1; b["w" + k] = Math.max(b["w" + k] || 0, w);
           s.fish = s.fish.filter(o => o !== f); s.target = null; use();
-          s.got = { k, w: s.w, mul: TIER[d.t].mul, gain, isNew }; go("show"); on("catch", s.got);
+          s.got = { k, w, pt, deep: Math.round(clamp(mOf(s.top), d.m[0], d.m[1])), raw: mOf(s.top), mul: TIER[d.t].mul, gain, isNew }; go("show"); on("catch", s.got);
         }
       } else if (s.mode === "show" && s.t > (s.got.isNew ? RULE.showNew : RULE.show) / 1000) home();
     };
@@ -3896,66 +3919,96 @@ const Fish = (() => {
   }
   const count = b => FISH.reduce((n, _, i) => n + (b["f" + i] ? 1 : 0), 0);
 
-  // ===== 畫魚 =====
-  const ink = "#5A4234", TAU = Math.PI * 2;
-  const P = f => { const p = new Path2D(); f(p); return p; };
-  let shapes = null;
-  // 每條魚畫在 -1～1 的範圍裡，頭朝右
-  const shape = () => shapes ||= {
-    oval: P(p => p.ellipse(0, 0, .72, .48, 0, 0, TAU)), round: P(p => p.arc(0, 0, .6, 0, TAU)),
-    rice: P(p => { p.moveTo(-.55, .48); p.quadraticCurveTo(-.75, .45, -.6, .2); p.lineTo(-.15, -.55); p.quadraticCurveTo(0, -.72, .17, -.55); p.lineTo(.62, .2); p.quadraticCurveTo(.76, .45, .56, .48); p.closePath(); }),
-    toast: P(p => { p.moveTo(-.52, .5); p.lineTo(-.52, -.1); p.bezierCurveTo(-.82, -.3, -.6, -.62, -.3, -.56); p.lineTo(.3, -.56); p.bezierCurveTo(.62, -.62, .82, -.3, .54, -.1); p.lineTo(.54, .5); p.closePath(); }),
-    sock: P(p => p.roundRect(-.75, -.34, 1.5, .68, .34)), box: P(p => p.roundRect(-.68, -.42, 1.36, .84, .2)),
-    drop: P(p => { p.moveTo(.75, .02); p.bezierCurveTo(.6, -.72, -.4, -.66, -.7, 0); p.bezierCurveTo(-.4, .66, .6, .72, .75, .02); }),
-    pud: P(p => { p.moveTo(-.4, -.48); p.lineTo(.4, -.48); p.quadraticCurveTo(.5, -.48, .54, -.36); p.lineTo(.68, .4); p.quadraticCurveTo(.68, .5, .58, .5); p.lineTo(-.58, .5); p.quadraticCurveTo(-.7, .5, -.68, .4); p.lineTo(-.54, -.36); p.quadraticCurveTo(-.5, -.48, -.4, -.48); }),
-    ghost: P(p => { p.moveTo(-.72, .3); p.quadraticCurveTo(-.6, -.58, .15, -.55); p.quadraticCurveTo(.78, -.5, .74, .1); p.quadraticCurveTo(.7, .5, .45, .36); p.quadraticCurveTo(.25, .24, .1, .42); p.quadraticCurveTo(-.08, .58, -.25, .4); p.quadraticCurveTo(-.45, .24, -.72, .3); }),
-    cake: P(p => { for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, r = .58 + .05 * Math.cos(a * 10); p[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } p.closePath(); })
-  };
-  const bars = (g, cs, x0, w) => cs.forEach((c, i) => { g.fillStyle = c; g.fillRect(x0 + i * w, -1, w + .01, 2); });
-  const dots = (g, c, l, r) => { g.fillStyle = c; for (const [x, y] of l) { g.beginPath(); g.ellipse(x, y, r, r * 1.5, 0, 0, TAU); g.fill(); } };
-  const spark = (g, x, y, r) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? r * .35 : r; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); };
-  // [身體形狀, 底色, 尾巴顏色, 花紋]
-  const LOOK = [
-    ["rice", "#fff", "#fff", g => { g.fillStyle = "#3F4A45"; g.fillRect(-.34, .1, .5, .6); }],
-    ["toast", "#FFF0C9", "#D9964F", g => { g.strokeStyle = "#D9964F"; g.lineWidth = .2; g.stroke(shape().toast); }],
-    ["round", "#FFB24D", "#6FB56B", g => { g.strokeStyle = "#F08A24"; g.lineWidth = .05; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-.1, 0, .6, 2 + i * .7, 2.01 + i * .7); g.lineTo(-.1, 0); g.stroke(); } }],
-    ["round", "#BFEAF5", "#8FD3E8", g => { g.fillStyle = "#fff"; for (const [x, y, r] of [[-.25, -.28, .15], [-.35, .12, .08], [0, .32, .11]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } }],
-    ["oval", "#7CCB7A", "#F27A7A", g => { g.strokeStyle = "#2F7F4B"; g.lineWidth = .1; for (let x = -.55; x < .4; x += .24) { g.beginPath(); g.moveTo(x, -.6); g.quadraticCurveTo(x + .14, -.2, x, 0); g.quadraticCurveTo(x - .14, .2, x, .6); g.stroke(); } }],
-    ["sock", "#fff", "#F08CA8", g => bars(g, ["#F08CA8", "#fff", "#F08CA8", "#fff", "#F08CA8"], -.75, .2)],
-    ["box", "#fff", "#5A4234", g => { g.fillStyle = ink; [[-.5, .08], [-.36, .04], [-.27, .12], [-.1, .05], [0, .09], [.14, .04]].forEach(([x, w]) => g.fillRect(x, -.27, w, .54)); }],
-    ["drop", "#F2606B", "#6FB56B", g => dots(g, "#FFE08A", [[-.4, -.1], [-.25, .25], [-.15, -.3], [0, .02], [.1, .36], [.15, -.36], [-.45, .15]], .035)],
-    ["pud", "#FFE28A", "#FFE28A", g => { g.fillStyle = "#A9622E"; g.fillRect(-1, -.6, 2, .36); for (const x of [-.4, -.05, .3]) { g.beginPath(); g.arc(x, -.24, .11, 0, TAU); g.fill(); } }],
-    ["oval", "#5DB075", "#F08CA8", g => { g.strokeStyle = "#E9F7D8"; g.lineWidth = .045; for (let x = -.5; x < .35; x += .2) for (const y of [-.24, .05, .3]) { g.beginPath(); g.moveTo(x - .05, y - .05); g.lineTo(x + .05, y + .05); g.moveTo(x + .05, y - .05); g.lineTo(x - .05, y + .05); g.stroke(); } }],
-    ["round", "#FFF3A0", "#9AA7B5", g => { g.fillStyle = "#9AA7B5"; g.fillRect(-.7, -.6, .32, 1.2); g.strokeStyle = "#F2A93B"; g.lineWidth = .05; g.beginPath(); g.moveTo(-.38, -.1); g.lineTo(-.2, .12); g.lineTo(-.08, -.12); g.lineTo(.04, .12); g.lineTo(.14, -.08); g.stroke(); }],
-    ["oval", "#fff", "#C58BE0", g => bars(g, ["#F27A7A", "#FFB24D", "#FFE28A", "#8ED69A", "#7CC8F0", "#C58BE0", "#F7B6D2"], -.72, .206)],
-    ["cake", "#D98F45", "#B36A2A", g => { g.strokeStyle = "#8C4E1C"; g.lineWidth = .05; g.beginPath(); g.arc(0, 0, .42, 0, TAU); g.stroke(); g.fillStyle = "#8C4E1C"; for (let i = 0; i < 5; i++) { const a = i * TAU / 5; g.beginPath(); g.arc(-.08 + Math.cos(a) * .16, Math.sin(a) * .16, .09, 0, TAU); g.fill(); } }],
-    ["ghost", "#EDE8FF", "#D5CCFA", g => dots(g, "#F7B6D2", [[.25, .12]], .08)],
-    ["drop", "#FFD54A", "#F2A93B", g => { g.strokeStyle = "#E39A1F"; g.lineWidth = .05; for (let x = -.45; x < .2; x += .22) for (const y of [-.25, 0, .25]) { g.beginPath(); g.arc(x, y, .12, -1.3, 1.3); g.stroke(); } }],
-    ["drop", "#3B3F86", "#8C6BD1", (g, t) => { g.fillStyle = "#8C6BD1"; g.beginPath(); g.ellipse(-.1, .1, .6, .16, -.5, 0, TAU); g.fill(); g.fillStyle = "#FFF3A0"; [[-.4, -.15, .09], [-.1, -.35, .07], [.05, .3, .1], [-.3, .3, .06], [.2, -.1, .05]].forEach(([x, y, r], i) => spark(g, x, y, r * (1 + .3 * Math.sin(t * 4 + i * 2)))); }]
-  ];
-  // dark：還沒釣到，只畫影子
-  function draw(g, k, x, y, size, dir = 1, t = 0, dark = false, turn = 0) {
-    const [body, base, tail, deco] = LOOK[k], path = shape()[body], s = size * TIER[FISH[k].t].len / 2, wag = Math.sin(t * 7) * .18;
-    g.save(); g.translate(x, y); g.rotate(turn); g.scale(s * dir, s); g.lineJoin = g.lineCap = "round"; g.strokeStyle = ink; g.lineWidth = Math.min(.12, 3.2 / s);
-    const line = g.lineWidth, paint = (c, p) => { g.fillStyle = dark ? "#8A7260" : c; p ? g.fill(p) : g.fill(); if (!dark) { g.strokeStyle = ink; g.lineWidth = line; p ? g.stroke(p) : g.stroke(); } };
-    if (!dark && FISH[k].t > 1) { const r = g.createRadialGradient(0, 0, .3, 0, 0, 1.25); r.addColorStop(0, FISH[k].t > 2 ? "#FFF3A0" : "#fff"); r.addColorStop(1, "#ffffff00"); g.globalAlpha = .6; g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1.25, 0, TAU); g.fill(); g.globalAlpha = 1; }
-    g.beginPath(); g.moveTo(-.48, 0); g.lineTo(-1, -.36 + wag); g.quadraticCurveTo(-.84, wag, -1, .36 + wag); g.closePath(); paint(tail); // 尾巴
-    if (k === 9) { g.beginPath(); for (let i = 0; i < 7; i++) { const a = -2.7 + i * .36; g.moveTo(Math.cos(a) * .66, Math.sin(a) * .42); g.lineTo(Math.cos(a) * .84, Math.sin(a) * .62); } g.strokeStyle = dark ? "#8A7260" : ink; g.stroke(); }
-    if (k === 2 || k === 7) { g.beginPath(); g.ellipse(-.05, -.6, .24, .11, -.35, 0, TAU); paint("#6FB56B"); }
-    if (k === 10) { g.beginPath(); g.moveTo(.25, -.52); g.quadraticCurveTo(.5, -.95, .78, -.62); g.strokeStyle = dark ? "#8A7260" : ink; g.stroke(); g.beginPath(); g.arc(.8, -.56, .12, 0, TAU); paint("#FFE08A"); }
-    if (k === 14) { g.beginPath(); g.moveTo(-.28, -.42); g.lineTo(-.36, -.86); g.lineTo(-.12, -.66); g.lineTo(.05, -.95); g.lineTo(.2, -.66); g.lineTo(.44, -.86); g.lineTo(.36, -.42); g.closePath(); paint("#FFF3A0"); }
-    g.fillStyle = dark ? "#8A7260" : base; g.fill(path);
-    if (!dark) {
-      g.save(); g.clip(path); deco(g, t); g.restore(); g.strokeStyle = ink; g.lineWidth = line; g.stroke(path);
-      g.beginPath(); g.moveTo(-.12, .12); g.quadraticCurveTo(-.34, .2 - wag, -.3, .4 - wag); g.quadraticCurveTo(-.05, .4, .04, .2); g.closePath(); paint(tail); // 胸鰭
-      const ex = k === 0 ? .3 : .38, ey = k === 0 ? 0 : -.1; g.fillStyle = "#fff"; g.beginPath(); g.arc(ex, ey, .14, 0, TAU); g.fill(); g.lineWidth = line * .7; g.stroke();
-      g.fillStyle = ink; g.beginPath(); g.arc(ex + .03, ey, .075, 0, TAU); g.fill(); g.beginPath(); g.arc(ex + .08, ey + .2, .08, .3, 2.4); g.stroke();
-    }
-    g.restore();
-  }
-  return { RULE, TIER, FISH, ROD, BAIT, rodOf, full, shop, create, count, draw, clamp, r1, ink };
+  return { RULE, TIER, FISH, ROD, BAIT, SEA, rodOf, full, shop, create, count, yOf, mOf, clamp, r1, ink: "#5A4234" };
 })();
 if (typeof module !== "undefined") module.exports = Fish;
+// ===== 釣魚圖鑑的生物圖（自己畫的）。每隻畫在 -1～1 的範圍，頭朝右；順序和 fish.js 的 FISH 一樣 =====
+Fish.art = (() => {
+  const ink = Fish.ink, TAU = Math.PI * 2, cache = {};
+  const shape = (g, c, f, line = 1) => { g.beginPath(); f(g); if (c) { g.fillStyle = c; g.fill(); } if (line) g.stroke(); };
+  const oval = (g, c, x, y, a, b, r = 0, line = 1) => shape(g, c, g => g.ellipse(x, y, a, b, r, 0, TAU), line);
+  const grad = (g, a, b, h = .5) => { const q = g.createLinearGradient(0, -h, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
+  const eye = (g, x, y, r = .1, c = "#fff") => { oval(g, c, x, y, r, r); oval(g, ink, x + r * .2, y, r * .5, r * .5, 0, 0); };
+  const curve = (g, c, w, f) => { const a = g.strokeStyle, b = g.lineWidth; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f(g); g.stroke(); g.strokeStyle = a; g.lineWidth = b; };
+  // 有框的線（觸手、腳）
+  const limb = (g, c, w, f) => { curve(g, ink, w + .07, f); curve(g, c, w, f); };
+  const smile = (g, x, y) => curve(g, ink, .04, g => g.arc(x, y, .08, .3, 2.2));
+  // 一般的魚：h 身高，x0 尾柄，deco 花紋
+  function fish(g, { h, top, bot, fin, tail = .34, back, deco, ey = -.06, er = .09 }) {
+    shape(g, fin, g => { g.moveTo(-.55, 0); g.lineTo(-.98, -tail); g.quadraticCurveTo(-.8, 0, -.98, tail); g.closePath(); });
+    if (back) shape(g, fin, back);
+    const body = new Path2D(); body.moveTo(.9, .02); body.bezierCurveTo(.6, -h * 1.25, -.2, -h * 1.2, -.64, -.05); body.lineTo(-.64, .06); body.bezierCurveTo(-.2, h * 1.2, .6, h * 1.2, .9, .02); body.closePath();
+    g.fillStyle = grad(g, top, bot, h); g.fill(body); if (deco) { g.save(); g.clip(body); deco(g); g.restore(); } g.stroke(body);
+    eye(g, .56, ey, er); smile(g, .7, .1);
+  }
+  const ART = [
+    // 飛魚
+    g => { fish(g, { h: .24, top: "#3E7FC1", bot: "#E8F4FB", fin: "#8DB9DE", tail: .3, er: .1 }); shape(g, "#A9D3F0", g => { g.moveTo(.3, -.05); g.quadraticCurveTo(-.05, -.85, -.55, -.72); g.quadraticCurveTo(-.25, -.3, .05, .02); g.closePath(); }); curve(g, "#5D97C8", .03, g => { for (const x of [-.38, -.22, -.08]) { g.moveTo(.2, -.08); g.lineTo(x, -.6 - x * .1); } }); },
+    // 小丑魚
+    g => fish(g, { h: .44, top: "#FF8A2B", bot: "#FFA24A", fin: "#FF8A2B", tail: .3, back: g => { g.moveTo(.3, -.36); g.quadraticCurveTo(0, -.72, -.45, -.25); }, deco: g => { for (const [x, w] of [[.3, .15], [-.1, .2], [-.5, .12]]) { g.fillStyle = ink; g.fillRect(x - .03, -1, w + .06, 2); g.fillStyle = "#fff"; g.fillRect(x, -1, w, 2); } } }),
+    // 海月水母
+    g => { for (let i = 0; i < 9; i++) curve(g, "#fff", .035, g => { const x = -.6 + i * .15; g.moveTo(x, .1); g.quadraticCurveTo(x + .09, .45, x - .02, .8); }); for (const x of [-.2, .02, .22]) limb(g, "#EBD6F5", .08, g => { g.moveTo(x, .05); g.quadraticCurveTo(x - .12, .4, x + .05, .65); }); shape(g, "#DCEBFA", g => { g.moveTo(-.8, .12); g.bezierCurveTo(-.8, -.95, .8, -.95, .8, .12); g.quadraticCurveTo(0, .3, -.8, .12); }); for (const x of [-.36, -.12, .12, .36]) oval(g, "#F2B6DA", x, -.22, .1, .13); },
+    // 花腹鯖
+    g => fish(g, { h: .3, top: "#3A8C98", bot: "#F3F7F4", fin: "#7FB4B3", tail: .36, back: g => { g.moveTo(.3, -.2); g.lineTo(.12, -.5); g.lineTo(-.05, -.24); g.moveTo(-.2, -.2); g.lineTo(-.34, -.38); g.lineTo(-.4, -.14); }, deco: g => { curve(g, "#1F5560", .05, g => { for (let x = -.6; x < .5; x += .15) { g.moveTo(x, -.4); g.quadraticCurveTo(x + .1, -.16, x + .01, -.03); } }); g.fillStyle = "#8FA7A5"; for (let i = 0; i < 10; i++) { g.beginPath(); g.arc(-.5 + i * .1, .12 + (i % 2) * .07, .022, 0, TAU); g.fill(); } } }),
+    // 軟絲
+    g => { for (let i = 0; i < 6; i++) limb(g, "#F3C9C2", .06, g => { const y = -.17 + i * .068; g.moveTo(.45, y * .7); g.quadraticCurveTo(.75, y * 2, .96, y * 1.7 + .03); }); oval(g, "#F0B7B2", -.2, 0, .7, .44); oval(g, "#FBE3DC", -.2, 0, .66, .24); g.fillStyle = "#C9766F"; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(-.72 + (i * .137) % 1.05, -.12 + (i * .31) % .25, .025, 0, TAU); g.fill(); } oval(g, "#FBE3DC", .48, 0, .17, .19); eye(g, .5, -.03, .1, "#D9F2EE"); },
+    // 刺河豚
+    g => { curve(g, ink, .05, g => { for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; g.moveTo(Math.cos(a) * .6, Math.sin(a) * .56); g.lineTo(Math.cos(a) * .8, Math.sin(a) * .76); } }); shape(g, "#F4D58B", g => { g.moveTo(-.55, 0); g.lineTo(-.95, -.2); g.quadraticCurveTo(-.86, 0, -.95, .2); g.closePath(); }); oval(g, grad(g, "#D9A860", "#FFF8E8", .55), 0, 0, .64, .6); g.fillStyle = "#7A5636"; for (const [x, y, r] of [[-.3, -.25, .09], [.02, -.36, .1], [-.05, -.08, .07], [-.45, .02, .06], [.2, -.45, .05]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } shape(g, "#F4D58B", g => { g.moveTo(-.1, .12); g.quadraticCurveTo(-.4, .05, -.36, .34); g.closePath(); }); eye(g, .36, -.14, .14); oval(g, "#E9A08F", .6, .08, .06, .08); },
+    // 翻車魚
+    g => { shape(g, "#8C9DB0", g => { g.moveTo(-.1, -.5); g.lineTo(-.36, -.98); g.lineTo(-.48, -.4); g.closePath(); }); shape(g, "#8C9DB0", g => { g.moveTo(-.1, .5); g.lineTo(-.36, .98); g.lineTo(-.48, .4); g.closePath(); }); shape(g, "#8C9DB0", g => { g.moveTo(-.45, -.5); for (let i = 0; i < 5; i++) g.quadraticCurveTo(-.82, -.4 + i * .2, -.6, -.3 + i * .2); g.lineTo(-.45, .5); g.closePath(); }); shape(g, grad(g, "#9DB0C4", "#EEF3F7", .6), g => { g.moveTo(.82, .02); g.bezierCurveTo(.6, -.68, -.2, -.74, -.5, -.5); g.quadraticCurveTo(-.6, 0, -.5, .5); g.bezierCurveTo(-.2, .74, .6, .68, .82, .02); }); eye(g, .46, -.14, .1); oval(g, "#8C9DB0", .05, .02, .13, .09, .4); oval(g, "#E9A08F", .78, .04, .05, .06); },
+    // 真蛸（章魚）
+    g => { [[-.84, .36], [-.68, .62], [-.42, .82], [-.14, .9], [.14, .9], [.42, .82], [.68, .62], [.84, .36]].forEach(([x, y], i) => limb(g, i % 2 ? "#D5694A" : "#E07B58", .1, g => { g.moveTo(x * .3, .15); g.bezierCurveTo(x * .6, .6, x * 1.1, y - .3, x, y); g.quadraticCurveTo(x * 1.05, y + .06, x + (x < 0 ? -.13 : .13), y - .05); })); shape(g, "#E07B58", g => { g.moveTo(-.36, .25); g.bezierCurveTo(-.75, -.4, -.45, -.92, 0, -.92); g.bezierCurveTo(.45, -.92, .75, -.4, .36, .25); g.quadraticCurveTo(0, .42, -.36, .25); }); g.fillStyle = "#F4A98B"; for (const [x, y] of [[-.25, -.6], [.05, -.72], [-.35, -.35], [.3, -.55]]) { g.beginPath(); g.arc(x, y, .05, 0, TAU); g.fill(); } eye(g, -.14, -.05, .12); eye(g, .2, -.05, .12); smile(g, .03, .12); },
+    // 嘉鱲魚
+    g => fish(g, { h: .46, top: "#F0717A", bot: "#FFE3DF", fin: "#F39A9A", tail: .4, back: g => { g.moveTo(.35, -.38); g.lineTo(.2, -.68); g.quadraticCurveTo(-.2, -.66, -.5, -.2); }, deco: g => { g.fillStyle = "#4FA9DC"; for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(-.45 + (i * .17) % .9, -.3 + (i * .11) % .34, .03, 0, TAU); g.fill(); } } }),
+    // 白帶魚
+    g => { shape(g, "#DCE6EE", g => { g.moveTo(.95, .06); g.lineTo(.7, -.12); g.bezierCurveTo(.3, -.24, .05, .02, -.3, -.08); g.quadraticCurveTo(-.7, -.2, -.98, .02); g.quadraticCurveTo(-.65, -.04, -.35, .1); g.bezierCurveTo(0, .26, .3, .06, .72, .14); g.closePath(); }); curve(g, "#8FA9BF", .035, g => { g.moveTo(.6, -.09); g.bezierCurveTo(.3, -.16, .05, .07, -.3, -.02); g.quadraticCurveTo(-.6, -.1, -.9, 0); }); eye(g, .7, -.02, .07); curve(g, ink, .03, g => { g.moveTo(.93, .06); g.lineTo(.78, .06); }); },
+    // 皇帶魚
+    g => { shape(g, "#E8484F", g => { g.moveTo(.75, -.14); for (const [x, y] of [[.86, -.7], [.68, -.5], [.62, -.62], [.52, -.3]]) g.lineTo(x, y); g.bezierCurveTo(.3, -.4, .05, -.12, -.25, -.24); g.quadraticCurveTo(-.65, -.38, -.98, -.06); g.lineTo(.6, 0); g.closePath(); }); shape(g, grad(g, "#C7D6E2", "#F3F7FA", .2), g => { g.moveTo(.92, .02); g.quadraticCurveTo(.82, -.2, .6, -.18); g.bezierCurveTo(.3, -.26, .05, 0, -.25, -.12); g.quadraticCurveTo(-.65, -.26, -.98, -.02); g.quadraticCurveTo(-.65, -.06, -.3, .08); g.bezierCurveTo(0, .22, .3, .02, .6, .14); g.quadraticCurveTo(.8, .2, .92, .02); }); g.fillStyle = "#6F8CA5"; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(.42 - i * .17, -.03 + [0, .01, .05, .05, -.01, -.06, -.07][i], .03, .05, .3, 0, TAU); g.fill(); } limb(g, "#E8484F", .03, g => { g.moveTo(.55, .14); g.quadraticCurveTo(.45, .4, .2, .5); }); eye(g, .74, -.02, .08); },
+    // 腔棘魚
+    g => { const lobe = (x, y, r) => { oval(g, "#3F5F8C", x, y, .2, .11, r); }; lobe(-.1, -.44, -1); lobe(-.1, .46, 1.2); lobe(-.35, .4, 1.9); lobe(.25, .42, 1.3); shape(g, "#3F5F8C", g => { g.moveTo(.35, -.3); g.quadraticCurveTo(.25, -.72, 0, -.56); g.lineTo(.1, -.3); }); shape(g, "#4A6C9C", g => { g.moveTo(-.45, -.3); g.quadraticCurveTo(-.95, -.42, -.84, -.1); g.quadraticCurveTo(-1.02, 0, -.84, .12); g.quadraticCurveTo(-.95, .44, -.45, .3); g.closePath(); }); oval(g, "#5479AC", .1, 0, .76, .36); g.fillStyle = "#DCE8F5"; for (let i = 0; i < 13; i++) { g.beginPath(); g.ellipse(-.5 + (i * .19) % .95, -.2 + (i * .13) % .42, .045, .03, i, 0, TAU); g.fill(); } curve(g, ink, .035, g => { g.moveTo(.45, -.28); g.quadraticCurveTo(.34, 0, .45, .28); }); eye(g, .62, -.08, .1, "#FFF3A0"); curve(g, ink, .04, g => { g.moveTo(.84, .08); g.quadraticCurveTo(.7, .16, .6, .12); }); },
+    // 斧頭魚
+    g => { shape(g, "#9FB6C6", g => { g.moveTo(-.45, .02); g.lineTo(-.92, -.24); g.quadraticCurveTo(-.8, .02, -.92, .28); g.closePath(); }); shape(g, grad(g, "#6F8FA8", "#F2F7FA", .6), g => { g.moveTo(.72, -.1); g.quadraticCurveTo(.5, -.58, .1, -.56); g.quadraticCurveTo(-.25, -.4, -.5, -.08); g.lineTo(-.5, .12); g.quadraticCurveTo(-.2, .3, -.08, .62); g.quadraticCurveTo(.4, .74, .62, .3); g.closePath(); }); g.fillStyle = "#8BE0F2"; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(-.02 + i * .1, .54 - i * i * .009, .04, 0, TAU); g.fill(); } eye(g, .46, -.24, .17, "#DDF6D8"); curve(g, ink, .04, g => { g.moveTo(.7, -.02); g.lineTo(.56, .16); }); },
+    // 鸚鵡螺
+    g => { for (let i = 0; i < 7; i++) limb(g, "#F0C7A0", .05, g => { g.moveTo(.3, .1 + i * .06); g.quadraticCurveTo(.65, .05 + i * .1, .92, -.02 + i * .12); }); shape(g, "#FFF6E8", g => { g.arc(-.12, -.05, .7, 0, TAU); }); g.save(); g.beginPath(); g.arc(-.12, -.05, .67, 0, TAU); g.clip(); curve(g, "#C4673A", .11, g => { for (let i = 0; i < 6; i++) { const a = 2.6 + i * .52; g.moveTo(-.02 + Math.cos(a) * .2, .02 + Math.sin(a) * .2); g.quadraticCurveTo(-.1 + Math.cos(a + .3) * .5, -.05 + Math.sin(a + .3) * .5, -.12 + Math.cos(a + .15) * .8, -.05 + Math.sin(a + .15) * .8); } }); g.restore(); curve(g, ink, .05, g => g.arc(-.02, .02, .14, 0, 4.5)); shape(g, "#D98B5C", g => { g.moveTo(.2, -.38); g.quadraticCurveTo(.66, -.32, .6, .02); g.lineTo(.34, .46); g.quadraticCurveTo(.12, .1, .2, -.38); }); eye(g, .36, .06, .1); },
+    // 甘氏巨螯蟹
+    g => { for (const d of [-1, 1]) { for (let i = 0; i < 4; i++) limb(g, "#EE8A5A", .06, g => { g.moveTo(d * .2, .05 + i * .05); g.lineTo(d * (.66 - i * .1), -.5 + i * .22); g.lineTo(d * (.97 - i * .14), .3 + i * .17); }); limb(g, "#F4A377", .08, g => { g.moveTo(d * .18, -.05); g.lineTo(d * .46, -.62); g.lineTo(d * .2, -.86); }); shape(g, "#fff", g => { g.moveTo(d * .26, -.78); g.lineTo(d * .1, -.98); g.lineTo(d * .14, -.8); g.lineTo(d * .02, -.84); g.lineTo(d * .18, -.7); g.closePath(); }); } shape(g, "#E9713F", g => { g.moveTo(0, -.3); g.bezierCurveTo(.34, -.24, .4, .34, 0, .4); g.bezierCurveTo(-.4, .34, -.34, -.24, 0, -.3); }); g.fillStyle = "#F9C29D"; for (const [x, y] of [[-.13, .1], [.13, .1], [0, .24], [0, .02]]) { g.beginPath(); g.arc(x, y, .04, 0, TAU); g.fill(); } eye(g, -.1, -.22, .07); eye(g, .1, -.22, .07); },
+    // 頭盔水母
+    g => { for (let i = 0; i < 6; i++) limb(g, "#D2455F", .07, g => { const x = -.5 + i * .2; g.moveTo(x, .25); g.bezierCurveTo(x * 1.5, .5, x * 1.1, .7, x * 1.5, .95); }); shape(g, "#F2A7B5", g => { g.moveTo(-.62, .08); for (let i = 0; i < 6; i++) g.quadraticCurveTo(-.52 + i * .207, .52, -.413 + i * .207, .2); g.lineTo(.62, .08); g.closePath(); }); shape(g, "#A52846", g => { g.moveTo(-.64, .12); g.bezierCurveTo(-.6, -.45, -.2, -.6, 0, -.95); g.bezierCurveTo(.2, -.6, .6, -.45, .64, .12); g.quadraticCurveTo(0, .32, -.64, .12); }); curve(g, "#E6758B", .05, g => { g.moveTo(-.3, .05); g.quadraticCurveTo(-.24, -.3, -.06, -.58); g.moveTo(.3, .05); g.quadraticCurveTo(.24, -.3, .06, -.58); }); },
+    // 吸血鬼烏賊
+    g => { shape(g, "#8C2B3E", g => { g.moveTo(.1, -.34); g.quadraticCurveTo(.7, -.75, .97, -.6); g.quadraticCurveTo(.8, -.4, .92, -.25); g.quadraticCurveTo(.76, -.1, .9, .05); g.quadraticCurveTo(.76, .2, .92, .32); g.quadraticCurveTo(.78, .45, .95, .66); g.quadraticCurveTo(.6, .72, .1, .34); g.closePath(); }); curve(g, "#D86B7C", .04, g => { for (const y of [-.38, -.12, .12, .38]) { g.moveTo(.3, y * .5); g.lineTo(.84, y * 1.25); } }); oval(g, "#A83A4C", -.35, -.36, .24, .12, -.7); oval(g, "#A83A4C", -.35, .36, .24, .12, .7); oval(g, "#A83A4C", -.22, 0, .58, .36); eye(g, .16, -.06, .17, "#9BD9F2"); g.fillStyle = "#9BD9F2"; for (const y of [-.1, .1]) { g.beginPath(); g.arc(-.66, y, .045, 0, TAU); g.fill(); } },
+    // 水滴魚
+    g => { shape(g, "#D9A3A3", g => { g.moveTo(-.3, 0); g.quadraticCurveTo(-.8, -.1, -.95, -.26); g.quadraticCurveTo(-.86, 0, -.95, .3); g.quadraticCurveTo(-.7, .2, -.3, .3); g.closePath(); }); shape(g, grad(g, "#E3B0AE", "#F7DAD3", .6), g => { g.moveTo(-.6, .05); g.bezierCurveTo(-.4, -.4, .1, -.66, .5, -.5); g.bezierCurveTo(.95, -.3, .98, .3, .7, .46); g.bezierCurveTo(.3, .62, -.3, .5, -.6, .05); }); shape(g, "#D9A3A3", g => { g.moveTo(.05, .12); g.quadraticCurveTo(-.45, .1, -.36, .5); g.quadraticCurveTo(-.05, .56, .12, .34); g.closePath(); }); eye(g, .45, -.22, .09); oval(g, "#EEC2BC", .76, -.05, .13, .12); curve(g, ink, .045, g => { g.moveTo(.88, .2); g.quadraticCurveTo(.66, .12, .42, .26); }); },
+    // 大王具足蟲
+    g => { curve(g, ink, .05, g => { for (let i = 0; i < 7; i++) { const x = -.45 + i * .15; g.moveTo(x, .2); g.lineTo(x + .03, .42); g.lineTo(x + .1, .5); } g.moveTo(.75, 0); g.quadraticCurveTo(.95, -.2, .97, -.42); g.moveTo(.75, .05); g.quadraticCurveTo(.98, .02, .98, -.15); }); shape(g, "#C9BBD3", g => { g.moveTo(-.55, -.1); g.lineTo(-.98, -.12); g.lineTo(-.9, .06); g.lineTo(-.98, .24); g.lineTo(-.55, .24); g.closePath(); }); const p = new Path2D(); p.moveTo(.82, .12); p.bezierCurveTo(.8, -.45, -.4, -.62, -.66, .22); p.quadraticCurveTo(0, .34, .82, .12); g.fillStyle = "#E4DAEA"; g.fill(p); g.save(); g.clip(p); curve(g, ink, .035, g => { for (let i = 0; i < 8; i++) { const x = -.5 + i * .145; g.moveTo(x, -.6); g.quadraticCurveTo(x + .09, 0, x - .02, .4); } }); g.restore(); g.stroke(p); shape(g, ink, g => { g.moveTo(.5, -.1); g.lineTo(.72, -.06); g.lineTo(.58, .06); g.closePath(); }); },
+    // 黑角鮟鱇
+    g => { shape(g, "#4B4550", g => { g.moveTo(-.45, 0); g.lineTo(-.95, -.3); g.quadraticCurveTo(-.82, 0, -.95, .3); g.closePath(); }); curve(g, ink, .06, g => { g.moveTo(.2, -.5); g.quadraticCurveTo(.3, -.98, .72, -.78); }); const q = g.createRadialGradient(.76, -.7, 0, .76, -.7, .26); q.addColorStop(0, "#FFF8C0"); q.addColorStop(1, "#FFF8C000"); oval(g, q, .76, -.7, .26, .26, 0, 0); oval(g, "#FFF3A0", .76, -.72, .1, .1); shape(g, "#5E5766", g => { g.moveTo(.7, -.28); g.bezierCurveTo(.3, -.7, -.4, -.6, -.58, 0); g.bezierCurveTo(-.4, .66, .4, .78, .82, .3); g.lineTo(.3, .1); g.closePath(); }); shape(g, "#2B2530", g => { g.moveTo(.7, -.28); g.lineTo(.3, .08); g.lineTo(.82, .3); g.quadraticCurveTo(.7, 0, .7, -.28); }); shape(g, "#fff", g => { for (const [x, y, d] of [[.62, -.2, .2], [.5, -.1, .17], [.4, 0, .1]]) { g.moveTo(x - .05, y); g.lineTo(x + .05, y + d); g.lineTo(x + .06, y - .06); } for (const [x, y, d] of [[.74, .26, .22], [.6, .21, .18], [.47, .15, .1]]) { g.moveTo(x - .05, y - .02); g.lineTo(x - .01, y - d); g.lineTo(x + .05, y + .02); } }); eye(g, .24, -.26, .08); shape(g, "#4B4550", g => { g.moveTo(-.1, .15); g.quadraticCurveTo(-.4, .1, -.36, .4); g.closePath(); }); },
+    // 寬咽魚
+    g => { limb(g, "#4E4A63", .07, g => { g.moveTo(.1, -.14); g.bezierCurveTo(-.3, -.3, -.4, .3, -.66, .1); g.quadraticCurveTo(-.8, -.04, -.94, .14); }); oval(g, "#F2A7B5", -.95, .15, .04, .04, 0, 0); shape(g, "#4E4A63", g => { g.moveTo(.96, -.36); g.quadraticCurveTo(.4, -.44, .05, -.2); g.quadraticCurveTo(-.05, .1, .2, .5); g.quadraticCurveTo(.6, .8, .86, .36); g.lineTo(.3, -.08); g.closePath(); }); shape(g, "#7E6F92", g => { g.moveTo(.96, -.36); g.lineTo(.3, -.08); g.lineTo(.86, .36); g.quadraticCurveTo(.72, 0, .96, -.36); }); eye(g, .74, -.35, .06); },
+    // 三腳架魚
+    g => { limb(g, "#C9B9A0", .04, g => { g.moveTo(.2, .02); g.lineTo(.42, .9); g.moveTo(.16, .02); g.lineTo(.1, .92); g.moveTo(-.66, -.18); g.lineTo(-.84, .9); }); g.save(); g.translate(0, -.24); curve(g, "#E8DCC6", .035, g => { for (const a of [-.62, -.5, -.36]) { g.moveTo(.2, -.06); g.quadraticCurveTo(-.05, a, -.45, a - .05); } }); fish(g, { h: .2, top: "#8A7A66", bot: "#D9CBB4", fin: "#B5A58C", tail: .22, back: g => { g.moveTo(.1, -.14); g.lineTo(-.06, -.38); g.lineTo(-.18, -.12); }, er: .06 }); g.restore(); },
+    // 小飛象章魚
+    g => { for (let i = 0; i < 8; i++) { const x = -.49 + i * .14; limb(g, "#F7B58C", .07, g => { g.moveTo(x * .8, .3); g.quadraticCurveTo(x * 1.3, .55, x * 1.45, .78); }); } shape(g, "#FAD0AE", g => { g.moveTo(-.5, .28); for (let i = 0; i < 5; i++) g.quadraticCurveTo(-.4 + i * .2, .72, -.3 + i * .2, .42); g.lineTo(.5, .28); g.closePath(); }); for (const d of [-1, 1]) shape(g, "#F39C6B", g => { g.moveTo(d * .34, -.42); g.bezierCurveTo(d * .6, -.98, d * 1.02, -.7, d * .9, -.42); g.quadraticCurveTo(d * .7, -.2, d * .38, -.16); g.closePath(); }); shape(g, "#F9BE95", g => { g.moveTo(-.5, .3); g.bezierCurveTo(-.56, -.95, .56, -.95, .5, .3); g.quadraticCurveTo(0, .52, -.5, .3); }); eye(g, -.2, .02, .12); eye(g, .24, .02, .12); smile(g, .02, .16); },
+    // 海豬
+    g => { for (const x of [-.5, -.28, -.05, .18, .4]) limb(g, "#F6B9C4", .12, g => { g.moveTo(x, .2); g.lineTo(x + .02, .56); }); for (const [x, t] of [[-.35, -.72], [.25, -.8]]) limb(g, "#F6B9C4", .06, g => { g.moveTo(x, -.25); g.quadraticCurveTo(x + .02, t + .1, x + .16, t); g.moveTo(x + .06, -.25); g.quadraticCurveTo(x + .22, t + .25, x + .36, t + .12); }); shape(g, grad(g, "#F7C3CB", "#FDE6E6", .4), g => g.roundRect(-.78, -.34, 1.5, .68, .34)); for (const x of [.52, .64, .76]) limb(g, "#F19CAC", .06, g => { g.moveTo(x, .1); g.lineTo(x + .08, .32); }); curve(g, "#EFA3B0", .035, g => { for (const x of [-.45, -.15, .15]) { g.moveTo(x, -.2); g.quadraticCurveTo(x + .06, -.05, x, .1); } }); }
+  ];
+  // 先畫好一張圖重複使用，平板才不會慢；外面加白邊，深海裡也看得清楚
+  function sprite(k, px, dark) {
+    const key = k + "_" + px + (dark ? "d" : ""); if (cache[key]) return cache[key];
+    const raw = document.createElement("canvas"), c = document.createElement("canvas"); raw.width = raw.height = c.width = c.height = px;
+    const g = raw.getContext("2d"), s = px / 2.5; g.translate(px / 2, px / 2); g.scale(s, s); g.lineJoin = g.lineCap = "round"; g.strokeStyle = ink; g.lineWidth = .055; ART[k](g);
+    if (dark) { g.globalCompositeOperation = "source-in"; g.fillStyle = "#8A7260"; g.fillRect(-2, -2, 4, 4); }
+    const q = c.getContext("2d"), w = Math.max(1.5, px * .014);
+    if (!dark) { for (let i = 0; i < 12; i++) q.drawImage(raw, Math.cos(i * TAU / 12) * w, Math.sin(i * TAU / 12) * w); q.globalCompositeOperation = "source-in"; q.fillStyle = "#ffffffd9"; q.fillRect(0, 0, px, px); q.globalCompositeOperation = "source-over"; }
+    q.drawImage(raw, 0, 0); return cache[key] = c;
+  }
+  // size 是整隻的寬度；t 讓牠擺動
+  return (g, k, x, y, size, dir = 1, t = 0, dark = false, turn = 0) => {
+    const T = Fish.FISH[k].t, s = size * 1.25, px = Math.min(640, Math.ceil(s * 2 / 64) * 64), up = Fish.FISH[k].up;
+    g.save(); g.translate(x, y); g.rotate((up ? 0 : turn) + (up ? Math.sin(t * 2) * .06 : 0)); g.scale(dir, 1);
+    if (!dark && T > 1) { const r = g.createRadialGradient(0, 0, 0, 0, 0, size * .68); r.addColorStop(0, T > 2 ? "#FFF3A0cc" : "#ffffffb0"); r.addColorStop(1, "#ffffff00"); g.fillStyle = r; g.beginPath(); g.arc(0, 0, size * .68, 0, TAU); g.fill(); }
+    const w = Math.sin(t * 5) * .05; g.scale(up ? 1 - w : 1 + w * .5, up ? 1 + w : 1 - w * .5); g.drawImage(sprite(k, px, dark), -s / 2, -s / 2, s, s); g.restore();
+  };
+})();
 // ===== 釣魚圖鑑的畫面：學生、圖鑑、老師大螢幕。規則和數字在 fish.js =====
 ARCADE.fish = (() => {
   const { TIER, FISH, ROD, BAIT, RULE, clamp, ink } = Fish, TAU = Math.PI * 2;
@@ -3980,7 +4033,7 @@ ARCADE.fish = (() => {
   }
   function sea(g, w, h, top, t) {
     g.fillStyle = "#FFF6DF"; g.fillRect(0, 0, w, top + 8);
-    const q = g.createLinearGradient(0, top, 0, h); q.addColorStop(0, "#BFE8F2"); q.addColorStop(.5, "#8FC6E6"); q.addColorStop(1, "#5E83BD"); g.fillStyle = q;
+    const q = g.createLinearGradient(0, top, 0, h); for (const [y, c] of [[0, "#BFE8F2"], [.45, "#7DBBE2"], [.7, "#4378B4"], [1, "#22335F"]]) q.addColorStop(y, c); g.fillStyle = q;
     g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) g.lineTo(x, top + Math.sin(x / 38 + t * 1.6) * 4); g.lineTo(w, h); g.fill(); g.strokeStyle = ink; g.lineWidth = 2.5; g.stroke();
   }
   function boat(g, x, y, s, icon, off) {
@@ -4003,7 +4056,7 @@ ARCADE.fish = (() => {
     const game = api.game, b = game.bag = { coin: 0, n: RULE.bait, kind: 0, ...game.bag }; game.score = Fish.r1(game.score);
     const top = el(box, "div", "bar fiTop"), hudE = ["score", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b"), o), {}), field = el(box, "div", "grow fiSea"), foot = el(box, "div", "bar fiFoot");
     const s = me = { api, game, b, hudE, seen: {}, busy: false, note: null, book: null };
-    s.bookB = el(foot, "button"); s.baitB = el(foot, "button"); s.shopB = el(foot, "button", "", "🛒 釣具店"); s.field = field;
+    s.bookB = el(foot, "button"); s.baitB = el(foot, "button"); s.shopB = el(foot, "button", "", "🛒 答題賺錢"); s.field = field;
     s.core = Fish.create(b, (type, x) => event(s, type, x));
     const v = s.v = canvas(field, (v, dt, t) => frame(s, v, dt, t)), c = v.c;
     const press = () => { if (!s.busy && !s.book) { s.core.press(); hud(s); } };
@@ -4012,12 +4065,12 @@ ARCADE.fish = (() => {
     c.oncontextmenu = e => e.preventDefault();
     const calm = () => s.core.mode === "idle" || s.core.mode === "show";
     s.bookB.onclick = () => calm() && book(s);
-    s.shopB.onclick = () => { if (s.busy || !calm()) return; s.core.home(); api.shop({ title: "🛒 釣具店", items: Fish.shop(b), go: "🎣 回去釣魚", bought: k => { if (k === "box") b.n++; if (k === "shr") b.kind = 1; if (k === "star") b.kind = 2; } }, () => resume(s)); };
+    s.shopB.onclick = () => { if (s.busy || !calm()) return; s.core.home(); api.shop({ title: "🛒 釣具店", items: Fish.shop(b), questions: RULE.quiz, go: "🎣 回去釣魚", bought: k => { if (k === "box") b.n++; if (k === "shr") b.kind = 1; if (k === "star") b.kind = 2; } }, () => resume(s)); };
     // 換魚餌：只輪到手上有的
     s.baitB.onclick = () => { if (!calm()) return; do b.kind = ((b.kind || 0) + 1) % 3; while (b.kind && !(b[BAIT[b.kind].key] > 0)); hud(s); };
     addEventListener("keydown", s.kd = e => {
       if (s.busy || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (s.book) { if (e.key === "Escape") shut(s); return; }
+      if (s.book) { if (e.key === "Escape") { if (s.more) { s.more.remove(); s.more = null; } else shut(s); } return; }
       if (e.key !== " " && e.key !== "ArrowDown") return;
       if (e.target.closest && e.target.closest("button")) e.target.blur();
       e.preventDefault(); if (!e.repeat) press();
@@ -4033,18 +4086,19 @@ ARCADE.fish = (() => {
   const note = (s, t) => s.note = { t, at: performance.now() };
   function event(s, type, x) {
     const b = s.b;
-    if (type === "lose") note(s, x === "snap" ? "線斷了！魚用力時要放開" : "太慢了，魚餌被吃掉");
+    if (type === "lose") note(s, x === "snap" ? "線斷了！牠用力時要放開" : "太慢了，魚餌被吃掉");
     if (type === "early") note(s, "太早了！等「！」出現再點");
     if (type === "catch") {
       const coin = Math.round((TIER[FISH[x.k].t].coin + (x.isNew ? RULE.first : 0)) * s.game.avg / 10);
-      b.coin += coin; x.coin = coin; s.game.score = Fish.r1(s.game.score + x.gain); b.last = x.k; b.lw = x.w; b.lt = serverNow(); s.note = null; s.seen[uid] = b.lt;
+      b.coin += coin; x.coin = coin; s.game.score = Fish.r1(s.game.score + x.gain); b.last = x.k; b.lt = serverNow(); s.note = null; s.seen[uid] = b.lt;
     }
     if (type !== "early" && type !== "hook") s.api.sync(true);
     hud(s);
   }
   function ask(s) {
     const b = s.b, n = Fish.full(b);
-    s.api.quiz("魚餌用完了！答對補滿 " + n + " 個", (c, ok) => { b.n = ok ? n : RULE.wrong; if (ok) b.coin += c.score; return ok ? "答對了！魚餌補滿，＋" + c.score + " 金幣" : "先補 " + RULE.wrong + " 個魚餌"; }, () => resume(s));
+    // 答錯就再出一題，答對才有魚餌
+    s.api.quiz("魚餌用完了！答對給 " + n + " 個", (c, ok) => { if (!ok) return "再答一題"; b.n = n; b.coin += c.score; return "答對了！魚餌 ＋" + n + "，＋" + c.score + " 金幣"; }, () => { if (me === s && b.n <= 0) ask(s); else resume(s); });
   }
   function frame(s, v, dt, t) {
     const { g, w, h } = v, k = s.core, b = s.b, now = performance.now(), foot = clamp(h * .13, 44, 72), top = clamp(h * .2, 54, 150), deep = h - foot - top, Y = y => top + y * deep, X = x => x * w;
@@ -4053,9 +4107,12 @@ ARCADE.fish = (() => {
     const size = clamp(Math.min(w / 7, deep / 6), 30, 84), rod = ROD[Fish.rodOf(b)], me = clamp(top * .5, 28, 64), tip = clamp(Math.min(w / 21, h / 18), 15, 26);
     sea(g, w, h, top, t);
     g.fillStyle = "#F3DDA8"; g.fillRect(0, h - foot, w, foot); g.fillStyle = ink; g.fillRect(0, h - foot, w, 2.5);
+    // 真實的深度：0、50、200、1000、4000 公尺
+    g.textBaseline = "middle"; for (const [m, v] of Fish.SEA.slice(1, -1)) { const y = Y(v); g.strokeStyle = "#ffffff88"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.font = font(tip * .78); g.textAlign = "left"; g.fillStyle = "#fff"; g.fillText(m + " 公尺", 8, y - tip * .55); }
+    g.textAlign = "left"; g.fillText("4000 公尺", 8, h - foot - tip * .6);
     // 這支釣竿放得到的深度
-    if (rod.reach < 1) { const y = Y(rod.reach) + size * .3; g.fillStyle = "#2F4B7C"; g.globalAlpha = .28; g.fillRect(0, y, w, h - foot - y); g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); text(g, "換釣竿才放得到這裡", w / 2, Math.min(y + tip, h - foot - tip * .6), tip * .8, "#fff"); }
-    for (const f of k.fish) if (f !== k.target || k.mode === "wait") Fish.draw(g, f.k, X(f.x), clamp(Y(f.y), top + size * .4, h - foot - size * .4) + Math.sin(f.p * 2) * 3, size, f.dir, f.p);
+    if (rod.reach < 1) { const y = Y(rod.reach); g.fillStyle = "#2F4B7C"; g.globalAlpha = .22; g.fillRect(0, y, w, h - foot - y); g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); text(g, "換釣竿才放得到這裡", w / 2, y + tip * .8, tip * .8, "#fff"); }
+    for (const f of k.fish) if (f !== k.target || k.mode === "wait") Fish.art(g, f.k, X(f.x), clamp(Y(f.y), top + size * .4, h - foot - size * .4) + Math.sin(f.p * 2) * 3, size, f.dir, f.p);
     // 船、釣竿、線、魚鉤
     const bx = w / 2 - me * 1.7, tx = w / 2, ty = top - me * 1.05 + (k.mode === "reel" ? k.tens * me * .5 : 0);
     boat(g, bx, top, me, ICONS[players[uid].icon]); g.strokeStyle = ink; g.lineWidth = 8; g.lineCap = "round";
@@ -4063,10 +4120,11 @@ ARCADE.fish = (() => {
     if (k.mode !== "show") {
       const shake = k.mode === "reel" && k.burst ? Math.sin(t * 50) * 3 : 0, hy = k.mode === "idle" ? top - me * .35 : Y(k.y) + (k.mode === "bite" ? 8 + Math.sin(t * 40) * 4 : 0);
       g.strokeStyle = k.tens > .7 ? "#E0455F" : "#fff"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + shake, hy); g.stroke(); g.lineCap = "butt";
-      if (k.mode === "reel" || k.mode === "bite") Fish.draw(g, k.target.k, tx + shake, hy + size * .45, size, 1, k.target.p, false, -Math.PI / 2);
+      if (k.mode === "reel" || k.mode === "bite") Fish.art(g, k.target.k, tx + shake, hy + size * .45, size, 1, k.target.p, false, -Math.PI / 2);
       else { text(g, BAIT[b.kind || 0].icon, tx, hy + 12, clamp(size * .5, 20, 34)); }
+      if (k.mode === "sink" || k.mode === "wait") label(g, Math.round(Fish.mOf(k.y)) + " 公尺", tx + size * 1.1, hy + 12, tip, "#fff", 200); // 現在放到多深
       if (k.mode === "bite") { const r = size * .55 * (1 + .1 * Math.sin(t * 20)); g.fillStyle = "#F08CA8"; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.arc(tx + size, hy, r, 0, TAU); g.fill(); g.stroke(); text(g, "！", tx + size, hy + 2, r * 1.5, "#fff"); }
-      if (k.mode === "reel" && k.burst) label(g, "魚在用力，放開！", tx, clamp(hy - size * .5, top + tip * 2.4, h - foot - size), tip, "#FDD5BE", w - 10);
+      if (k.mode === "reel" && k.burst) label(g, "牠在用力，放開！", tx, clamp(hy - size * .5, top + tip * 2.4, h - foot - size), tip, "#FDD5BE", w - 10);
     } else got(s, v, k.got, k.t, size, tip, top, h - foot);
     // 下面永遠寫著現在要做什麼；收線時換成線的拉力
     const my = h - foot / 2, touch = matchMedia("(pointer:coarse)").matches, tap = touch ? "點一下" : "點一下或按空白鍵";
@@ -4075,24 +4133,26 @@ ARCADE.fish = (() => {
       g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x, y, bw, bh, bh / 2); g.fill(); g.save(); g.clip(); g.fillStyle = "#FDD5BE"; g.fillRect(x + bw * .75, y, bw * .25, bh);
       g.fillStyle = k.tens > .75 ? "#E0455F" : k.tens > .5 ? "#F9D86B" : "#8ED69A"; g.fillRect(x, y, bw * k.tens, bh); g.restore(); g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect(x, y, bw, bh, bh / 2); g.stroke();
       text(g, k.burst || k.tens > .75 ? "放開，讓線鬆一點" : k.hold ? "繼續按住收線" : "按住收線", w / 2, my + 1, tip);
-    } else text(g, { idle: tap + "，放線", sink: "再點一下，停在這個深度", wait: "等魚咬鉤……", bite: "快點一下！", show: "" }[k.mode], w / 2, my, tip * 1.15);
+    } else text(g, { idle: tap + "，放線", sink: "再點一下，停在這個深度", wait: "等牠靠過來……", bite: "快點一下！", show: "" }[k.mode], w / 2, my, tip * 1.15);
     if (s.note && now - s.note.at < 1400) label(g, s.note.t, w / 2, top + tip * 1.5, tip, "#FDD5BE", w - 8);
     feed(s, v, tip * .9, tip * .85);
   }
-  // 釣到了：重量 × 加成
+  const size1 = n => n >= 100 ? Fish.r1(n / 100) + " 公尺" : n + " 公分";
+  // 釣到了：真實的大小，和分數 × 加成
   function got(s, v, x, t, size, tip, top, bot) {
     const { g, w } = v, d = FISH[x.k], T = TIER[d.t], bw = Math.min(w - 16, 440), bh = Math.min(bot - top - 8, 330), y = top + (bot - top - bh) / 2, k = Math.min(1, t * 5), f = Math.min(tip * 1.1, bh / 8.5);
     g.save(); g.translate(w / 2, y + bh / 2); g.scale(.7 + .3 * k, .7 + .3 * k); g.translate(-w / 2, -y - bh / 2);
     g.fillStyle = T.color; g.strokeStyle = ink; g.lineWidth = 3; g.beginPath(); g.roundRect((w - bw) / 2, y, bw, bh, 22); g.fill(); g.stroke();
-    Fish.draw(g, x.k, w / 2, y + bh * .29, Math.min(bh * .48, bw * .42) / T.len * 1.1, 1, t);
-    text(g, d.name + "（" + T.name + "）", w / 2, y + bh * .6, f * 1.25);
-    text(g, x.mul > 1 ? x.w + " × " + x.mul + " ＝ " + x.gain + " 公斤" : "＋" + x.gain + " 公斤", w / 2, y + bh * .75, f * 1.25);
-    text(g, [x.isNew ? "📖 新登錄圖鑑！" : "", x.coin ? "💰 ＋" + x.coin : ""].filter(Boolean).join("　") || "再釣一條吧", w / 2, y + bh * .89, f);
+    Fish.art(g, x.k, w / 2, y + bh * .28, Math.min(bh * .46, bw * .5), 1, t);
+    text(g, d.name + "（" + T.name + "）", w / 2, y + bh * .57, f * 1.25);
+    text(g, (d.what || "身長") + " " + size1(x.w) + "，在 " + x.deep + " 公尺深釣到", w / 2, y + bh * .68, Math.min(f, bw / 20));
+    text(g, x.mul > 1 ? "大小 " + x.pt + " × " + T.name + " " + x.mul + " ＝ " + x.gain + " 分" : "大小 ＋" + x.gain + " 分", w / 2, y + bh * .79, f * 1.15);
+    text(g, [x.isNew ? "📖 新登錄圖鑑！" : "量好了，放回大海", x.coin ? "💰 ＋" + x.coin : ""].filter(Boolean).join("　"), w / 2, y + bh * .91, f);
     g.restore();
   }
   function hud(s) {
     if (me !== s || !meta || !players[uid]) return; const b = s.b, h = s.hudE, k = BAIT[b.kind || 0], calm = s.core.mode === "idle" || s.core.mode === "show";
-    h.score.textContent = "🎣 " + s.game.score + " 公斤"; h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+    h.score.textContent = "🎣 " + s.game.score + " 分"; h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
     s.bookB.textContent = "📖 圖鑑 " + Fish.count(b) + "/" + FISH.length; s.baitB.textContent = k.icon + " " + k.name + " " + (b[k.key] || 0);
     s.bookB.disabled = s.shopB.disabled = s.baitB.disabled = !calm;
   }
@@ -4103,14 +4163,24 @@ ARCADE.fish = (() => {
     const b = s.b, o = s.book = el($("vArcade"), "div", "fiBook"), bar = el(o, "div", "bar"); el(bar, "b", "big", "📖 圖鑑 " + Fish.count(b) + "/" + FISH.length); el(bar, "button", "main", "🎣 回去釣魚").onclick = () => shut(s);
     const grid = el(o, "div", "grow fiGrid");
     FISH.forEach((f, i) => {
-      const n = b["f" + i] || 0, T = TIER[f.t], d = el(grid, "div", n ? "" : "no"); d.style.background = n ? T.color : ""; const c = el(d, "canvas");
-      el(d, "b", "", n ? f.name : "？？？"); el(d, "span", "", T.name + (T.mul > 1 ? " ×" + T.mul : ""));
-      const e = el(d, "div", "", n ? "" : "住在" + (f.lo < .3 ? "淺水" : f.lo < .6 ? "中層" : "深海")); if (n) { el(e, "span", "", "最重 " + b["w" + i]); e.append(" "); el(e, "span", "", "共 " + n + " 條"); } c.dataset.k = i; c.dataset.n = n;
+      const n = b["f" + i] || 0, T = TIER[f.t], d = el(grid, "button", n ? "" : "no"); d.style.background = n ? T.color : ""; const c = el(d, "canvas"); c.dataset.k = i; c.dataset.n = n;
+      el(d, "b", "", n ? f.name : "？？？"); el(d, "span", "", f.real ? f.real.replace("最深 ", "0～") + " m" : "海面附近"); d.onclick = () => more(s, i);
     });
     pics(s);
   }
-  function pics(s) { if (s && s.book) s.book.querySelectorAll("canvas").forEach(c => { const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, k = +c.dataset.k; c.width = w * r; c.height = h * r; const g = c.getContext("2d"); g.scale(r, r); Fish.draw(g, k, w / 2, h / 2 + h * .04, Math.min(w * .88, h * 1.1) / TIER[FISH[k].t].len, 1, 0, c.dataset.n === "0"); }); }
-  function shut(s) { if (s.book) { s.book.remove(); s.book = null; } }
+  // 點一張卡片，看真實的資料
+  function more(s, i) {
+    const f = FISH[i], T = TIER[f.t], n = s.b["f" + i] || 0, o = el(s.book, "div", "fiMore"), d = el(o, "div", "card"); d.style.background = n ? T.color : "#EFE7DA"; s.more = o;
+    const c = el(d, "canvas"); c.dataset.k = i; c.dataset.n = n; el(d, "b", "big", n ? f.name : "？？？");
+    el(d, "div", "", T.name + (T.mul > 1 ? "，分數 ×" + T.mul : "") + (n ? "，釣到 " + n + " 隻" : "，還沒釣到"));
+    el(d, "div", "", "🌊 真實深度：" + (f.real ? f.real + " 公尺" : "靠近海面")); 
+    if (n) { el(d, "div", "", "📏 " + (f.what || "身長") + "：我最大 " + size1(s.b["w" + i]) + "，最大紀錄約 " + size1(f.max)); el(d, "div", "", f.fact); }
+    else el(d, "div", "", f.hi <= .5 ? "一開始的竹釣竿就找得到。" : f.lo < .5 ? "竹釣竿有機會，換釣竿更容易。" : f.lo < .75 ? "要換玻璃釣竿以上才找得到。" : "要換碳纖釣竿以上才找得到。");
+    el(d, "button", "main", "回圖鑑").onclick = o.onclick = e => { if (e.target === o || e.target.tagName === "BUTTON") { o.remove(); s.more = null; } };
+    pics(s);
+  }
+  function pics(s) { if (s && s.book) s.book.querySelectorAll("canvas").forEach(c => { const r = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, k = +c.dataset.k; c.width = w * r; c.height = h * r; const g = c.getContext("2d"); g.scale(r, r); Fish.art(g, k, w / 2, h / 2, Math.min(w * .92, h * .96), 1, 0, c.dataset.n === "0"); }); }
+  function shut(s) { if (s.book) { s.book.remove(); s.book = s.more = null; } }
 
   // ===== 老師大螢幕：每人一艘船，下面掛著最近釣到的魚 =====
   let big = null;
@@ -4128,10 +4198,10 @@ ARCADE.fish = (() => {
         const b = p.bag || {}, x = cw * (i % c + .5), y = head + Math.floor(i / c) * ch + sz * 1.05, bob = Math.sin(t * 1.5 + i) * 3, f = clamp(sz * .36, 11, 30);
         boat(g, x, y + bob, sz * .8, ICONS[p.icon], !p.on); if (p.score > 0 && rankOf(id) === 1) text(g, "👑", x + sz * .5, y - sz * .75 + bob, sz * .4);
         label(g, p.name, x, y + sz * .62, f, p.on ? "#fff" : "#ddd", cw - 6);
-        if (FISH[b.last]) Fish.draw(g, b.last, x, y + sz * 1.13, sz * .72 / TIER[FISH[b.last].t].len * 1.1, 1, t + i);
-        label(g, p.score + (cw < 170 ? "" : " 公斤"), x, y + sz * 1.72, f, "#F9D86B", cw - 6, "｜📖 " + Fish.count(b));
+        if (FISH[b.last]) Fish.art(g, b.last, x, y + sz * 1.17, sz * .66, 1, t + i);
+        label(g, p.score + (cw < 170 ? "" : " 分"), x, y + sz * 1.72, f, "#F9D86B", cw - 6, "｜📖 " + Fish.count(b));
       });
-      const s0 = clamp(head * .5, 15, 30); if (s.feed && performance.now() - s.feed.at < 4500) feed(s, v, head / 2, s0); else text(g, "稀有 ×3、傳說 ×4，深海才有最稀有的魚", w / 2, head / 2, Math.min(s0, w / 22));
+      const s0 = clamp(head * .5, 15, 30); if (s.feed && performance.now() - s.feed.at < 4500) feed(s, v, head / 2, s0); else text(g, "少見 ×2、稀有 ×3、傳說 ×4，到深海找找看", w / 2, head / 2, Math.min(s0, w / 22));
     });
   }
   function hostStop() { if (big) { const b = big; big = null; b.v.stop(); } }
