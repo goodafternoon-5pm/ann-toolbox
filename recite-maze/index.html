@@ -174,15 +174,16 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 const SITE='https://goodafternoon-5pm.github.io/ann-toolbox/recite-maze/'; // 正式網址（給 QR Code 用）
 const DIFF=['簡單','普通','困難'];
 const GREENS=['#C9EFC4','#7FCF94','#A9E0A6','#66BF8A','#DDF3B4','#93D6B4']; // 英文單字完成後的綠色，依序輪流
-const LENS=[15,20,28];            // 課文每關字數選項
+const PARA=64;                     // 「整段」模式：一段放一關，超過這個字數才分開
+const LENS=[15,20,28,PARA];       // 課文每關字數選項
 const WORD_LETTERS=18;            // 英文單字每關大約幾個字母
 const QR_MAX=900;                 // 一張 QR Code 最多放幾個字元
-const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
+const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（換行代表分段，標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
  word:{name:'英文單字',unit:'個字母',label:'一行一個：英文,中文',ph:'apple,蘋果\nbanana,香蕉\norange,柳橙'},
  sent:{name:'英文句子',unit:'個單字',label:'一行一句（要中文提示的話，後面加 | 再寫中文）',ph:'I like to read books. | 我喜歡看書。\nShe is my best friend. | 她是我最好的朋友。'}};
 
 /* ===== 內建題庫：放在同資料夾的 bank.js ===== */
-const BANK=window.MAZE_BANK||[];
+const BANK=(window.MAZE_BANK||[]).map(b=>({m:PARA,...b}));
 
 /* ===== 形近字、同音字表：同一組的字會互相當干擾，可以自己往後加（用空白隔開） ===== */
 const ALIKE='己已巳 人入八 大太犬天夫 木本末未禾 日目白旦曰 月用肉 土士王玉主 刀力刃 千干午牛 田由甲申 石右古 名各多 今令含 末未味 問間聞開關 明朋萌 晴睛清情請靜 青清蜻 跑抱泡飽炮袍 喝渴歇揭 像象向 在再 坐座 做作 的得地 他她它地池 你妳您 那哪 裡理里裏埋 遠園圓院員 近進盡 很恨狠根跟眼 更便使史 找我 思恩想相 忘望忙 頭頸項頂順須 低底抵 床庄麻 光先兄 疑凝擬 霜雪露霧雷電雲雨 前剪箭 舉與興 故敬做 鄉卿郎 春眷看着 眠眼 覺學攪 曉燒澆繞 處虎虛 啼蹄締帝 鳥烏島鳴 夜液衣 風鳳飛 聲聳磬 花化華話 落洛絡路露 知和如 少小沙 依衣伊 山出仙 盡畫書晝 黃橫廣 河何可哥 海每梅悔 流硫梳 欲浴裕 窮躬窗 里量 層曾增贈 樓摟數 紅江工功 豆逗頭 生星姓 南楠喃 國圖圍固 來萊夾 發登 幾機譏 枝技肢 願原源 君群 采彩菜採 此些 物勿吻 最撮 鋤助組 當堂常掌 汗汁汙 滴摘適敵 下卡不 誰推堆准難雖 盤般船 中忠鐘種 粒拉立 皆階楷 辛幸宰 苦若古 絕絡紀 徑經輕莖 蹤縱 滅威 孤狐抓 舟丹 翁公 獨濁燭 釣鈎鉤 寒塞賽 兩雨 個固 鸝麗 翠悴 柳抑仰 行街往 鷺鸕 窗窩 嶺領鄰 秋愁 泊怕拍柏帕伯 東凍柬 吳誤娛 萬邁 滿瞞 楓飄 漁魚 火灰 對封 姑估沽 蘇酥 城成誠 外列 寺時詩持待等 半伴 到倒 客容 朝潮嘲 辭亂 帝蒂 間簡 陵凌稜 還環 岸崖 猿猴 住往注柱 過遇 重童 孩該刻核 點店站 吃汽氣 說悅脫稅 讀賣續買 書畫 字子孔 老考孝者 師帥 校較效交郊 友有 家豕象 門們 心必 手毛 直真具 常嘗 快塊決缺 慢漫 長張帳脹 短矮 高亭 美羊差 愛受 拿拾 放方訪防房 收改攻 打扣 把爸吧爬 拔拋 提題 換喚 掉悼 接按 推拉 撞懂 草早 樹村材 葉菜 林森 果課裸棵 根銀 河湖 湖胡糊 波破披坡 浪狼 洋詳祥 渡度 深探 淺錢 燈登 照昭 熱熟勢 冷泠 暖緩 晚免勉 晨農 昨作 今令 年午 歲威 笑哭 歌歡 唱倡 聽廳德 喜善 怒努 怕伯 傷像 病疼 身射 跳挑桃逃 走起 步涉 坐座 站店 睡垂 醒星 飯飲館 茶荼 糖搪 包句 鞋靴 衣依 帽冒 布市 紅紙 藍籃 綠錄緣 色巴 白百 黑墨 又叉 也他 就鳩 才材 都部 只識 還遠 因困回 為偽 所近 以似 如奴 但坦 而面 且目 從徒 被披 讓嚷 給哈 比此 太大 正止 非韭 再冉 全金 每海 各名 另別 自目 己已 它宅 這道 什計 怎作 麼磨 呢泥 嗎媽馬罵 啊阿 吧把 辯辨瓣 辦辨 戴載栽 即既 燥躁操 冒昌 徽微 候侯 析拆折 拔撥 密蜜 練鍊 記紀計 事是 到道 功工 公共';
@@ -194,7 +195,26 @@ const VERB='is are am|was were|a an the|he she it they we I you|his her my your 
 /* ===== 把題庫切成關卡 ===== */
 const PUNC=/[，。！？；：,.!?;:\n]/;
 const tokText=s=>s.match(/[A-Za-z0-9]+|[\p{L}\p{N}]/gu)||[];
+// 整段模式：以換行分段，一段一關；太長的段落在句號處平均分開，太短的和鄰段合併
+function paraLevels(raw,max){
+  const n=s=>tokText(s).length,out=[];
+  const cut=(s,re)=>s.match(re)||[];
+  for(const p of raw.replace(/\r/g,'').match(/[^\n]*\n+|[^\n]+$/g)||[]){
+    if(n(p)<=max){out.push(p);continue}
+    const units=cut(p,/[^。！？.!?]*[。！？.!?]+[」』”’）]*\n*|[^。！？.!?]+$/g)
+      .flatMap(u=>n(u)<=max?[u]:cut(u,/[^，；：,;:]*[，；：,;:]+[「『“]*|[^，；：,;:]+$/g))
+      .flatMap(u=>{if(n(u)<=max)return[u];const o=[];let q='';for(const c of u){q+=c;if(n(q)>=max){o.push(q);q=''}}return q?[...o,q]:o});
+    const pack=cap=>{const g=[];for(const u of units){if(g.length&&n(g.at(-1))+n(u)<=cap)g[g.length-1]+=u;else g.push(u)}return g};
+    const best=pack(max).length;let cap=Math.max(...units.map(n));
+    while(pack(cap).length>best)cap++;      // 關數一樣時，讓每關長度盡量平均
+    out.push(...pack(cap));
+  }
+  const g=[];
+  for(const p of out){if(g.length&&(n(g.at(-1))<20||n(p)<12)&&n(g.at(-1))+n(p)<=max)g[g.length-1]+=p;else g.push(p)}
+  return g.map(r=>({tokens:tokText(r),full:r.trim(),raw:r})).filter(l=>l.tokens.length>1);
+}
 function textLevels(raw,max){
+  if(max>=PARA)return paraLevels(raw,max);
   const clauses=[];let cur='';
   const chars=[...raw.replace(/\r/g,'')];
   chars.forEach((c,i)=>{cur+=c;if(PUNC.test(c)&&!/[，。！？；：,.!?;:\n」』”’）]/.test(chars[i+1]||'')||/[」』”’）]/.test(c)&&PUNC.test(chars[i-1]||'')){clauses.push(cur);cur=''}});
@@ -230,7 +250,7 @@ const near=(p,N)=>{const r=p/N|0,c=p%N,o=[];if(r)o.push(p-N);if(r<N-1)o.push(p+N
 // 找一條不會碰到自己的彎曲路線（避免出現捷徑）
 function findPath(N,L){
   for(let t=0;t<60;t++){
-    const path=[rnd(N*N)],on=new Set(path);let budget=1500;
+    const path=[rnd(N*N)],on=new Set(path);let budget=1500+L*40;
     const go=()=>{
       if(path.length===L)return true;if(--budget<0)return false;
       const cur=path.at(-1);
@@ -250,7 +270,7 @@ function alike(tok,type){
   return[...(LIKE[tok]||[])];
 }
 function buildMaze(level,set,all,diff){
-  const T=level.tokens,L=T.length;let N=Math.max(4,Math.ceil(Math.sqrt(L*2.05))),path;
+  const T=level.tokens,L=T.length;let N=Math.max(4,Math.ceil(Math.sqrt(L*(L>40?1.9:2.05)))),path;
   while(!(path=findPath(N,L)))N++;
   const at=new Map(path.map((p,i)=>[p,i])),cells=Array(N*N);
   path.forEach((p,i)=>cells[p]=T[i]);
@@ -405,13 +425,13 @@ $('list').onclick=e=>{
 /* ===== 出題 ===== */
 let E,eIdx=-1;
 function openEdit(s,i=-1){
-  eIdx=i;E=s?{...s}:load('rm-draft',null)||{t:'text',n:'',c:'',m:28,d:1};
+  eIdx=i;E=s?{...s}:load('rm-draft',null)||{t:'text',n:'',c:'',m:PARA,d:1};
   $('eTitle').value=E.n;$('eText').value=E.c;show('edit');scrollTo(0,0);drawEdit();
 }
 function drawEdit(){
   const T=TYPES[E.t];
   seg('types',Object.entries(TYPES).map(([k,v])=>[k,v.name]),E.t,v=>{E.t=v;drawEdit()});
-  seg('lens',LENS.map(n=>[n,n+' 字']),E.m||28,v=>{E.m=+v;drawEdit()});
+  seg('lens',LENS.map(n=>[n,n===PARA?'整段（最多 '+n+' 字）':n+' 字']),E.m||28,v=>{E.m=+v;drawEdit()});
   seg('eDiffs',DIFF.map((d,i)=>[i,d]),E.d??1,v=>{E.d=+v;drawEdit()});
   $('lenRow').hidden=E.t!=='text';$('eLabel').textContent=T.label;$('eText').placeholder=T.ph;
   E.n=$('eTitle').value.trim();E.c=$('eText').value;
@@ -427,7 +447,7 @@ $('eText').oninput=$('eTitle').oninput=drawEdit;
 // 把內建題庫帶進來，可以修改、派任務
 $('pickBtn').onclick=()=>{
   popup(`<h2>選一份題庫</h2><select id="pk" aria-label="內建題庫">${TABS.filter(t=>t[0]!=='mine').map(([g,n])=>`<optgroup label="${n}">${BANK.map((b,i)=>b.g===g?`<option value="${i}">${esc(b.n)}・${esc(b.s)}</option>`:'').join('')}</optgroup>`).join('')}</select><div>會取代目前輸入的內容。</div><div class="row"><button class="btn" id="no">取消</button><button class="btn main" id="ok">帶入</button></div>`,
-  {no:closePop,ok(){const b=BANK[$('pk').value];E.t=b.t;$('eTitle').value=b.n;$('eText').value=b.c;closePop();drawEdit()}})};
+  {no:closePop,ok(){const b=BANK[$('pk').value];E.t=b.t;E.m=PARA;$('eTitle').value=b.n;$('eText').value=b.c;closePop();drawEdit()}})};
 $('newBtn').onclick=()=>openEdit();$('eBack').onclick=home;
 $('tryBtn').onclick=()=>{fromEdit=true;play(cur(),E.d??1)};
 $('saveBtn').onclick=()=>{
