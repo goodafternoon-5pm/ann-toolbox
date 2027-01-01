@@ -9,7 +9,7 @@
 <style>:root{--bg:#E3EEFB;--star-gold:#F7D56A;--star-white:#FFFFFF;--star-pink:#F9C6D4;--ink:#5A4234;--ink-soft:#8A7260;
 --pick-blue:#C9DDF7;--pick-cream:#FBE49A;--pick-mint:#CDEFD9;--pick-peach:#FDD5BE;--pick-aqua:#C4E8EE;--accent-pink:#F08CA8;--highlight:#F9D86B}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font-family:"jf-openhuninn","Zen Maru Gothic",sans-serif;font-weight:700;font-size:20px;line-height:1.4;overflow:hidden}
 [hidden]{display:none!important}
 .star{position:fixed;z-index:-1;font-size:26px}
@@ -142,6 +142,12 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 @media (max-width:600px){#stBox{flex-wrap:wrap;gap:10px 12px;align-content:center}#stHold{order:-1;flex:1 0 100%;height:calc(100% - 96px)}.pad{flex:none}.pad:last-child{margin-left:auto;padding-right:10px}.pad:first-child{padding-left:10px}}
 .goods:has([data-k=rocket]){grid-template-columns:repeat(2,minmax(0,1fr))}
 
+.tri{width:30px;height:34px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%);pointer-events:none}
+.tri.l{transform:scaleX(-1)}
+/* 玩動作遊戲時，連按不要變成「點兩下放大」；萬一放大了，仍可用兩指縮回來 */
+#vStage,#vStage *,#vArcade,#vArcade *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.zoomed #vStage,.zoomed #vStage *,.zoomed #vArcade,.zoomed #vArcade *{touch-action:pinch-zoom}
+
 /* 砸雪球 */
 #vArcade:has(.snow){touch-action:none;user-select:none;-webkit-user-select:none;gap:8px;max-width:none}
 .snTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
@@ -198,7 +204,7 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 <div class="view" id="vStage" hidden>
   <div class="bar" id="stTop"><b id="stFloor"></b><span id="stRank"></span><span id="stCoin"></span><span id="stBag"></span><span id="stLeft"></span></div>
   <div id="stEnergy"><i></i><b></b></div>
-  <div class="grow" id="stBox"><div class="pad"><span data-c="L">◀</span><span data-c="R">▶</span></div><div class="grow" id="stHold"><canvas id="stage"></canvas></div><div class="pad"><span data-c="J">跳</span></div></div>
+  <div class="grow" id="stBox"><div class="pad"><span data-c="L" aria-label="左"><i class="tri l"></i></span><span data-c="R" aria-label="右"><i class="tri"></i></span></div><div class="grow" id="stHold"><canvas id="stage"></canvas></div><div class="pad"><span data-c="J">跳</span></div></div>
 </div>
 <!-- 學生：其他動作遊戲共用的空畫面 -->
 <div class="view" id="vArcade" hidden></div>
@@ -2893,14 +2899,16 @@ const Stairs = (() => {
   const W = 360, VIEW = 540;      // 遊戲世界的寬、看得到的高
   const GAP = 80;                 // 每一階的距離
   const REST = 20;                // 每幾階有一個休息站（一關）
-  const G = 1100, JUMP = 640, RUN = 240; // 重力、跳的力道、左右速度
+  const G = 1100, JUMP = 520, RUN = 260; // 重力、跳的力道、左右速度
+  const HIGH = 660;               // 穿彈跳鞋的力道：一次兩階（JUMP 是一次一階，調整時要重跑 reach.js）
+  const LIFT = 14;                // 升降平台上下移動多少
   const FULL = 18, LITTLE = 7;    // 體力：每跳一下用 1 格；答對補滿、答錯補這麼多
-  const FALL = 4, BACK = 4;       // 掉下去扣幾格體力、退回幾階
-  const THORN = 3;                // 踩到尖刺扣幾格體力
+  const FALL = 2, BACK = 3;       // 掉下去扣幾格體力、退回幾階
+  const THORN = 2;                // 踩到尖刺扣幾格體力
   // 道具：cost 是題目平均 10 分時的價錢；max 最多能有幾個
   const ITEMS = {
     balloon: { icon: "🎈", name: "救命氣球", cost: 20, max: 3, text: "掉下去時救你一次，不扣體力" },
-    boots: { icon: "👟", name: "彈跳鞋", cost: 20, max: 45, add: 15, text: "接下來 15 下跳得更高" },
+    boots: { icon: "👟", name: "彈跳鞋", cost: 20, max: 45, add: 15, text: "接下來 15 下，一次跳兩階" },
     bottle: { icon: "💧", name: "大水壺", cost: 30, max: 3, text: "體力上限多 5 格" },
     rocket: { icon: "🚀", name: "火箭", cost: 40, max: 1, text: "離開休息站時直接飛上 10 階" }
   };
@@ -2916,14 +2924,14 @@ const Stairs = (() => {
       if (memo[i]) return memo[i];
       if (i % REST === 0) return memo[i] = { i, type: "rest", w: W, x0: W / 2, side: 0, ph: 0, thorn: 0 };
       const L = Math.floor(i / REST), r = rnd(seed, i, 1);
-      const type = r > 0.93 ? "spring" : r < 0.16 ? "lift" : L >= 1 && r < 0.34 ? "move" : L >= 1 && r < 0.52 ? "spike" : L >= 2 && r < 0.68 ? "crack" : "";
-      const w = Math.max(70, 120 - 8 * L) + (type === "spike" ? 30 : 0), side = type === "move" ? 60 : 0;
+      const type = r < 0.16 ? "lift" : L >= 1 && r < 0.34 ? "move" : L >= 1 && r < 0.52 ? "spike" : L >= 2 && r < 0.68 ? "crack" : "";
+      const w = Math.max(80, 130 - 7 * L) + (type === "spike" ? 30 : 0), side = type === "move" ? 60 : 0;
       // thorn：尖刺在左邊（-1）或右邊（1）的那一半
       return memo[i] = { i, type, w, x0: w / 2 + side + rnd(seed, i, 2) * (W - w - 2 * side), side, ph: rnd(seed, i, 3) * 6, thorn: type === "spike" ? (rnd(seed, i, 4) < 0.5 ? -1 : 1) : 0 };
     }
     const s = { x: W / 2, y: 0, vx: 0, vy: 0, t: 0, cam: 0, best, bag: b, broken: {}, fly: 0, ground: null, plat };
     const px = (p, t = s.t) => p.type === "move" ? p.x0 + Math.sin(t * 1.1 + p.ph) * p.side : p.x0;
-    const py = (p, t = s.t) => p.i * GAP + (p.type === "lift" ? Math.sin(t * 1.3 + p.ph) * 22 : 0);
+    const py = (p, t = s.t) => p.i * GAP + (p.type === "lift" ? Math.sin(t * 1.3 + p.ph) * LIFT : 0);
     const gone = p => s.broken[p.i] <= s.t && s.t < s.broken[p.i] + 4; // 碎掉 4 秒後會長回來
     const near = (p, t) => { let d = s.x - px(p, t); if (d > W / 2) d -= W; if (d < -W / 2) d += W; return d; }; // 離平台中間多遠（算進左右相通）
     s.px = px; s.py = py; s.gone = gone; s.near = near;
@@ -2941,7 +2949,7 @@ const Stairs = (() => {
         const d = near(p);
         if (p.type !== "rest" && Math.abs(d) > p.w / 2 + 10 || gone(p)) { s.ground = null; s.vy = 0; }
         else if (p.thorn && d * p.thorn > 8) return hurt();
-        else if (jump) { s.ground = null; b.energy--; s.vy = b.boots > 0 ? 780 : JUMP; if (b.boots > 0) b.boots--; }
+        else if (jump) { s.ground = null; b.energy--; s.vy = b.boots > 0 ? HIGH : JUMP; if (b.boots > 0) b.boots--; }
       } else {
         s.vy = Math.max(-700, s.vy - G * dt); s.y += s.vy * dt;
         if (s.vy < 0) for (let i = Math.floor(y0 / GAP) + 1; i >= 0 && i * GAP >= s.y - 30; i--) {
@@ -2950,7 +2958,7 @@ const Stairs = (() => {
           s.y = py(p); s.vy = 0;
           if (i > s.best) s.best = i;
           if (p.thorn && d * p.thorn > 8) return hurt();
-          if (p.type === "spring") s.vy = 930; else s.ground = p;
+          s.ground = p;
           if (p.type === "crack") s.broken[i] = s.t + 0.9;
           on("land", p);
           if (p.type === "rest" && i > b.station) { b.station = i; return on("rest", i), true; }
@@ -3042,7 +3050,7 @@ function stairsUI(api) {
   const keys = new Set(), fingers = new Map();
   const say = t => { note = t; noteT = performance.now() + 1600; };
   const s = Stairs.create(api.seed, b, g.score, (e, v) => {
-    if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } if (v.type === "spring") say("彈簧！"); }
+    if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } }
     else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，體力少 " + Stairs.FALL);
     else if (e === "hurt") { squash = 1; say("踩到尖刺，體力少 " + Stairs.THORN); if (s.best > g.score) { g.score = s.best; sync(); } }
     else if (e === "empty") api.quiz("體力用完了！答對就補滿", (c, ok) => {
@@ -3065,10 +3073,12 @@ function stairsUI(api) {
     cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ctx.setTransform(k * d, 0, 0, k * d, 0, 0);
   }
   const INK = "#5A4234", SKY = ["#CDEFD9", "#C9DDF7", "#FDD5BE", "#C4E8EE", "#F9C6D4", "#FBE49A"];
-  const FILL = { rest: "#F7D56A", move: "#C9DDF7", lift: "#CDEFD9", spike: "#FFFFFF", crack: "#FDD5BE", spring: "#F08CA8", "": "#FFFFFF" };
+  const FILL = { rest: "#F7D56A", move: "#C9DDF7", lift: "#CDEFD9", spike: "#FFFFFF", crack: "#FDD5BE", "": "#FFFFFF" };
   const Y = y => Stairs.VIEW - (y - s.cam) - 20; // 世界座標 → 畫面
   function box(x, y, w, h, c) { ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x, y + 4, w, h, 7); ctx.fill(); ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill(); ctx.stroke(); }
   function text(t, x, y, size, align = "center", color = INK) { ctx.font = "700 " + size + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(t, x, y); }
+  // 平台上的雙向小箭頭。自己畫，不用文字符號，iPhone 才不會變成藍色方塊
+  function tips(x, y, h, v) { ctx.fillStyle = INK; for (const d of [-1, 1]) { ctx.beginPath(); if (h) { ctx.moveTo(x + d * 14, y); ctx.lineTo(x + d * 6, y - 4); ctx.lineTo(x + d * 6, y + 4); } else { ctx.moveTo(x, y + d * 6); ctx.lineTo(x - 5, y + d); ctx.lineTo(x + 5, y + d); } ctx.fill(); } }
   function draw() {
     const L = Math.floor(Math.max(0, s.y) / (Stairs.REST * Stairs.GAP));
     ctx.fillStyle = SKY[L % SKY.length]; ctx.fillRect(0, 0, Stairs.W, Stairs.VIEW);
@@ -3079,10 +3089,9 @@ function stairsUI(api) {
       if (s.gone(p)) continue;
       box(x - p.w / 2, y, p.w, 14, FILL[p.type]);
       if (p.type === "crack") { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y + 1); ctx.lineTo(x - 2, y + 7); ctx.lineTo(x - 6, y + 13); ctx.moveTo(x + 10, y + 1); ctx.lineTo(x + 5, y + 8); ctx.stroke(); }
-      if (p.type === "lift") text("↕", x, y + 7, 13);
-      if (p.type === "move") text("↔", x, y + 7, 13);
+      if (p.type === "lift") tips(x, y + 7, 0, 1);
+      if (p.type === "move") tips(x, y + 7, 1, 0);
       if (p.thorn) { const n = Math.floor((p.w / 2 - 8) / 11), x1 = p.thorn > 0 ? x + 8 : x - 8 - n * 11; ctx.fillStyle = "#8A7260"; ctx.strokeStyle = INK; ctx.lineWidth = 2; for (let j = 0; j < n; j++) { ctx.beginPath(); ctx.moveTo(x1 + j * 11, y); ctx.lineTo(x1 + j * 11 + 5.5, y - 13); ctx.lineTo(x1 + j * 11 + 11, y); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
-      if (p.type === "spring") text("⬆", x, y + 7, 13, "center", "#fff");
       if (i % 5 === 0) text(i, x, y + 26, 14);
     }
     // 同學爬到的最高點
@@ -3482,7 +3491,7 @@ const WAIT = 15000;
 const $ = id => document.getElementById(id);
 const el = (p, tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; p.append(e); return e; };
 const store = { get: k => { try { return localStorage.getItem("quizhouse_" + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem("quizhouse_" + k) : localStorage.setItem("quizhouse_" + k, v); } catch {} } };
-function view(id) { document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== id); }
+function view(id) { document.querySelectorAll(".view").forEach(v => v.hidden = v.id !== id); if (id === "vStage" || id === "vArcade") unzoom(); }
 const shown = id => !$(id).hidden;
 // 不跳出確認視窗：第一下變成「確定要…？」，3 秒內再按一次才執行
 function twice(btn, ask, run) {
@@ -3905,9 +3914,9 @@ function hostTick() {
   const ms = meta.endsAt - serverNow(); $("hLeft").textContent = "⏰ " + clock(ms);
   if (online && isOver()) finish();
 }
+// 選玩法；也可以在兩場之間換
 // 老師的開關：互動道具沒設定算關，同學互丟沒設定算開
 const optOn = k => { const v = (meta.opt || {})[k]; return k === "pvp" ? v !== 0 : !!v; };
-// 選玩法；也可以在兩場之間換
 function modesDraw() {
   const box = $("modes");
   if (!box.children.length) {
@@ -3976,6 +3985,20 @@ $("replay").onclick = () => {
   room().update(up).catch(console.error);
 };
 document.querySelectorAll("[data-close]").forEach(b => twice(b, "確定關閉？", () => room().remove().catch(console.error)));
+
+// ===== 避免手機放大 =====
+// iPhone 會把連按當成「點兩下放大」，放大後遊戲畫面又擋住縮小的手勢，就卡住了
+const zoomed = () => !!window.visualViewport && visualViewport.scale > 1.02;
+for (const id of ["vStage", "vArcade"]) for (const t of ["touchstart", "touchmove", "touchend"])
+  $(id).addEventListener(t, e => { if (e.cancelable && !(zoomed() && e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+document.addEventListener("dblclick", e => e.preventDefault());
+document.addEventListener("gesturestart", e => { if (!zoomed()) e.preventDefault(); });
+if (window.visualViewport) visualViewport.addEventListener("resize", () => document.documentElement.classList.toggle("zoomed", zoomed()));
+// 進入動作遊戲時，把已經放大的畫面縮回原本大小
+function unzoom() {
+  if (!zoomed()) return; const m = document.querySelector("meta[name=viewport]"), old = m.content;
+  m.content = old + ", maximum-scale=1"; setTimeout(() => m.content = old, 500);
+}
 
 // ===== 開啟網頁時 =====
 addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (shown("vStage") || shown("vArcade")) game.arcade.size(); else if (role === "host") hostDraw(); else if (role) studentDraw(); });
