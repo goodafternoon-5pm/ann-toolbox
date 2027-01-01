@@ -184,6 +184,14 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 @media (min-aspect-ratio:3/2){.fiGrid{grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){.fiTop{font-size:16px}.fiFoot{gap:6px}.fiFoot button{font-size:15px;padding:6px 8px}}
 @media (max-height:480px){#vArcade:has(.fiSea){display:grid;grid-template:auto 1fr/1fr auto}.fiTop{grid-column:1/3}.fiFoot{flex-direction:column;align-items:stretch}.fiFoot button{font-size:17px;padding:6px 12px}.fiBook{padding:6px;gap:6px}.fiBook .big{font-size:22px}}
+
+/* 打地鼠 */
+#vArcade:has(.mole){gap:8px;max-width:none}
+.moTop{justify-content:space-around;max-width:1000px;width:100%;margin:0 auto}
+.mo_n{background:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 14px}
+.mo_n.few{background:var(--pick-peach)}
+.mole{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
+.moleC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 </style>
 </head>
 <body>
@@ -4120,6 +4128,255 @@ ARCADE.fish = (() => {
   function hostStop() { if (big) { const b = big; big = null; b.v.stop(); } }
   return { start, pause, stop, host, resize() { pics(me); }, get me() { return me; } };
 })();
+</script>
+<script>// ===== 打地鼠（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
+// 各玩各的：遊戲都在學生自己的裝置上跑，網路只傳分數，所以網路慢也不影響。
+// Mole 是遊戲規則（不碰畫面，mole.bot.js 用它估難度）；下面的 ARCADE.mole 是畫面和操作。
+const Mole = (() => {
+  const RULE = {
+    uses: 26, wrong: 8,             // 新槌子可以敲幾下；答錯先修好幾下
+    gap: [0.95, 0.6],               // 隔幾秒冒出一隻：[剛開始, 快結束時]
+    stay: [2.1, 1.3],               // 一隻停留幾秒：[剛開始, 快結束時]
+    most: [3, 4],                   // 同時最多幾隻：[剛開始, 快結束時]
+    rabbit: 0.18, gold: 0.06, hat: 0.14, // 兔子、金地鼠、安全帽地鼠出現的機率，其他是一般地鼠
+    pt: { mole: 1, hat: 2, gold: 3 },    // 各得幾分
+    minus: 2,                       // 點到兔子扣幾分（最低 0 分）
+    late: 0.35                      // 剛躲回去或剛敲過的洞，幾秒內再點不算敲空
+  };
+  // 休息站的道具，金幣靠答題賺。max 最多能有幾個
+  const SHOP = {
+    gold: { icon: "✨", name: "金槌子", cost: 20, max: 20, add: 10, text: "接下來 10 次敲中，分數加倍" },
+    wide: { icon: "💥", name: "地震槌", cost: 20, max: 10, add: 5, text: "接下來 5 次敲中，旁邊的地鼠也一起趕走" },
+    bell: { icon: "🔔", name: "兔子鈴鐺", cost: 20, max: 3, text: "點到兔子時，擋掉一次扣分" },
+    iron: { icon: "🔩", name: "加強槌柄", cost: 30, max: 3, text: "每把槌子多敲 5 下" },
+    slow: { icon: "🐢", name: "慢慢鼠", cost: 30, max: 2, text: "地鼠停久一點才躲回去" }
+  };
+  const full = b => RULE.uses + 5 * (b.iron || 0);
+  const mix = (p, k) => p[0] + (p[1] - p[0]) * k;
+  // 一位學生的 9 個洞。b 是背包（n 是槌子還能敲幾下）；g.score 是分數
+  function create(b, g, rnd = Math.random) {
+    const w = { t: 1, holes: Array.from({ length: 9 }, () => ({ c: null, free: 0, rest: 0 })), next: 1.5, calm: 0 };
+    w.step = (dt, level) => {
+      w.t += dt;
+      for (const h of w.holes) if (h.c) {
+        if (h.c.out ? w.t > h.c.out + 0.4 : w.t > h.c.at + h.c.stay) { h.free = Math.max(h.free, w.t + RULE.late); h.rest = w.t + 0.4; h.c = null; }
+      }
+      const up = w.holes.filter(h => h.c && !h.c.out), good = up.some(h => h.c.type !== "rabbit");
+      w.calm = good ? 0 : w.calm + dt;
+      if (w.t < w.next || up.length >= Math.round(mix(RULE.most, level))) return;
+      const room = w.holes.filter(h => !h.c && w.t > h.rest); if (!room.length) return;
+      w.next = w.t + mix(RULE.gap, level) * (0.75 + rnd() * 0.5);
+      const r = rnd(); let type = "mole";
+      if (r < RULE.rabbit) { if (w.calm < 1) type = "rabbit"; } // 太久沒有地鼠時，不出兔子
+      else if (r < RULE.rabbit + RULE.gold) type = "gold";
+      else if (r < RULE.rabbit + RULE.gold + RULE.hat) type = "hat";
+      const stay = mix(RULE.stay, level) * (type === "gold" ? 0.75 : type === "hat" ? 1.25 : 1) * (1 + 0.25 * (b.slow || 0));
+      room[Math.floor(rnd() * room.length)].c = { type, hp: type === "hat" ? 2 : 1, at: w.t, stay, out: 0, bump: 0 };
+    };
+    // 敲第 i 個洞，回傳發生了什麼事：[{ i, kind, pt }]
+    w.hit = i => {
+      const h = w.holes[i], c = h.c;
+      if (b.n <= 0) return [];
+      if (!c || c.out) { if (c || w.t < h.free) return []; b.n--; return [{ i, kind: "miss" }]; }
+      b.n--;
+      if (c.type === "rabbit") {
+        c.out = w.t;
+        if (b.bell > 0) { b.bell--; return [{ i, kind: "bell" }]; }
+        const pt = Math.min(g.score, RULE.minus); g.score -= pt; return [{ i, kind: "rabbit", pt }];
+      }
+      if (c.hp > 1) { c.hp--; c.bump = w.t; c.stay += 0.5; return [{ i, kind: "hat" }]; } // 安全帽飛走，再敲一下
+      const list = [i], x2 = b.gold > 0 ? 2 : 1;
+      if (b.gold > 0) b.gold--;
+      if (b.wide > 0) {
+        b.wide--;
+        w.holes.forEach((o, j) => { if (j !== i && o.c && !o.c.out && o.c.type !== "rabbit" && Math.abs(j % 3 - i % 3) < 2 && Math.abs(Math.floor(j / 3) - Math.floor(i / 3)) < 2) list.push(j); });
+      }
+      return list.map(j => { const o = w.holes[j].c, pt = RULE.pt[o.type] * x2; o.out = w.t; g.score += pt; return { i: j, kind: "hit", pt }; });
+    };
+    // 躲進洞裡（答題或逛休息站時），回來再重新冒出來
+    w.clear = () => { w.holes.forEach(h => { h.c = null; h.free = w.t + 1; h.rest = 0; }); w.next = w.t + 0.6; };
+    return w;
+  }
+  return { RULE, SHOP, full, create };
+})();
+
+if (typeof module !== "undefined") module.exports = Mole;
+else {
+Modes.LIST.mole = { icon: "🔨", name: "打地鼠", rule: "地鼠冒出來就敲，小心別敲到兔子。槌子壞了就答題修好，分數最高的人獲勝。", unit: " 分" };
+ARCADE.mole = (() => {
+  const { RULE, SHOP, full } = Mole, ink = "#5A4234", FONT = 'px "jf-openhuninn","Zen Maru Gothic",sans-serif';
+  const KEYS = [7, 8, 9, 4, 5, 6, 1, 2, 3]; // 和數字鍵盤的位置一樣
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const slowDown = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let me = null;
+
+  // ===== 畫圖 =====
+  function label(g, t, x, y, s, bg, max) {
+    g.font = "700 " + s + FONT; let w = g.measureText(t).width;
+    if (w > max - 24) { s *= (max - 24) / w; g.font = "700 " + s + FONT; w = max - 24; }
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x - w / 2 - 10, y - s * 0.75, w + 20, s * 1.5, s * 0.5); g.fill(); g.stroke(); g.fillStyle = ink; g.fillText(t, x, y + 1);
+  }
+  const shape = (g, fill, draw, line = 3) => { g.beginPath(); draw(); g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = ink; g.stroke(); } };
+  const dot = (g, x, y, r, fill = ink) => shape(g, fill, () => g.arc(x, y, r, 0, 7), 0);
+  // 一隻地鼠或兔子；原點在洞口中央，s 是大小
+  function critter(g, c, s, hurt) {
+    const rabbit = c.type === "rabbit", top = rabbit ? -0.52 * s : -0.74 * s, W = s * (rabbit ? 0.34 : 0.39);
+    if (rabbit) for (const d of [-1, 1]) { // 長耳朵
+      shape(g, "#fff", () => g.ellipse(d * s * 0.14, top - s * 0.13, s * 0.085, s * 0.25, d * 0.12, 0, 7));
+      shape(g, "#F9C6D4", () => g.ellipse(d * s * 0.14, top - s * 0.12, s * 0.04, s * 0.17, d * 0.12, 0, 7), 0);
+    }
+    const body = rabbit ? "#fff" : c.type === "gold" ? "#F7D56A" : "#B98A68";
+    shape(g, body, () => g.roundRect(-W, top, W * 2, s * 1.1, [W, W, 0, 0]));
+    const y = top + s * 0.27;
+    g.lineCap = "round"; g.lineWidth = 3; g.strokeStyle = ink;
+    for (const d of [-1, 1]) {
+      if (hurt) { g.beginPath(); g.moveTo(d * s * 0.19, y - s * 0.05); g.lineTo(d * s * 0.1, y); g.lineTo(d * s * 0.19, y + s * 0.05); g.stroke(); } // ＞＜
+      else dot(g, d * s * 0.14, y, s * 0.04);
+      dot(g, d * s * 0.23, y + s * 0.11, s * 0.045, "#F9A9B8");
+    }
+    if (rabbit) {
+      dot(g, 0, y + s * 0.08, s * 0.03, "#F08CA8");
+      shape(g, "#fff", () => g.rect(-s * 0.045, y + s * 0.13, s * 0.09, s * 0.08), 2);
+    } else {
+      shape(g, "#FDE8D8", () => g.ellipse(0, y + s * 0.14, s * 0.15, s * 0.1, 0, 0, 7), 0);
+      shape(g, "#F08CA8", () => g.ellipse(0, y + s * 0.09, s * 0.07, s * 0.05, 0, 0, 7), 2);
+      for (const d of [-1, 1]) shape(g, "#FDE8D8", () => g.ellipse(d * s * 0.29, -s * 0.06, s * 0.1, s * 0.07, 0, 0, 7)); // 手
+    }
+    if (c.type === "hat" && c.hp > 1) hat(g, 0, top + s * 0.14, s);
+    if (c.type === "gold") star(g, 0, top + s * 0.1, s * 0.09);
+  }
+  function hat(g, x, y, s) {
+    shape(g, "#8FC7F0", () => { g.arc(x, y, s * 0.36, Math.PI, 0); g.closePath(); });
+    shape(g, "#8FC7F0", () => g.roundRect(x - s * 0.45, y - s * 0.04, s * 0.9, s * 0.09, s * 0.04));
+  }
+  function star(g, x, y, r, fill = "#fff") { shape(g, fill, () => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); }, 2); }
+  function hammer(g, x, y, s, k, gold) {
+    g.save(); g.translate(x + s * 0.62, y); g.rotate(slowDown ? 0 : (1 - k) * 0.9);
+    shape(g, "#D9A877", () => g.roundRect(-s * 0.35, -s * 0.05, s * 0.5, s * 0.1, 4));
+    shape(g, gold ? "#F9D86B" : "#F08CA8", () => g.roundRect(-s * 0.62, -s * 0.22, s * 0.28, s * 0.44, 8));
+    g.restore();
+  }
+
+  // ===== 學生 =====
+  function start(box, api) {
+    const game = api.game, b = game.bag = { n: RULE.uses, ...game.bag, ...players[uid].bag };
+    const top = el(box, "div", "bar moTop"), hudE = ["score", "n", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "mo_" + k), o), {});
+    const go = el(top, "button", "small", "⛺ 休息站"), field = el(box, "div", "grow mole"), c = el(field, "canvas", "moleC");
+    const s = me = { api, game, b, hudE, c, g: c.getContext("2d"), w: Mole.create(b, game), W: 0, H: 0, fx: [], swing: null, pick: 4, kb: false, hits: 0, broke: 0, busy: false, last: performance.now() };
+    c.onpointerdown = e => { e.preventDefault(); if (e.button) return; s.kb = false; const r = c.getBoundingClientRect(), i = holeAt(s, e.clientX - r.left, e.clientY - r.top); if (i >= 0) whack(s, i); };
+    c.oncontextmenu = e => e.preventDefault();
+    addEventListener("keydown", s.kd = e => {
+      if (s.busy || e.ctrlKey || e.metaKey || e.altKey) return;
+      const num = /^(?:Digit|Numpad)([1-9])$/.exec(e.code), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[e.key];
+      if (!num && !step && e.key !== " ") return;
+      if (e.target.closest && e.target.closest("button")) e.target.blur();
+      e.preventDefault(); s.kb = true;
+      if (num) { if (!e.repeat) whack(s, s.pick = KEYS.indexOf(+num[1])); }
+      else if (step) { const x = s.pick % 3, n = s.pick + step; if (n >= 0 && n < 9 && !(step === -1 && !x) && !(step === 1 && x === 2)) s.pick = n; }
+      else if (!e.repeat) whack(s, s.pick);
+    });
+    go.onclick = () => { if (!s.busy && !s.broke) api.shop({ title: "⛺ 休息站", items: SHOP, go: "🔨 回去打地鼠", bought: k => { if (k === "iron") b.n += 5; } }, () => resume(s)); };
+    s.timer = setInterval(() => hud(s), 250);
+    s.raf = requestAnimationFrame(function loop(t) { s.raf = requestAnimationFrame(loop); frame(s, t); });
+    api.show(); hud(s);
+  }
+  function stop() {
+    const s = me; if (!s) return; me = null;
+    removeEventListener("keydown", s.kd); clearInterval(s.timer); cancelAnimationFrame(s.raf);
+    // 最後兩秒的分數還沒送出就先送
+    if (s.dirty && s.api.alive() && meta && meta.state !== "lobby" && meta.round === s.game.round && players[uid]) s.api.sync(true);
+  }
+  function pause() { const s = me; if (s) s.busy = true; }
+  function resume(s) { if (me !== s) return; s.w.clear(); s.fx = []; s.swing = null; s.broke = 0; s.busy = false; s.last = performance.now(); s.api.show(); hud(s); }
+  // 9 個洞的位置：畫面很寬時集中在中間，手不用移太遠
+  function layout(s) {
+    const top = Math.min(s.H * 0.09, 44), ch = (s.H - top - 6) / 3, cw = Math.min(s.W / 3, ch * 1.9), x0 = (s.W - cw * 3) / 2;
+    return { cw, ch, x0, top, size: Math.min(ch / 1.2, cw / 1.12, 230), tip: top / 2 + 2, at: i => [x0 + cw * (i % 3 + 0.5), top + ch * (Math.floor(i / 3) + 0.8)] };
+  }
+  function holeAt(s, x, y) { const l = layout(s), c = Math.floor((x - l.x0) / l.cw), r = Math.floor((y - l.top) / l.ch); return c < 0 || c > 2 || r < 0 || r > 2 ? -1 : r * 3 + c; }
+  function whack(s, i) {
+    if (s.busy || s.broke || s.b.n <= 0) return;
+    const gold = s.b.gold > 0, out = s.w.hit(i); s.swing = { i, at: s.w.t, gold };
+    for (const o of out) {
+      const say = { miss: "敲空了", rabbit: o.pt ? "是兔子！－" + o.pt : "是兔子！", bell: "鈴鐺擋住了", hat: "再敲一下！", hit: "＋" + o.pt }[o.kind];
+      s.fx.push({ i: o.i, at: s.w.t, kind: o.kind, say }); if (o.kind === "hit") s.hits++;
+    }
+    if (!out.length) return;
+    s.dirty = true; s.api.sync();
+    if (s.b.n <= 0) s.broke = performance.now();
+    hud(s);
+  }
+  function frame(s, now) {
+    const dt = Math.min(0.1, (now - s.last) / 1000), W = s.c.clientWidth, H = s.c.clientHeight; s.last = now;
+    if (s.busy || !W || !H || !meta) return;
+    const r = Math.min(2, devicePixelRatio || 1), { g, w } = s;
+    if (s.W !== W || s.H !== H || s.r !== r) { Object.assign(s, { W, H, r }); s.c.width = W * r; s.c.height = H * r; }
+    // 越接近結束，地鼠越快
+    const level = clamp(1 - (meta.endsAt - serverNow()) / (meta.minutes * 60000), 0, 1);
+    if (!s.broke) w.step(dt, level); else w.t += dt;
+    if (s.b.n <= 0 && !s.broke) s.broke = now; // 重新整理後槌子還是壞的
+    const l = layout(s), z = l.size;
+    g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = "#CDEFD9"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#BCE5CB"; for (let y = 0; y < 3; y += 2) g.fillRect(0, l.top + y * l.ch, W, l.ch);
+    w.holes.forEach((h, i) => {
+      const [x, y] = l.at(i), c = h.c;
+      g.save(); g.translate(x, y);
+      shape(g, "#D9B38F", () => g.ellipse(0, z * 0.03, z * 0.54, z * 0.17, 0, 0, 7)); // 土堆
+      shape(g, "#6B4E3D", () => g.ellipse(0, 0, z * 0.46, z * 0.11, 0, 0, 7), 0);    // 洞
+      if (c) {
+        const age = w.t - c.at, left = c.at + c.stay - w.t;
+        const up = c.out ? clamp(1 - (w.t - c.out - 0.15) / 0.25, 0, 1) : clamp(Math.min(age, left) / 0.16, 0, 1);
+        const hurt = !!c.out || (c.bump && w.t - c.bump < 0.25);
+        g.beginPath(); g.rect(-z, -z * 2, z * 2, z * 2); g.ellipse(0, 0, z * 0.46, z * 0.11, 0, 0, Math.PI); g.clip();
+        g.translate(hurt && !slowDown ? Math.sin(w.t * 70) * z * 0.02 : 0, (1 - up) * z * 1.0);
+        if (c.out) g.scale(1.08, 0.86);
+        critter(g, c, z, hurt);
+      }
+      g.restore();
+      if (s.kb) { // 用鍵盤時，標出目前的洞和每個洞的數字鍵
+        if (i === s.pick) { g.strokeStyle = "#F08CA8"; g.lineWidth = 6; g.setLineDash([14, 8]); g.beginPath(); g.ellipse(x, y + z * 0.03, z * 0.56, z * 0.22, 0, 0, 7); g.stroke(); g.setLineDash([]); }
+        label(g, String(KEYS[i]), x - l.cw * 0.5 + 24, y, clamp(z * 0.16, 14, 24), "#fff", 60);
+      }
+    });
+    if (s.swing && w.t - s.swing.at < 0.2) { const [x, y] = l.at(s.swing.i); hammer(g, x, y - z * 0.6, z, clamp((w.t - s.swing.at) / 0.07, 0, 1), s.swing.gold); }
+    s.fx = s.fx.filter(f => w.t - f.at < 0.8);
+    for (const f of s.fx) {
+      const [x, y] = l.at(f.i), k = (w.t - f.at) / 0.8, good = f.kind === "hit";
+      g.globalAlpha = Math.min(1, 2.4 - 2.4 * k);
+      if (good && !slowDown) for (let i = 0; i < 6; i++) { const a = i * 1.05 - 0.3; star(g, x + Math.cos(a) * z * (0.3 + k * 0.35), y - z * 0.5 + Math.sin(a) * z * (0.25 + k * 0.3), z * 0.07, "#F9D86B"); }
+      if (f.kind === "hat" && !slowDown) hat(g, x + k * z * 0.5, y - z * (0.6 + k * 0.5), z * 0.8);
+      label(g, f.say, x, Math.max(20, y - z * (0.5 + k * 0.25)), clamp(z * 0.19, 17, 34), good ? "#F9D86B" : f.kind === "rabbit" ? "#FDD5BE" : "#fff", l.cw * 1.3);
+      g.globalAlpha = 1;
+    }
+    // 上方提示：開頭教玩法，之後顯示正在用的道具
+    const b = s.b, on = [b.gold > 0 && "✨ 加倍 " + b.gold + " 次", b.wide > 0 && "💥 地震 " + b.wide + " 次", b.bell > 0 && "🔔 " + b.bell].filter(Boolean).join("　");
+    const tip = s.hits < 3 ? (matchMedia("(pointer:coarse)").matches ? "點地鼠！長耳朵的兔子不要點" : "點地鼠或按數字鍵！長耳朵的兔子不要點") : on;
+    if (tip) label(g, tip, W / 2, l.tip, clamp(l.top * 0.5, 15, 22), "#fff", W);
+    if (s.broke) {
+      label(g, "🔨 槌子壞了！答題修好它", W / 2, H / 2, clamp(Math.min(W / 16, H / 9), 20, 44), "#F9D86B", W);
+      if (now - s.broke > 900) ask(s);
+    }
+  }
+  function ask(s) {
+    const b = s.b;
+    s.api.quiz("槌子壞了！答對換一把新的", (c, ok) => {
+      b.n = ok ? full(b) : RULE.wrong; if (ok) b.coin += c.score;
+      return ok ? "答對了！新槌子可以敲 " + b.n + " 下，＋" + c.score + " 金幣" : "先修一修，可以敲 " + RULE.wrong + " 下";
+    }, () => resume(s));
+    // 剛剛還在快速點畫面：等手停下來（最多 2.5 秒）才收答案，免得不小心選到
+    const o = $("opts"), t0 = performance.now(); let tap = t0; const seen = () => tap = performance.now();
+    o.style.pointerEvents = "none"; addEventListener("pointerdown", seen, true);
+    const t = setInterval(() => { const now = performance.now(); if (now - t0 < 600 || (now - tap < 400 && now - t0 < 2500)) return; clearInterval(t); removeEventListener("pointerdown", seen, true); o.style.pointerEvents = ""; }, 50);
+  }
+  function hud(s) {
+    if (!meta || !players[uid] || s.busy) return; const h = s.hudE;
+    h.score.textContent = s.game.score + " 分"; h.n.textContent = "🔨 還能敲 " + Math.max(0, s.b.n) + " 下"; h.n.classList.toggle("few", s.b.n < 5);
+    h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+  }
+  return { start, pause, stop, layout, get me() { return me; } };
+})();
+}
 </script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
