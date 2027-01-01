@@ -135,8 +135,11 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 #stBox{display:flex;align-items:center;justify-content:center;gap:12px}
 #stHold{height:100%;display:flex;align-items:center;justify-content:center;max-width:620px;min-width:0}
 #stage{border-radius:18px;outline:3px solid var(--ink);display:block}
-.arrow{font-size:44px;color:var(--ink-soft);opacity:.6;width:1.2em;text-align:center}
-@media (max-width:600px){.arrow{position:fixed;bottom:16px;z-index:2;pointer-events:none}.arrow:first-child{left:14px}.arrow:last-child{right:14px}}
+.pad{display:flex;gap:12px;flex:1;max-width:240px;justify-content:center}
+.pad span{width:clamp(76px,11vw,110px);height:clamp(76px,11vw,110px);flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;background:#fff;border:3px solid var(--ink);border-radius:28px;box-shadow:0 5px 0 var(--ink);cursor:pointer}
+.pad span:active{transform:translateY(4px);box-shadow:none}
+.pad [data-c=J]{background:var(--pick-cream)}
+@media (max-width:600px){#stBox{flex-wrap:wrap;gap:10px 12px;align-content:center}#stHold{order:-1;flex:1 0 100%;height:calc(100% - 96px)}.pad{flex:none}.pad:last-child{margin-left:auto;padding-right:10px}.pad:first-child{padding-left:10px}}
 .goods:has([data-k=rocket]){grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
@@ -186,8 +189,10 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
 <div class="view" id="vStage" hidden>
   <div class="bar" id="stTop"><b id="stFloor"></b><span id="stRank"></span><span id="stCoin"></span><span id="stBag"></span><span id="stLeft"></span></div>
   <div id="stEnergy"><i></i><b></b></div>
-  <div class="grow" id="stBox"><span class="arrow">◀</span><div class="grow" id="stHold"><canvas id="stage"></canvas></div><span class="arrow">▶</span></div>
+  <div class="grow" id="stBox"><div class="pad"><span data-c="L">◀</span><span data-c="R">▶</span></div><div class="grow" id="stHold"><canvas id="stage"></canvas></div><div class="pad"><span data-c="J">跳</span></div></div>
 </div>
+<!-- 學生：其他動作遊戲共用的空畫面 -->
+<div class="view" id="vArcade" hidden></div>
 <!-- 學生：休息站 -->
 <div class="view" id="vRest" hidden>
   <div class="bar"><b class="big" id="restHead"></b><b id="restCoin"></b></div>
@@ -285,6 +290,7 @@ textarea{flex:1;min-height:60px;resize:none;white-space:pre;overflow:auto}
   <div class="bar"><b class="big" id="hLeft"></b><span id="hCode2"></span><button class="small dash" id="stop">提早結束</button></div>
   <div id="boss" hidden><div id="bossFace">🐲</div><div id="hp"><i></i><b></b></div></div>
   <div class="grow" id="hill" hidden></div>
+  <div class="grow" id="arcHost" hidden></div>
   <div class="grid grow rank" id="rank"></div>
 </div>
 
@@ -2878,9 +2884,10 @@ const Stairs = (() => {
   const W = 360, VIEW = 540;      // 遊戲世界的寬、看得到的高
   const GAP = 80;                 // 每一階的距離
   const REST = 20;                // 每幾階有一個休息站（一關）
-  const G = 1100, JUMP = 600, RUN = 260; // 重力、跳的力道、左右速度
-  const FULL = 22, LITTLE = 8;    // 體力：每跳一下用 1 格；答對補滿、答錯補這麼多
-  const FALL = 5, BACK = 4;       // 掉下去扣幾格體力、退回幾階
+  const G = 1100, JUMP = 640, RUN = 240; // 重力、跳的力道、左右速度
+  const FULL = 18, LITTLE = 7;    // 體力：每跳一下用 1 格；答對補滿、答錯補這麼多
+  const FALL = 4, BACK = 4;       // 掉下去扣幾格體力、退回幾階
+  const THORN = 3;                // 踩到尖刺扣幾格體力
   // 道具：cost 是題目平均 10 分時的價錢；max 最多能有幾個
   const ITEMS = {
     balloon: { icon: "🎈", name: "救命氣球", cost: 20, max: 3, text: "掉下去時救你一次，不扣體力" },
@@ -2890,44 +2897,52 @@ const Stairs = (() => {
   };
   const bag = b => ({ coin: 0, energy: FULL, station: 0, balloon: 0, boots: 0, bottle: 0, rocket: 0, ...b });
   const full = b => FULL + 5 * b.bottle;
-  const price = (k, a) => Math.max(1, Math.round(ITEMS[k].cost * a / 10));
   // 同一間房、同一場，每個人的樓梯都一樣
   const rnd = (seed, i, k) => { let h = (seed ^ (i * 374761393) ^ (k * 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-  // s.bag 和外面共用；on(事件)：rest 到休息站、empty 體力用完、fall 掉下去、land 踩到
+  // s.bag 和外面共用；on(事件)：rest 到休息站、empty 體力用完、fall 掉下去、land 踩到、hurt 踩到尖刺
   function create(seed, b, best, on) {
     const memo = {};
     function plat(i) {
       if (memo[i]) return memo[i];
-      if (i % REST === 0) return memo[i] = { i, type: "rest", w: W, x0: W / 2 };
-      const L = Math.floor(i / REST), w = Math.max(66, 116 - 9 * L), r = rnd(seed, i, 1);
-      const type = r > 0.93 ? "spring" : L >= 1 && r < 0.3 ? "move" : L >= 2 && r < 0.5 ? "crack" : "";
-      const side = type === "move" ? 60 : 0;
-      return memo[i] = { i, type, w, x0: w / 2 + side + rnd(seed, i, 2) * (W - w - 2 * side), side, ph: rnd(seed, i, 3) * 6 };
+      if (i % REST === 0) return memo[i] = { i, type: "rest", w: W, x0: W / 2, side: 0, ph: 0, thorn: 0 };
+      const L = Math.floor(i / REST), r = rnd(seed, i, 1);
+      const type = r > 0.93 ? "spring" : r < 0.16 ? "lift" : L >= 1 && r < 0.34 ? "move" : L >= 1 && r < 0.52 ? "spike" : L >= 2 && r < 0.68 ? "crack" : "";
+      const w = Math.max(70, 120 - 8 * L) + (type === "spike" ? 30 : 0), side = type === "move" ? 60 : 0;
+      // thorn：尖刺在左邊（-1）或右邊（1）的那一半
+      return memo[i] = { i, type, w, x0: w / 2 + side + rnd(seed, i, 2) * (W - w - 2 * side), side, ph: rnd(seed, i, 3) * 6, thorn: type === "spike" ? (rnd(seed, i, 4) < 0.5 ? -1 : 1) : 0 };
     }
-    const s = { x: W / 2, y: 0, vx: 0, vy: 0, t: 0, cam: 0, best, bag: b, broken: {}, fly: 0, plat };
+    const s = { x: W / 2, y: 0, vx: 0, vy: 0, t: 0, cam: 0, best, bag: b, broken: {}, fly: 0, ground: null, plat };
     const px = (p, t = s.t) => p.type === "move" ? p.x0 + Math.sin(t * 1.1 + p.ph) * p.side : p.x0;
-    const gone = p => s.broken[p.i] > s.t;
-    s.px = px; s.gone = gone;
-    function put(i) { const p = plat(i); delete s.broken[i]; s.x = px(p); s.y = i * GAP; s.vx = 0; s.vy = JUMP; s.cam = s.y - 150; }
+    const py = (p, t = s.t) => p.i * GAP + (p.type === "lift" ? Math.sin(t * 1.3 + p.ph) * 22 : 0);
+    const gone = p => s.broken[p.i] <= s.t && s.t < s.broken[p.i] + 4; // 碎掉 4 秒後會長回來
+    const near = (p, t) => { let d = s.x - px(p, t); if (d > W / 2) d -= W; if (d < -W / 2) d += W; return d; }; // 離平台中間多遠（算進左右相通）
+    s.px = px; s.py = py; s.gone = gone; s.near = near;
+    function put(i) { const p = plat(i); delete s.broken[i]; s.ground = p; s.x = px(p) - p.thorn * p.w / 4; s.y = py(p); s.vx = s.vy = 0; s.cam = s.y - 150; }
     s.put = put;
     put(Math.max(b.station, best - BACK, 0));
-    s.launch = () => { if (b.rocket) { b.rocket = 0; s.fly = (Math.round(s.y / GAP) + 10) * GAP; } };
-    function tick(dt, dir) {
-      s.t += dt;
+    s.launch = () => { if (b.rocket) { b.rocket = 0; s.ground = null; s.fly = (Math.round(s.y / GAP) + 10) * GAP; } };
+    function tick(dt, dir, jump) {
+      const t0 = s.t, y0 = s.y; s.t += dt;
       s.vx += Math.max(-RUN * 8 * dt, Math.min(RUN * 8 * dt, dir * RUN - s.vx));
       s.x = (s.x + s.vx * dt + W) % W; // 從左邊出去，會從右邊回來
       if (s.fly) { s.y += 900 * dt; if (s.y >= s.fly) { s.fly = 0; s.vy = 250; const f = Math.floor(s.y / GAP); if (f > s.best) s.best = f; } }
-      else {
-        const y0 = s.y; s.vy = Math.max(-700, s.vy - G * dt); s.y += s.vy * dt;
-        if (s.vy < 0) for (let i = Math.floor(y0 / GAP); i * GAP >= s.y && i >= 0; i--) {
-          const p = plat(i); if (i * GAP > y0 || gone(p)) continue;
-          let d = Math.abs(s.x - px(p)); d = Math.min(d, W - d);
-          if (d > p.w / 2 + 12) continue;
-          s.y = i * GAP; b.energy--;
-          s.vy = p.type === "spring" ? 900 : b.boots > 0 ? 730 : JUMP; if (b.boots > 0) b.boots--;
-          if (p.type === "crack") s.broken[i] = s.t + 4;
+      else if (s.ground) {
+        const p = s.ground; s.x = (s.x + px(p) - px(p, t0) + W) % W; s.y = py(p);
+        const d = near(p);
+        if (p.type !== "rest" && Math.abs(d) > p.w / 2 + 10 || gone(p)) { s.ground = null; s.vy = 0; }
+        else if (p.thorn && d * p.thorn > 8) return hurt();
+        else if (jump) { s.ground = null; b.energy--; s.vy = b.boots > 0 ? 780 : JUMP; if (b.boots > 0) b.boots--; }
+      } else {
+        s.vy = Math.max(-700, s.vy - G * dt); s.y += s.vy * dt;
+        if (s.vy < 0) for (let i = Math.floor(y0 / GAP) + 1; i >= 0 && i * GAP >= s.y - 30; i--) {
+          const p = plat(i); if (gone(p) || y0 < py(p, t0) - 1 || s.y > py(p)) continue;
+          const d = near(p); if (p.type !== "rest" && Math.abs(d) > p.w / 2 + 10) continue;
+          s.y = py(p); s.vy = 0;
           if (i > s.best) s.best = i;
+          if (p.thorn && d * p.thorn > 8) return hurt();
+          if (p.type === "spring") s.vy = 930; else s.ground = p;
+          if (p.type === "crack") s.broken[i] = s.t + 0.9;
           on("land", p);
           if (p.type === "rest" && i > b.station) { b.station = i; return on("rest", i), true; }
           if (b.energy <= 0) { b.energy = 0; return on("empty"), true; }
@@ -2941,36 +2956,97 @@ const Stairs = (() => {
       }
       s.cam = Math.max(s.cam, s.y - 340);
     }
+    // 踩到尖刺：扣體力，彈向安全的那一邊
+    function hurt() {
+      const p = s.ground || plat(Math.round(s.y / GAP));
+      b.energy = Math.max(0, b.energy - THORN); s.ground = null; s.vy = 300; s.x = (px(p) - p.thorn * p.w / 4 + W) % W; s.vx = 0;
+      on("hurt"); if (b.energy <= 0) return on("empty"), true;
+    }
     // 固定小步計算，快慢不同的裝置玩起來都一樣
     let rest = 0;
-    s.step = (sec, dir) => { rest = Math.min(0.1, rest + sec); while (rest >= 1 / 120) { rest -= 1 / 120; if (tick(1 / 120, dir)) { rest = 0; return; } } };
+    s.step = (sec, dir, jump) => { rest = Math.min(0.1, rest + sec); while (rest >= 1 / 120) { rest -= 1 / 120; if (tick(1 / 120, dir, jump)) { rest = 0; return; } } };
     return s;
   }
-  return { W, VIEW, GAP, REST, LITTLE, ITEMS, bag, full, price, create };
+  return { W, VIEW, GAP, REST, LITTLE, FALL, THORN, ITEMS, bag, full, create };
 })();
 if (typeof module !== "undefined") module.exports = Stairs;
 </script>
-<script>// ===== 動作遊戲的畫面與操作（上樓梯）。規則在 stairs.js =====
-// 流程：玩 → 體力用完就答題 → 接著玩；到休息站可以答題賺金幣、換道具
-function startStairs() {
-  const g = game, b = g.bag = Stairs.bag(players[uid].bag), cv = $("stage"), ctx = cv.getContext("2d");
-  const seed = +code * 97 + meta.round, avg = g.avg;
-  let on = false, raf = 0, last = 0, sent = 0, hold = 0, left = 0, why = "", note = "", noteT = 0, squash = 0;
+<script>// ===== 動作遊戲共用：能量用完跳題目、休息站（答題賺金幣、換道具）、存檔 =====
+// 新遊戲這樣登記（程式放自己的檔案）：
+//   ARCADE.snow = {
+//     start(box, api) { … },  開始；box 是空的畫面 <div>，先呼叫 api.show() 才看得到
+//     pause() { … },          跳出題目或休息站時，停止動畫和輸入
+//     stop() { … },           結束；移除自己加的監聽和計時器
+//     host(box) { … },        （可省略）老師大螢幕，每次有人更新就會呼叫一次
+//     resize() { … },         （可省略）畫面大小改變
+//     hit(v) { … }            （可省略）收到別人用 api.send 傳來的 { from, type, n }
+//   };
+//   Modes.LIST.snow = { icon, name, rule, unit };
+const ARCADE = {};
+function arcadeStart() {
+  const g = game, def = ARCADE[g.mode], box = $("vArcade"); let sent = 0, later = 0, answer = null, after = null, off = null;
+  const alive = () => game === g;
+  const api = {
+    game: g,               // g.score 排名用的分數；g.bag 只能放數字，金幣是 g.bag.coin；g.avg 題目平均分數
+    seed: +code * 97 + meta.round, // 同一場每個人都一樣
+    alive,
+    show() { view("vArcade"); },
+    // 分數最多每 2 秒送一次，省流量；重要的時候用 sync(true) 馬上送
+    sync(now) { clearTimeout(later); const wait = sent + 2000 - Date.now(); if (now || wait <= 0) { sent = Date.now(); save(); } else later = setTimeout(() => alive() && api.sync(true), wait); },
+    // 跳一題。score(題目, 對不對) 改分數或補能量，回傳要顯示的文字；學生看完後呼叫 then()
+    quiz(title, score, then) { def.pause(); api.sync(true); answer = score; after = then; view("vPlay"); $("nextQ").textContent = "繼續"; ask(); $("fbText").textContent = title; },
+    // 開休息站。items 是道具表 { 代號: { icon, name, text, cost, max, add } }，買到的數量放在 g.bag[代號]
+    shop({ title, items, questions = 3, go = "繼續玩", bought }, then) {
+      def.pause(); let left = questions; const b = g.bag, bx = $("restGoods"); bx.textContent = "";
+      const draw = () => {
+        view("vRest"); $("restHead").textContent = title; $("restGo").textContent = go; $("restCoin").textContent = "💰 " + b.coin;
+        $("restQuiz").textContent = left ? "📝 答題賺金幣（還有 " + left + " 題）" : "這站的題目答完了"; $("restQuiz").disabled = !left;
+        if (!bx.children.length) for (const key in items) { const d = el(bx, "button"); d.dataset.k = key; el(d, "b"); el(d, "span"); el(d, "em"); }
+        [...bx.children].forEach((d, i) => {
+          const key = d.dataset.k, it = items[key], cost = Math.max(1, Math.round(it.cost * g.avg / 10)), n = b[key] || 0, max = n + (it.add || 1) > it.max;
+          d.children[0].textContent = it.icon + " " + it.name + (n ? " ×" + n : ""); d.children[1].textContent = it.text; d.children[2].textContent = max ? "已經夠多了" : "💰 " + cost;
+          d.disabled = max || b.coin < cost; d.style.background = "var(" + COLORS[i % 5] + ")";
+          d.onclick = () => { if (b.coin < cost) return; b.coin -= cost; b[key] = n + (it.add || 1); if (bought) bought(key); api.sync(true); draw(); };
+        });
+      };
+      $("restQuiz").onclick = () => { if (!left) return; left--; api.quiz("答對可以拿雙倍金幣", (c, ok) => { if (!ok) return ""; b.coin += c.score * 2; return "答對了！＋" + c.score * 2 + " 金幣"; }, draw); };
+      $("restGo").onclick = () => { api.sync(true); then(); };
+      draw();
+    },
+    // 對同學用道具或攻擊；對方的 hit() 會收到
+    send(id, type, n = 0) { return room("fx/" + id).push({ from: uid, type, n }).catch(console.error); }
+  };
+  g.bag.coin = g.bag.coin || 0;
+  if (def.hit) { const r = room("fx/" + uid), f = x => { r.child(x.key).remove().catch(console.error); if (alive()) def.hit(x.val()); }; r.on("child_added", f); off = () => r.off("child_added", f); }
+  g.arcade = { score: (c, ok) => answer(c, ok), next: () => after(), size: () => def.resize && def.resize(),
+    stop() { def.pause(); def.stop(); if (off) off(); clearTimeout(later); $("nextQ").textContent = "下一題"; box.textContent = ""; } };
+  box.textContent = ""; def.start(box, api);
+}
+</script>
+<script>// ===== 上樓梯：畫面與操作。規則在 stairs.js =====
+{
+let now = null; // 正在玩的這一場
+ARCADE.stairs = { start(box, api) { now = stairsUI(api); }, pause() { now && now.pause(); }, stop() { now && now.stop(); now = null; }, resize() { now && now.size(); } };
+function stairsUI(api) {
+  const g = api.game, sync = api.sync, b = g.bag = Stairs.bag(players[uid].bag), cv = $("stage"), ctx = cv.getContext("2d");
+  let on = false, raf = 0, last = 0, hold = 0, note = "", noteT = 0, squash = 0;
   const keys = new Set(), fingers = new Map();
   const say = t => { note = t; noteT = performance.now() + 1600; };
-  const s = Stairs.create(seed, b, g.score, (e, v) => {
+  const s = Stairs.create(api.seed, b, g.score, (e, v) => {
     if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } if (v.type === "spring") say("彈簧！"); }
-    else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，體力少 5");
-    else if (e === "empty") quizFor("energy");
-    else if (e === "rest") { left = 3; sync(true); pause(); showRest("第 " + v / Stairs.REST + " 關過關！"); }
+    else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，體力少 " + Stairs.FALL);
+    else if (e === "hurt") { squash = 1; say("踩到尖刺，體力少 " + Stairs.THORN); if (s.best > g.score) { g.score = s.best; sync(); } }
+    else if (e === "empty") api.quiz("體力用完了！答對就補滿", (c, ok) => {
+      b.energy = ok ? Stairs.full(b) : Stairs.LITTLE; if (ok) b.coin += c.score;
+      return ok ? "答對了！體力補滿，＋" + c.score + " 金幣" : "先補 " + Stairs.LITTLE + " 格體力";
+    }, play);
+    else if (e === "rest") api.shop({ title: "⛺ 第 " + v / Stairs.REST + " 關過關！", items: Stairs.ITEMS, go: "⬆ 繼續往上", bought: k => { if (k === "bottle") b.energy += 5; } }, () => { s.launch(); sync(true); play(); });
   });
-  // 分數最多每 2 秒送一次，省流量；重要的時候馬上送
-  let later = 0;
-  function sync(now) { clearTimeout(later); const wait = sent + 2000 - Date.now(); if (now || wait <= 0) { sent = Date.now(); save(); } else later = setTimeout(() => game === g && sync(true), wait); }
   function pause() { on = false; cancelAnimationFrame(raf); keys.clear(); fingers.clear(); }
   function play() { view("vStage"); hud(); size(); on = true; hold = performance.now() + 700; last = 0; raf = requestAnimationFrame(frame); }
-  function quizFor(w) { why = w; pause(); sync(true); view("vPlay"); $("nextQ").textContent = "繼續"; ask(); $("fbText").textContent = w === "energy" ? "體力用完了！答對就補滿" : "答對可以拿雙倍金幣"; }
-  const dir = () => { const f = [...fingers.values()].pop(); if (f) return f; return (keys.has("R") ? 1 : 0) - (keys.has("L") ? 1 : 0); };
+  const dir = () => { const f = [...fingers.values()].filter(c => c === "L" || c === "R").pop(); if (f) return f === "L" ? -1 : 1; return (keys.has("R") ? 1 : 0) - (keys.has("L") ? 1 : 0); };
+
+  const jump = () => keys.has("J") || [...fingers.values()].includes("J"); // 按住會一直跳
 
   // --- 畫面 ---
   let W = 1, H = 1, k = 1, ox = 0;
@@ -2980,7 +3056,7 @@ function startStairs() {
     cv.width = W * d; cv.height = H * d; cv.style.width = W + "px"; cv.style.height = H + "px"; ctx.setTransform(k * d, 0, 0, k * d, 0, 0);
   }
   const INK = "#5A4234", SKY = ["#CDEFD9", "#C9DDF7", "#FDD5BE", "#C4E8EE", "#F9C6D4", "#FBE49A"];
-  const FILL = { rest: "#F7D56A", move: "#C9DDF7", crack: "#FDD5BE", spring: "#F08CA8", "": "#FFFFFF" };
+  const FILL = { rest: "#F7D56A", move: "#C9DDF7", lift: "#CDEFD9", spike: "#FFFFFF", crack: "#FDD5BE", spring: "#F08CA8", "": "#FFFFFF" };
   const Y = y => Stairs.VIEW - (y - s.cam) - 20; // 世界座標 → 畫面
   function box(x, y, w, h, c) { ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x, y + 4, w, h, 7); ctx.fill(); ctx.fillStyle = c; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill(); ctx.stroke(); }
   function text(t, x, y, size, align = "center", color = INK) { ctx.font = "700 " + size + 'px "jf-openhuninn","Zen Maru Gothic",sans-serif'; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = color; ctx.fillText(t, x, y); }
@@ -2989,11 +3065,14 @@ function startStairs() {
     ctx.fillStyle = SKY[L % SKY.length]; ctx.fillRect(0, 0, Stairs.W, Stairs.VIEW);
     const lo = Math.max(0, Math.floor((s.cam - 20) / Stairs.GAP)), hi = Math.ceil((s.cam + Stairs.VIEW) / Stairs.GAP);
     for (let i = lo; i <= hi; i++) {
-      const p = s.plat(i), y = Y(i * Stairs.GAP), x = s.px(p);
+      const p = s.plat(i), y = Y(s.py(p)), x = s.px(p);
       if (p.type === "rest") { box(-6, y, Stairs.W + 12, 16, FILL.rest); text(i ? "⛺ 休息站 " + i : "起點", Stairs.W / 2, y + 30, 16); continue; }
       if (s.gone(p)) continue;
       box(x - p.w / 2, y, p.w, 14, FILL[p.type]);
       if (p.type === "crack") { ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8, y + 1); ctx.lineTo(x - 2, y + 7); ctx.lineTo(x - 6, y + 13); ctx.moveTo(x + 10, y + 1); ctx.lineTo(x + 5, y + 8); ctx.stroke(); }
+      if (p.type === "lift") text("↕", x, y + 7, 13);
+      if (p.type === "move") text("↔", x, y + 7, 13);
+      if (p.thorn) { const n = Math.floor((p.w / 2 - 8) / 11), x1 = p.thorn > 0 ? x + 8 : x - 8 - n * 11; ctx.fillStyle = "#8A7260"; ctx.strokeStyle = INK; ctx.lineWidth = 2; for (let j = 0; j < n; j++) { ctx.beginPath(); ctx.moveTo(x1 + j * 11, y); ctx.lineTo(x1 + j * 11 + 5.5, y - 13); ctx.lineTo(x1 + j * 11 + 11, y); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
       if (p.type === "spring") text("⬆", x, y + 7, 13, "center", "#fff");
       if (i % 5 === 0) text(i, x, y + 26, 14);
     }
@@ -3025,49 +3104,29 @@ function startStairs() {
   function frame(t) {
     if (!on || game !== g || !players[uid]) return;
     const dt = last ? (t - last) / 1000 : 0; last = t;
-    if (performance.now() >= hold) s.step(dt, dir());
+    if (performance.now() >= hold) s.step(dt, dir(), jump());
     if (!on) return;
     draw(); hud(); raf = requestAnimationFrame(frame);
   }
 
-  // --- 休息站 ---
-  function showRest(t) {
-    view("vRest"); if (t) $("restHead").textContent = "⛺ " + t;
-    $("restCoin").textContent = "💰 " + b.coin; $("restQuiz").textContent = left ? "📝 答題賺金幣（還有 " + left + " 題）" : "這站的題目答完了"; $("restQuiz").disabled = !left;
-    const bx = $("restGoods");
-    if (!bx.children.length) for (const key in Stairs.ITEMS) { const d = el(bx, "button"); d.dataset.k = key; el(d, "b"); el(d, "span"); el(d, "em"); }
-    [...bx.children].forEach((d, i) => {
-      const key = d.dataset.k, it = Stairs.ITEMS[key], cost = Stairs.price(key, avg), max = b[key] + (it.add || 1) > it.max;
-      d.children[0].textContent = it.icon + " " + it.name + (b[key] ? " ×" + b[key] : ""); d.children[1].textContent = it.text; d.children[2].textContent = max ? "已經夠多了" : "💰 " + cost;
-      d.disabled = max || b.coin < cost; d.style.background = "var(" + COLORS[i % 5] + ")";
-      d.onclick = () => { if (b.coin < cost) return; b.coin -= cost; b[key] += it.add || 1; if (key === "bottle") b.energy += 5; sync(true); showRest(); };
-    });
-  }
-  $("restQuiz").onclick = () => { if (left) { left--; quizFor("coin"); } };
-  $("restGo").onclick = () => { s.launch(); sync(true); play(); };
-
-  // --- 操作：按住左半邊或右半邊，或用 ← → 鍵 ---
-  const st = $("vStage"), side = e => e.clientX < innerWidth / 2 ? -1 : 1;
+  // --- 操作：按畫面上的 ◀ ▶ 跳，或用 ← → 和空白鍵（↑ 也可以跳） ---
+  const st = $("vStage"), side = e => { const c = document.elementFromPoint(e.clientX, e.clientY); return (c && c.closest("[data-c]") || { dataset: {} }).dataset.c; };
   const down = e => { e.preventDefault(); fingers.delete(e.pointerId); fingers.set(e.pointerId, side(e)); }, move = e => { if (fingers.has(e.pointerId)) fingers.set(e.pointerId, side(e)); }, up = e => fingers.delete(e.pointerId);
-  const kd = e => { const d = { ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R" }[e.key]; if (d && on) { e.preventDefault(); e.type === "keydown" ? keys.add(d) : keys.delete(d); } else if (d) keys.delete(d); };
+  const kd = e => { const d = { ArrowLeft: "L", a: "L", A: "L", ArrowRight: "R", d: "R", D: "R", ArrowUp: "J", w: "J", W: "J", " ": "J" }[e.key]; if (d && on) { e.preventDefault(); e.type === "keydown" ? keys.add(d) : keys.delete(d); } else if (d) keys.delete(d); };
   const blur = () => { keys.clear(); fingers.clear(); };
   st.addEventListener("pointerdown", down); st.addEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, up);
   addEventListener("keydown", kd); addEventListener("keyup", kd); addEventListener("blur", blur);
 
-  g.arcade = {
-    s, play, size: () => { size(); if (on) draw(); },
-    // 答完題：補體力或給金幣；回傳要顯示的文字
-    score(c, ok) {
-      if (why === "coin") { if (!ok) return ""; b.coin += c.score * 2; return "答對了！＋" + c.score * 2 + " 金幣"; }
-      b.energy = ok ? Stairs.full(b) : Stairs.LITTLE; if (ok) b.coin += c.score;
-      return ok ? "答對了！體力補滿，＋" + c.score + " 金幣" : "先補 " + Stairs.LITTLE + " 格體力";
-    },
-    next() { why === "coin" ? showRest() : play(); },
-    stop() { pause(); clearTimeout(later); $("nextQ").textContent = "下一題"; st.removeEventListener("pointerdown", down); st.removeEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) removeEventListener(t, up); removeEventListener("keydown", kd); removeEventListener("keyup", kd); removeEventListener("blur", blur); }
-  };
+  g.stairs = s; // 測試用
   play();
+  return {
+    pause, size: () => { size(); if (on) draw(); },
+    stop() { st.removeEventListener("pointerdown", down); st.removeEventListener("pointermove", move); for (const t of ["pointerup", "pointercancel"]) removeEventListener(t, up); removeEventListener("keydown", kd); removeEventListener("keyup", kd); removeEventListener("blur", blur); }
+  };
+}
 }
 </script>
+<script></script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
   apiKey: "AIzaSyAQGBnC63tGznvYPCTFpMmeceJobM25ssQ",
@@ -3250,7 +3309,7 @@ function startGame() {
   $("toShop").hidden = game.mode !== "shop";
   const fx = room("fx/" + uid), hit = s => hitBy(s.key, s.val());
   if (game.mode === "shop") { fx.on("child_added", hit); game.off = () => fx.off("child_added", hit); }
-  if (game.mode === "stairs") return startStairs();
+  if (ARCADE[game.mode]) return arcadeStart();
   view("vPlay"); ask();
 }
 function ask() {
@@ -3488,7 +3547,9 @@ function hostDraw() {
     view("vRank");
     const g = meta.game, box = $("rank"); box.textContent = "";
     $("boss").hidden = g !== "boss"; const up = g === "climb" || g === "stairs"; $("hill").hidden = !up; box.hidden = up;
-    if (up) { hill(); return hostTick(); }
+    if (up) { $("arcHost").hidden = true; hill(); return hostTick(); }
+    const own = ARCADE[g] && ARCADE[g].host; $("arcHost").hidden = !own;
+    if (own) { box.hidden = true; own.call(ARCADE[g], $("arcHost")); return hostTick(); }
     if (g === "boss") bossDraw();
     byScore().forEach(([id, p]) => {
       const d = el(box, "div", "p" + (p.on ? "" : " off")); d.style.background = colorOf(id);
@@ -3578,7 +3639,7 @@ $("replay").onclick = () => {
 document.querySelectorAll("[data-close]").forEach(b => twice(b, "確定關閉？", () => room().remove().catch(console.error)));
 
 // ===== 開啟網頁時 =====
-addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (shown("vStage")) game.arcade.size(); else if (role === "host") hostDraw(); else if (role) studentDraw(); });
+addEventListener("resize", () => { if (shown("vPlay")) fitPlay(); else if (shown("vStage") || shown("vArcade")) game.arcade.size(); else if (role === "host") hostDraw(); else if (role) studentDraw(); });
 (async () => {
   const want = new URLSearchParams(location.search).get("room"), last = store.get("room");
   $("name").value = store.get("name") || "";
