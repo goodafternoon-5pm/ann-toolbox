@@ -2870,11 +2870,12 @@ const Quiz = (() => {
         if (!it.opts.some(o => /^(以上|上述|以下)/.test(o))) shuffle(order);
         return { i, q: it.q, time: it.time, score: it.score, opts: order.map(k => it.opts[k]), ans: order.indexOf(it.ans) };
       },
-      wrong(i) {
+      // gap：隔幾題再出現
+      wrong(i, gap = GAP) {
         queue = queue.filter(x => x !== i);
         // 題目快出完時先補一輪，才隔得開
         while (queue.length < GAP && quiz.length > GAP) queue.push(...shuffle(quiz.map((_, k) => k).filter(k => k !== i && !queue.includes(k))));
-        queue.splice(GAP, 0, i);
+        queue.splice(gap, 0, i);
       }
     };
   }
@@ -2943,18 +2944,18 @@ const Stairs = (() => {
   const G = 1100, JUMP = 520, RUN = 260; // 重力、跳的力道、左右速度
   const HIGH = 660;               // 穿彈跳鞋的力道：一次兩階（JUMP 是一次一階，調整時要重跑 reach.js）
   const LIFT = 14;                // 升降平台上下移動多少
-  const FULL = 18, LITTLE = 7;    // 體力：每跳一下用 1 格；答對補滿、答錯補這麼多
-  const FALL = 2, BACK = 3;       // 掉下去扣幾格體力、退回幾階
-  const THORN = 2;                // 踩到尖刺扣幾格體力
+  const FULL = 4;                 // 體力：每跳一下用 1 格，用完就答題；答對補滿
+  const FALL = 1, BACK = 3;       // 掉下去扣幾格體力、退回幾階
+  const THORN = 1;                // 踩到尖刺扣幾格體力
   // 道具：cost 是題目平均 10 分時的價錢；max 最多能有幾個
   const ITEMS = {
     balloon: { icon: "🎈", name: "救命氣球", cost: 20, max: 3, text: "掉下去時救你一次，不扣體力" },
-    boots: { icon: "👟", name: "彈跳鞋", cost: 20, max: 45, add: 15, text: "接下來 15 下，一次跳兩階" },
-    bottle: { icon: "💧", name: "大水壺", cost: 30, max: 3, text: "體力上限多 5 格" },
+    boots: { icon: "👟", name: "彈跳鞋", cost: 20, max: 18, add: 6, text: "接下來 6 下，一次跳兩階" },
+    bottle: { icon: "💧", name: "大水壺", cost: 30, max: 1, text: "每次可以多跳 1 下" },
     rocket: { icon: "🚀", name: "火箭", cost: 40, max: 1, text: "離開休息站時直接飛上 10 階" }
   };
   const bag = b => ({ coin: 0, energy: FULL, station: 0, balloon: 0, boots: 0, bottle: 0, rocket: 0, ...b });
-  const full = b => FULL + 5 * b.bottle;
+  const full = b => FULL + b.bottle;
   // 同一間房、同一場，每個人的樓梯都一樣
   const rnd = (seed, i, k) => { let h = (seed ^ (i * 374761393) ^ (k * 668265263)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -2987,6 +2988,7 @@ const Stairs = (() => {
       if (s.fly) { s.y += 900 * dt; if (s.y >= s.fly) { s.fly = 0; s.vy = 250; const f = Math.floor(s.y / GAP); if (f > s.best) s.best = f; } }
       else if (s.ground) {
         const p = s.ground; s.x = (s.x + px(p) - px(p, t0) + W) % W; s.y = py(p);
+        if (b.energy <= 0) { b.energy = 0; return on("empty"), true; } // 休息站出來或重新進房時，體力已經用完
         const d = near(p);
         if (p.type !== "rest" && Math.abs(d) > p.w / 2 + 10 || gone(p)) { s.ground = null; s.vy = 0; }
         else if (p.thorn && d * p.thorn > 8) return hurt();
@@ -3025,7 +3027,7 @@ const Stairs = (() => {
     s.step = (sec, dir, jump) => { rest = Math.min(0.1, rest + sec); while (rest >= 1 / 120) { rest -= 1 / 120; if (tick(1 / 120, dir, jump)) { rest = 0; return; } } };
     return s;
   }
-  return { W, VIEW, GAP, REST, LITTLE, FALL, THORN, ITEMS, bag, full, create };
+  return { W, VIEW, GAP, REST, FALL, THORN, ITEMS, bag, full, create };
 })();
 if (typeof module !== "undefined") module.exports = Stairs;
 </script>
@@ -3042,8 +3044,14 @@ if (typeof module !== "undefined") module.exports = Stairs;
 //   Modes.LIST.snow = { icon, name, rule, unit };
 const ARCADE = {};
 function arcadeStart() {
-  const g = game, def = ARCADE[g.mode], box = $("vArcade"); let sent = 0, later = 0, answer = null, after = null, off = null;
+  const g = game, def = ARCADE[g.mode], box = $("vArcade"); let sent = 0, later = 0, answer = null, after = null, off = null, retry = false;
   const alive = () => game === g;
+  // 剛剛還在連點畫面：等手停下來（0.6～2.5 秒）才收答案，免得不小心選到
+  const lock = () => {
+    const o = $("opts"), t0 = performance.now(); let tap = t0; const seen = () => tap = performance.now();
+    o.style.pointerEvents = "none"; addEventListener("pointerdown", seen, true);
+    const t = setInterval(() => { const n = performance.now(); if (n - t0 < 600 || (n - tap < 400 && n - t0 < 2500)) return; clearInterval(t); removeEventListener("pointerdown", seen, true); o.style.pointerEvents = ""; }, 50);
+  };
   const api = {
     game: g,               // g.score 排名用的分數；g.bag 只能放數字，金幣是 g.bag.coin；g.avg 題目平均分數
     seed: +code * 97 + meta.round, // 同一場每個人都一樣
@@ -3051,8 +3059,12 @@ function arcadeStart() {
     show() { view("vArcade"); },
     // 分數最多每 2 秒送一次，省流量；重要的時候用 sync(true) 馬上送
     sync(now) { clearTimeout(later); const wait = sent + 2000 - Date.now(); if (now || wait <= 0) { sent = Date.now(); save(); } else later = setTimeout(() => alive() && api.sync(true), wait); },
-    // 跳一題。score(題目, 對不對) 改分數或補能量，回傳要顯示的文字；學生看完後呼叫 then()
-    quiz(title, score, then) { def.pause(); api.sync(true); answer = score; after = then; view("vPlay"); $("nextQ").textContent = "繼續"; ask(); $("fbText").textContent = title; },
+    // 跳出題目。score(題目, 對不對) 每題都會呼叫：改分數或補能量，回傳要顯示的文字。
+    // 答錯會接著再出一題，答對才呼叫 then() 回去玩；once 傳 true 就只出一題（休息站用）
+    quiz(title, score, then, once) {
+      def.pause(); api.sync(true); answer = (c, ok) => { retry = !once && !ok; $("nextQ").textContent = retry ? "再答一題" : "繼續"; const t = score(c, ok); return retry ? "" : t; };
+      after = then; view("vPlay"); ask(); $("fbText").textContent = title; lock();
+    },
     // 開休息站。items 是道具表 { 代號: { icon, name, text, cost, max, add } }，買到的數量放在 g.bag[代號]
     shop({ title, items, questions = 3, go = "繼續玩", bought }, then) {
       def.pause(); let left = questions; const b = g.bag, bx = $("restGoods"); bx.textContent = "";
@@ -3067,7 +3079,7 @@ function arcadeStart() {
           d.onclick = () => { if (b.coin < cost) return; b.coin -= cost; b[key] = n + (it.add || 1); if (bought) bought(key); api.sync(true); draw(); };
         });
       };
-      $("restQuiz").onclick = () => { if (!left) return; left--; api.quiz("答對可以拿雙倍金幣", (c, ok) => { if (!ok) return ""; b.coin += c.score * 2; return "答對了！＋" + c.score * 2 + " 金幣"; }, draw); };
+      $("restQuiz").onclick = () => { if (!left) return; left--; api.quiz("答對可以拿雙倍金幣", (c, ok) => { if (!ok) return ""; b.coin += c.score * 2; return "答對了！＋" + c.score * 2 + " 金幣"; }, draw, true); };
       $("restGo").onclick = () => { api.sync(true); then(); };
       draw();
     },
@@ -3076,7 +3088,7 @@ function arcadeStart() {
   };
   g.bag.coin = g.bag.coin || 0;
   if (def.hit) { const r = room("fx/" + uid), f = x => { r.child(x.key).remove().catch(console.error); if (alive()) def.hit(x.val()); }; r.on("child_added", f); off = () => r.off("child_added", f); }
-  g.arcade = { score: (c, ok) => answer(c, ok), next: () => after(), size: () => def.resize && def.resize(),
+  g.arcade = { score: (c, ok) => answer(c, ok), next() { if (!retry) return after(); ask(); $("fbText").textContent = "答對就可以繼續玩"; }, size: () => def.resize && def.resize(),
     stop() { def.pause(); def.stop(); if (off) off(); clearTimeout(later); $("nextQ").textContent = "下一題"; box.textContent = ""; } };
   box.textContent = ""; def.start(box, api);
 }
@@ -3092,13 +3104,13 @@ function stairsUI(api) {
   const say = t => { note = t; noteT = performance.now() + 1600; };
   const s = Stairs.create(api.seed, b, g.score, (e, v) => {
     if (e === "land") { squash = 1; if (s.best > g.score) { g.score = s.best; sync(); } }
-    else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，體力少 " + Stairs.FALL);
-    else if (e === "hurt") { squash = 1; say("踩到尖刺，體力少 " + Stairs.THORN); if (s.best > g.score) { g.score = s.best; sync(); } }
+    else if (e === "fall") say(v ? "🎈 氣球救了你！" : "掉下去了，少跳 " + Stairs.FALL + " 下");
+    else if (e === "hurt") { squash = 1; say("踩到尖刺，少跳 " + Stairs.THORN + " 下"); if (s.best > g.score) { g.score = s.best; sync(); } }
     else if (e === "empty") api.quiz("體力用完了！答對就補滿", (c, ok) => {
-      b.energy = ok ? Stairs.full(b) : Stairs.LITTLE; if (ok) b.coin += c.score;
-      return ok ? "答對了！體力補滿，＋" + c.score + " 金幣" : "先補 " + Stairs.LITTLE + " 格體力";
+      if (!ok) return ""; b.energy = Stairs.full(b); b.coin += c.score;
+      return "答對了！可以再跳 " + b.energy + " 下，＋" + c.score + " 金幣";
     }, play);
-    else if (e === "rest") api.shop({ title: "⛺ 第 " + v / Stairs.REST + " 關過關！", items: Stairs.ITEMS, go: "⬆ 繼續往上", bought: k => { if (k === "bottle") b.energy += 5; } }, () => { s.launch(); sync(true); play(); });
+    else if (e === "rest") api.shop({ title: "⛺ 第 " + v / Stairs.REST + " 關過關！", items: Stairs.ITEMS, go: "⬆ 繼續往上", bought: k => { if (k === "bottle") b.energy++; } }, () => { s.launch(); sync(true); play(); });
   });
   function pause() { on = false; cancelAnimationFrame(raf); keys.clear(); fingers.clear(); }
   function play() { view("vStage"); hud(); size(); on = true; hold = performance.now() + 700; last = 0; raf = requestAnimationFrame(frame); }
@@ -3157,7 +3169,7 @@ function stairsUI(api) {
     const f = Stairs.full(b);
     $("stFloor").textContent = "第 " + g.score + " 階"; $("stCoin").textContent = "💰 " + b.coin;
     $("stRank").textContent = "第 " + rankOf(uid) + " 名"; $("stLeft").textContent = "⏰ " + clock(meta.endsAt - serverNow());
-    $("stEnergy").firstElementChild.style.transform = "scaleX(" + Math.min(1, b.energy / f) + ")"; $("stEnergy").lastElementChild.textContent = "體力 " + b.energy;
+    $("stEnergy").firstElementChild.style.transform = "scaleX(" + Math.min(1, b.energy / f) + ")"; $("stEnergy").lastElementChild.textContent = "還能跳 " + b.energy + " 下";
     $("stBag").textContent = [b.balloon && "🎈×" + b.balloon, b.boots && "👟×" + b.boots].filter(Boolean).join(" ");
   }
   function frame(t) {
@@ -4243,10 +4255,10 @@ ARCADE.fish = (() => {
 // Mole 是遊戲規則（不碰畫面，mole.bot.js 用它估難度）；下面的 ARCADE.mole 是畫面和操作。
 const Mole = (() => {
   const RULE = {
-    uses: 10,                       // 一把槌子可以敲幾下；壞了要答對才有新的
-    gap: [0.55, 0.32],              // 隔幾秒冒出一隻：[剛開始, 快結束時]
-    stay: [1.7, 1.1],               // 一隻停留幾秒：[剛開始, 快結束時]
-    most: [4, 5],                   // 同時最多幾隻：[剛開始, 快結束時]
+    uses: 5,                        // 一把槌子可以敲幾下；壞了要答對才有新的
+    gap: [0.95, 0.6],               // 隔幾秒冒出一隻：[剛開始, 快結束時]
+    stay: [2.1, 1.3],               // 一隻停留幾秒：[剛開始, 快結束時]
+    most: [3, 4],                   // 同時最多幾隻：[剛開始, 快結束時]
     rabbit: 0.18, gold: 0.06, hat: 0.14, // 兔子、金地鼠、安全帽地鼠出現的機率，其他是一般地鼠
     pt: { mole: 1, hat: 2, gold: 3 },    // 各得幾分
     minus: 2,                       // 點到兔子扣幾分（最低 0 分）
@@ -4481,7 +4493,7 @@ ARCADE.mole = (() => {
   }
   function hud(s) {
     if (!meta || !players[uid] || s.busy) return; const h = s.hudE;
-    h.score.textContent = s.game.score + " 分"; h.n.textContent = "🔨 還能敲 " + Math.max(0, s.b.n) + " 下"; h.n.classList.toggle("few", s.b.n < 3);
+    h.score.textContent = s.game.score + " 分"; h.n.textContent = "🔨 還能敲 " + Math.max(0, s.b.n) + " 下"; h.n.classList.toggle("few", s.b.n < 2);
     h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
   }
   return { start, pause, stop, layout, get me() { return me; } };
@@ -4707,7 +4719,7 @@ function answer(k) {
   bs.forEach(b => b.disabled = true); bs[c.ans].classList.add("yes");
   const text = game.arcade ? game.arcade.score(c, ok) : Modes.answer(game.mode, game, c, ok, game.avg);
   if (ok) game.right++;
-  else { if (k >= 0) bs[k].classList.add("no"); game.wrong++; game.miss["q" + c.i] = (game.miss["q" + c.i] || 0) + 1; game.deck.wrong(c.i); }
+  else { if (k >= 0) bs[k].classList.add("no"); game.wrong++; game.miss["q" + c.i] = (game.miss["q" + c.i] || 0) + 1; game.deck.wrong(c.i, game.arcade ? 1 : undefined); /* 動作遊戲要答對才能繼續，所以剛看過答案的題目隔一題就再出現 */ }
   // 斷線時 Firebase 會先記著，連上後再送出
   save(); if (!game) return; // 最後一擊打倒魔王，遊戲已經結束
   scoreDraw();
