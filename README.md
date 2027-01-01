@@ -25,6 +25,7 @@
 | zhuyin-draw | 類別注音抽抽樂 |
 | zhuyin-dash | 注音衝衝衝 |
 | zhuyin-duel | 一叫高下ㄅㄆㄇ |
+| recite-maze | 背背迷宮 |
 | place-value-swap | 位值換換樂 |
 | place-value-blocks | 位值積木闖關 |
 | grab-number | 搶數字大作戰 |

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>背背迷宮</title>
+<meta name="claude:search" content="背背迷宮：用走迷宮的方式背課文、古詩、英文單字和句子。學生用搖桿一格一格走出正確的字，走過變藍，連錯兩格變紅。老師可以貼上自己的題庫，產生連結和 QR Code。A word-path maze game for memorising text.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+/* ===== 共用顏色與元件（可愛風新粗獷主義） ===== */
+:root{color-scheme:light;--bg:#E3EEFB;--gold:#F7D56A;--pink:#F9C6D4;--ink:#5A4234;--soft:#8A7260;
+--blue:#C9DDF7;--cream:#FBE49A;--mint:#CDEFD9;--peach:#FDD5BE;--aqua:#C4E8EE;--accent:#F08CA8;--hl:#F9D86B;
+--walk:#8CBDF5;--wrong:#F58383}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:20px/1.5 "jf-openhuninn","Huninn","Zen Maru Gothic","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cdefs%3E%3Cpath id='s' d='M0-10 3-3 10-3 4.500 2 6.500 9 0 5-6.500 9-4.500 2-10-3-3-3Z'/%3E%3C/defs%3E%3Cuse href='%23s' x='50' y='70' fill='%23F7D56A'/%3E%3Cuse href='%23s' x='330' y='40' fill='%23fff'/%3E%3Cuse href='%23s' x='210' y='190' fill='%23F9C6D4'/%3E%3Cuse href='%23s' x='380' y='260' fill='%23F7D56A'/%3E%3Cuse href='%23s' x='90' y='320' fill='%23fff'/%3E%3Cuse href='%23s' x='270' y='370' fill='%23F9C6D4'/%3E%3C/svg%3E")}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+.btn{min-height:48px;padding:8px 20px;border:3px solid var(--ink);border-radius:999px;background:#fff;box-shadow:0 4px 0 var(--ink);font-size:19px;line-height:1.3}
+.btn:active{transform:translateY(4px);box-shadow:none}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.on{background:var(--cream)}.btn.main{background:var(--mint)}.btn.dash{border-style:dashed}
+.card{background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink)}
+.tag{display:inline-block;background:var(--accent);color:#fff;border:3px solid var(--ink);border-radius:999px;padding:2px 16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== 首頁：選題庫 ===== -->
+<style>
+#home{max-width:1080px;margin:auto;padding:20px 16px 32px}
+#home header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:clamp(40px,8vw,60px);line-height:1.2;color:var(--accent)}
+h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
+#home .bar{margin:16px 0}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.set{display:flex;flex-direction:column;text-align:left;padding:14px 18px;min-height:112px;width:100%}
+.set:active{transform:translateY(6px);box-shadow:none}
+.set b{font-size:25px;line-height:1.3}.set small{font-size:17px;color:var(--soft)}
+.mine{display:flex;flex-direction:column;gap:14px}
+.mine .row{gap:8px}.mine .btn{padding:6px 14px;font-size:18px}
+#empty{padding:22px;grid-column:1/-1}
+</style>
+<main id="home">
+  <header><h1><span>背背迷宮</span></h1><div class="row"><button class="btn main" id="newBtn">📝 老師出題</button><button class="btn" id="taskBtn">📊 任務</button></div></header>
+  <div class="row bar" id="tabs"></div>
+  <div class="row bar"><span>難度</span><span class="row" id="diffs"></span></div>
+  <div id="list"></div>
+</main>
+
+<!-- ===== 遊戲畫面 ===== -->
+<style>
+#game{position:fixed;inset:0;display:grid;padding:10px;gap:8px;grid-template:"top" auto "say" auto "maze" minmax(0,1fr) "ctl" auto/minmax(0,1fr)}
+#top{grid-area:top;display:flex;gap:8px;align-items:center;justify-content:space-between}
+#top .btn{padding:6px 14px}
+#lvName{text-align:center;line-height:1.25;flex:1;overflow:hidden}
+#lvName b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lvName small{font-size:16px;color:var(--soft)}
+#say{grid-area:say;padding:6px 14px;min-height:52px;text-align:center;font-size:22px;display:flex;flex-direction:column;justify-content:center}
+#walked{white-space:nowrap;overflow:hidden;direction:rtl}#walked bdi{direction:ltr}
+#pills{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center}
+#pills span{padding:0 10px;border-radius:999px;border:2px solid transparent;color:var(--soft);font-size:20px}
+#pills .now{background:var(--cream);border-color:var(--ink);color:var(--ink);font-size:24px}#pills .ok{background:var(--blue)}
+#say.bad{background:#FFE1E1}
+#box{grid-area:maze;display:grid;place-items:center;overflow:visible}
+#maze{display:grid;gap:3px;background:var(--ink);border:4px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);touch-action:none}
+#maze button{position:relative;border:0;padding:0;background:#fff;border-radius:7px;line-height:1;display:grid;place-items:center;white-space:pre;text-align:center}
+#maze .walk{background:var(--walk)}#maze .bad{background:var(--wrong)}
+#maze .me{background:var(--walk);box-shadow:0 0 0 4px var(--hl),0 0 0 7px var(--ink);z-index:2}
+#maze .me.bad{background:var(--wrong)}
+/* 目前位置長出貓耳朵，不擋住字 */
+#maze .me::before,#maze .me::after{content:"";position:absolute;top:-19%;width:28%;height:21%;background:var(--hl);border:3px solid var(--ink);border-bottom:0;border-radius:80% 20% 0 0}
+#maze .me::before{left:2%}#maze .me::after{right:2%;border-radius:20% 80% 0 0}
+#maze .end{outline:4px dashed var(--accent);outline-offset:-5px}
+#maze .tip{animation:tip .5s 4 alternate;background:var(--hl)}
+#maze.shake{animation:shake .25s}
+@keyframes tip{to{background:#fff}}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#ctl{grid-area:ctl;display:flex;justify-content:space-around;align-items:center;gap:12px}
+#stat{font-size:18px;line-height:1.5;min-width:92px}
+#stick{width:clamp(124px,21vh,190px);aspect-ratio:1;border-radius:50%;background:var(--aqua);border:3px solid var(--ink);box-shadow:0 6px 0 var(--ink);position:relative;touch-action:none;flex:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#hint{white-space:nowrap;padding:8px 14px;flex:none}
+#stick i{position:absolute;font-style:normal;font-size:20px;line-height:1;transform:translate(-50%,-50%);pointer-events:none}
+#knob{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:var(--accent);border:3px solid var(--ink);box-shadow:inset 0 5px 0 #ffffff70;pointer-events:none}
+@media(orientation:landscape){#game{grid-template:"top maze" auto "say maze" auto "ctl maze" minmax(0,1fr)/minmax(270px,36%) minmax(0,1fr);gap:12px}
+#ctl{flex-direction:column;justify-content:space-evenly}#stat{display:flex;gap:14px}#walked{white-space:normal;direction:ltr;line-height:1.35}#top{flex-wrap:wrap}#stick{width:clamp(110px,34vh,230px)}}
+@media(orientation:landscape) and (max-height:500px){#ctl{flex-direction:row}#stat{display:block}#game{gap:6px}}
+</style>
+<section id="game" hidden>
+  <div id="top"><button class="btn" id="quit" aria-label="回首頁">🏠</button><div id="lvName"></div>
+    <button class="btn" id="mute" aria-label="聲音開關">🔊</button><button class="btn" id="redo" aria-label="換一張迷宮">🔄</button></div>
+  <div id="say" class="card"><div id="pills"></div><div id="walked"></div></div>
+  <div id="box"><div id="maze"></div></div>
+  <div id="ctl"><div id="stat"></div>
+    <div id="stick" role="group" aria-label="搖桿，也可以用鍵盤方向鍵"><i style="left:50%;top:12%">▲</i><i style="left:50%;top:88%">▼</i><i style="left:12%;top:50%">◀</i><i style="left:88%;top:50%">▶</i><div id="knob"></div></div>
+    <button class="btn on" id="hint">💡 提示</button></div>
+</section>
+
+<!-- ===== 出題畫面 ===== -->
+<style>
+#edit{max-width:980px;margin:auto;padding:16px}
+#edit .card{padding:18px;display:grid;gap:14px}
+#edit label{display:grid;gap:4px}
+#edit input[type=text],#edit textarea{width:100%;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;background:#fff;font-size:22px}
+#edit textarea{height:30vh;min-height:150px;resize:vertical;line-height:1.5}
+#edit p{margin:0;font-size:18px;color:var(--soft)}
+#check{background:var(--mint);border-radius:14px;padding:10px 14px}#check.no{background:var(--peach)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+</style>
+<section id="edit" hidden>
+  <div class="top"><span class="tag">老師出題</span><button class="btn" id="eBack">🏠 回首頁</button></div>
+  <div class="card">
+    <div class="row" id="types"></div>
+    <label>標題<input type="text" id="eTitle" maxlength="30" autocomplete="off"></label>
+    <label><span id="eLabel"></span><textarea id="eText" spellcheck="false"></textarea></label>
+    <div class="row"><button class="btn dash" id="csvBtn">📂 匯入 CSV／文字檔</button><input type="file" id="csv" accept=".csv,.tsv,.txt,text/plain,text/csv" hidden><p>也可以從 Excel、Google 試算表複製後直接貼上</p></div>
+    <div class="row" id="lenRow"><span>每關最多</span><span class="row" id="lens"></span></div>
+    <div class="row"><span>難度</span><span class="row" id="eDiffs"></span></div>
+    <div id="check" aria-live="polite"></div>
+    <div class="row"><button class="btn" id="tryBtn">▶ 試玩</button><button class="btn on" id="saveBtn">💾 存到我的題庫</button><button class="btn" id="qrBtn">🔗 自由練習 QR</button><button class="btn main" id="asBtn">📮 派任務</button></div>
+  </div>
+</section>
+
+<!-- ===== 老師：任務與完成情形 ===== -->
+<style>
+#tasks{max-width:1080px;margin:auto;padding:16px}
+#tBody{display:grid;gap:16px}
+#tBody>.card{padding:16px 18px}
+.tk{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.tk b{font-size:25px;display:block;line-height:1.3}.tk small{font-size:17px;color:var(--soft)}
+.tk .num{font-size:28px}
+.meter{height:20px;border:3px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff}.meter i{display:block;height:100%;background:var(--walk)}
+#who{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px}
+#who div{border:3px solid var(--ink);border-radius:18px;padding:8px 12px;background:#fff;line-height:1.35}
+#who .ok{background:var(--mint)}#who .ing{background:var(--cream)}
+#who b{font-size:24px}#who small{display:block;font-size:16px}
+#popCard input,#popCard select,#tBody input{width:100%;min-height:50px;border:3px solid var(--ink);border-radius:16px;padding:8px 14px;background:#fff;font:inherit;font-size:20px;color:inherit}
+#seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:12px}#seats .btn{padding:8px 4px;font-size:24px}
+</style>
+<section id="tasks" hidden>
+  <div class="top"><span class="tag">任務</span><div class="row"><button class="btn" id="tSet">⚙️ 連線設定</button><button class="btn" id="tBack">🏠 回首頁</button></div></div>
+  <div id="tBody"></div>
+</section>
+
+<!-- ===== 彈出視窗 ===== -->
+<style>
+#pop{position:fixed;inset:0;background:#5a423480;display:grid;place-items:center;padding:14px;z-index:9}
+#popCard{padding:22px;max-width:660px;width:100%;max-height:100%;overflow:auto;text-align:center;display:grid;gap:14px}
+#popCard .row{justify-content:center}
+#popCard h2{margin:0;font-size:32px;line-height:1.3}
+.full{font-size:26px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.stars{font-size:48px;line-height:1;color:var(--gold);-webkit-text-stroke:2px var(--ink)}
+#qrPic{display:grid;place-items:center}#qrPic svg{width:min(62vh,78vw,420px);height:auto;background:#fff}
+</style>
+<div id="pop" hidden><div id="popCard" class="card" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+
+/* ===== 設定：想改的話改這裡 ===== */
+const SITE='https://goodafternoon-5pm.github.io/ann-toolbox/recite-maze/'; // 正式網址（給 QR Code 用）
+const DIFF=['簡單','普通','困難'];
+const LENS=[15,20,28];            // 課文每關字數選項
+const WORD_LETTERS=18;            // 英文單字每關大約幾個字母
+const QR_MAX=900;                 // 一張 QR Code 最多放幾個字元
+const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
+ word:{name:'英文單字',unit:'個字母',label:'一行一個：英文,中文',ph:'apple,蘋果\nbanana,香蕉\norange,柳橙'},
+ sent:{name:'英文句子',unit:'個單字',label:'一行一句（要中文提示的話，後面加 | 再寫中文）',ph:'I like to read books. | 我喜歡看書。\nShe is my best friend. | 她是我最好的朋友。'}};
+
+/* ===== 內建題庫 t=題型 n=標題 s=說明 c=內容 ===== */
+const BANK=[
+{t:'text',n:'靜夜思',s:'李白',c:'床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。'},
+{t:'text',n:'春曉',s:'孟浩然',c:'春眠不覺曉，處處聞啼鳥。夜來風雨聲，花落知多少。'},
+{t:'text',n:'登鸛雀樓',s:'王之渙',c:'白日依山盡，黃河入海流。欲窮千里目，更上一層樓。'},
+{t:'text',n:'相思',s:'王維',c:'紅豆生南國，春來發幾枝。願君多采擷，此物最相思。'},
+{t:'text',n:'憫農',s:'李紳',c:'鋤禾日當午，汗滴禾下土。誰知盤中飧，粒粒皆辛苦。'},
+{t:'text',n:'江雪',s:'柳宗元',c:'千山鳥飛絕，萬徑人蹤滅。孤舟蓑笠翁，獨釣寒江雪。'},
+{t:'text',n:'絕句',s:'杜甫',c:'兩個黃鸝鳴翠柳，一行白鷺上青天。窗含西嶺千秋雪，門泊東吳萬里船。'},
+{t:'text',n:'楓橋夜泊',s:'張繼',c:'月落烏啼霜滿天，江楓漁火對愁眠。姑蘇城外寒山寺，夜半鐘聲到客船。'},
+{t:'text',n:'早發白帝城',s:'李白',c:'朝辭白帝彩雲間，千里江陵一日還。兩岸猿聲啼不住，輕舟已過萬重山。'},
+{t:'word',n:'動物',s:'8 個單字',c:'cat,貓\nrabbit,兔子\ntiger,老虎\nmonkey,猴子\nbird,鳥\nhorse,馬\nelephant,大象\nturtle,烏龜'},
+{t:'word',n:'水果',s:'7 個單字',c:'apple,蘋果\nbanana,香蕉\norange,柳橙\ngrape,葡萄\nlemon,檸檬\nmango,芒果\npeach,桃子'},
+{t:'word',n:'學校',s:'8 個單字',c:'teacher,老師\nstudent,學生\nschool,學校\nbook,書\npencil,鉛筆\neraser,橡皮擦\nruler,尺\ndesk,書桌'},
+{t:'word',n:'天氣',s:'6 個單字',c:'sunny,晴朗的\nrainy,下雨的\ncloudy,多雲的\nwindy,颳風的\nsnowy,下雪的\nstormy,暴風雨的'},
+{t:'sent',n:'日常生活',s:'5 個句子',c:'I get up at six every morning. | 我每天早上六點起床。\nWe go to school by bus. | 我們搭公車上學。\nMy mother is cooking in the kitchen. | 我媽媽正在廚房煮飯。\nHe plays basketball after school. | 他放學後打籃球。\nWhat do you want for dinner? | 你晚餐想吃什麼？'},
+{t:'sent',n:'介紹自己',s:'4 個句子',c:'I am ten years old. | 我十歲。\nI have a brother and two sisters. | 我有一個兄弟和兩個姊妹。\nMy favorite color is blue. | 我最喜歡的顏色是藍色。\nI want to be a teacher someday. | 我將來想當老師。'}];
+
+/* ===== 形近字、同音字表：同一組的字會互相當干擾，可以自己往後加（用空白隔開） ===== */
+const ALIKE='己已巳 人入八 大太犬天夫 木本末未禾 日目白旦曰 月用肉 土士王玉主 刀力刃 千干午牛 田由甲申 石右古 名各多 今令含 末未味 問間聞開關 明朋萌 晴睛清情請靜 青清蜻 跑抱泡飽炮袍 喝渴歇揭 像象向 在再 坐座 做作 的得地 他她它地池 你妳您 那哪 裡理里裏埋 遠園圓院員 近進盡 很恨狠根跟眼 更便使史 找我 思恩想相 忘望忙 頭頸項頂順須 低底抵 床庄麻 光先兄 疑凝擬 霜雪露霧雷電雲雨 前剪箭 舉與興 故敬做 鄉卿郎 春眷看着 眠眼 覺學攪 曉燒澆繞 處虎虛 啼蹄締帝 鳥烏島鳴 夜液衣 風鳳飛 聲聳磬 花化華話 落洛絡路露 知和如 少小沙 依衣伊 山出仙 盡畫書晝 黃橫廣 河何可哥 海每梅悔 流硫梳 欲浴裕 窮躬窗 里量 層曾增贈 樓摟數 紅江工功 豆逗頭 生星姓 南楠喃 國圖圍固 來萊夾 發登 幾機譏 枝技肢 願原源 君群 采彩菜採 此些 物勿吻 最撮 鋤助組 當堂常掌 汗汁汙 滴摘適敵 下卡不 誰推堆准難雖 盤般船 中忠鐘種 粒拉立 皆階楷 辛幸宰 苦若古 絕絡紀 徑經輕莖 蹤縱 滅威 孤狐抓 舟丹 翁公 獨濁燭 釣鈎鉤 寒塞賽 兩雨 個固 鸝麗 翠悴 柳抑仰 行街往 鷺鸕 窗窩 嶺領鄰 秋愁 泊怕拍柏帕伯 東凍柬 吳誤娛 萬邁 滿瞞 楓飄 漁魚 火灰 對封 姑估沽 蘇酥 城成誠 外列 寺時詩持待等 半伴 到倒 客容 朝潮嘲 辭亂 帝蒂 間簡 陵凌稜 還環 岸崖 猿猴 住往注柱 過遇 重童 孩該刻核 點店站 吃汽氣 說悅脫稅 讀賣續買 書畫 字子孔 老考孝者 師帥 校較效交郊 友有 家豕象 門們 心必 手毛 直真具 常嘗 快塊決缺 慢漫 長張帳脹 短矮 高亭 美羊差 愛受 拿拾 放方訪防房 收改攻 打扣 把爸吧爬 拔拋 提題 換喚 掉悼 接按 推拉 撞懂 草早 樹村材 葉菜 林森 果課裸棵 根銀 河湖 湖胡糊 波破披坡 浪狼 洋詳祥 渡度 深探 淺錢 燈登 照昭 熱熟勢 冷泠 暖緩 晚免勉 晨農 昨作 今令 年午 歲威 笑哭 歌歡 唱倡 聽廳德 喜善 怒努 怕伯 傷像 病疼 身射 跳挑桃逃 走起 步涉 坐座 站店 睡垂 醒星 飯飲館 茶荼 糖搪 包句 鞋靴 衣依 帽冒 布市 紅紙 藍籃 綠錄緣 色巴 白百 黑墨 又叉 也他 就鳩 才材 都部 只識 還遠 因困回 為偽 所近 以似 如奴 但坦 而面 且目 從徒 被披 讓嚷 給哈 比此 太大 正止 非韭 再冉 全金 每海 各名 另別 自目 己已 它宅 這道 什計 怎作 麼磨 呢泥 嗎媽馬罵 啊阿 吧把 辯辨瓣 辦辨 戴載栽 即既 燥躁操 冒昌 徽微 候侯 析拆折 拔撥 密蜜 練鍊 記紀計 事是 到道 功工 公共';
+const LIKE={};
+ALIKE.split(' ').forEach(g=>[...g].forEach(c=>{(LIKE[c]??=new Set);[...g].forEach(d=>d!==c&&LIKE[c].add(d))}));
+const LETTER={a:'eou',b:'dpq',c:'ksg',d:'bpt',e:'aiu',f:'vth',g:'jqc',h:'nbk',i:'eyj',j:'gi',k:'chx',l:'ir',m:'nw',n:'mhu',o:'aue',p:'qbd',q:'pg',r:'lnw',s:'czx',t:'fdl',u:'aov',v:'uwf',w:'vm',x:'szk',y:'iev',z:'sx'};
+const VERB='is are am|was were|a an the|he she it they we I you|his her my your their|in on at to by for|do does did|have has had|this that these those|what where when who how|go goes went|like likes liked|play plays played|want wants wanted|and but or so|can will may'.split('|').map(g=>g.split(' '));
+
+/* ===== 把題庫切成關卡 ===== */
+const PUNC=/[，。！？；：,.!?;:\n]/;
+const tokText=s=>s.match(/[A-Za-z0-9]+|[\p{L}\p{N}]/gu)||[];
+function textLevels(raw,max){
+  const clauses=[];let cur='';
+  const chars=[...raw.replace(/\r/g,'')];
+  chars.forEach((c,i)=>{cur+=c;if(PUNC.test(c)&&!/[，。！？；：,.!?;:\n」』”’）]/.test(chars[i+1]||'')||/[」』”’）]/.test(c)&&PUNC.test(chars[i-1]||'')){clauses.push(cur);cur=''}});
+  if(cur)clauses.push(cur);
+  // 一句太長時硬切
+  const parts=clauses.flatMap(c=>{if(tokText(c).length<=max)return[c];const out=[];let p='';for(const ch of c){p+=ch;if(tokText(p).length>=max){out.push(p);p=''}}if(p)out.push(p);return out});
+  const g=[];
+  for(const p of parts){const n=tokText(p).length,last=g.at(-1);
+    if(last&&(tokText(last).length+n<=max||!n))g[g.length-1]+=p;else if(n)g.push(p)}
+  // 最後一關太短就併到前一關
+  if(g.length>1&&tokText(g.at(-1)).length<8&&tokText(g.at(-1)).length+tokText(g.at(-2)).length<=max+6)g.push(g.splice(-2).join(''));
+  return g.map(r=>({tokens:tokText(r),full:r.replace(/\n+/g,'\n').trim(),raw:r})).filter(l=>l.tokens.length>1);
+}
+function parseWord(line){
+  let cells=line.split(/[\t,，;；|]/).map(s=>s.trim().replace(/^"|"$/g,''));
+  if(cells.length<2){const m=line.trim().match(/^([A-Za-z][A-Za-z'’ .\-]*?)[\s:：]*([^A-Za-z].*)?$/);if(!m)return null;cells=[m[1],m[2]||'']}
+  const en=cells.find(c=>/^[A-Za-z][A-Za-z'’ .\-()]*$/.test(c));if(!en)return null;
+  return{en:en.trim(),zh:cells.find(c=>c&&c!==en&&/[^\x00-\x7f]/.test(c))||'',raw:line,letters:en.match(/[A-Za-z]/g)};
+}
+function makeLevels(set){
+  if(set.t==='text')return textLevels(set.c,set.m||28);
+  const lines=set.c.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+  if(set.t==='sent')return lines.map(l=>{const[en,...z]=l.split(/[|\t｜]/);const zh=z.join(' ').trim(),
+    tokens=en.trim().split(/\s+/).map(w=>w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g,'')).filter(Boolean);
+    return{tokens,full:en.trim()+(zh?'\n'+zh:''),zh,raw:l}}).filter(l=>l.tokens.length>1);
+  const ws=lines.map(parseWord).filter(w=>w&&w.letters),out=[];let n=99;
+  for(const w of ws){if(n+w.letters.length>WORD_LETTERS){out.push([]);n=0}out.at(-1).push(w);n+=w.letters.length}
+  return out.map(g=>({tokens:g.flatMap(w=>w.letters),words:g,full:g.map(w=>w.en+'　'+w.zh).join('\n'),raw:g.map(w=>w.raw).join('\n')})).filter(l=>l.tokens.length>1);
+}
+
+/* ===== 產生迷宮 ===== */
+const near=(p,N)=>{const r=p/N|0,c=p%N,o=[];if(r)o.push(p-N);if(r<N-1)o.push(p+N);if(c)o.push(p-1);if(c<N-1)o.push(p+1);return o};
+// 找一條不會碰到自己的彎曲路線（避免出現捷徑）
+function findPath(N,L){
+  for(let t=0;t<60;t++){
+    const path=[rnd(N*N)],on=new Set(path);let budget=1500;
+    const go=()=>{
+      if(path.length===L)return true;if(--budget<0)return false;
+      const cur=path.at(-1);
+      const next=near(cur,N).filter(p=>!on.has(p)&&near(p,N).filter(q=>on.has(q)).length===1)
+        .map(p=>[near(p,N).filter(q=>!on.has(q)).length+Math.random()*2.5,p]).sort((a,b)=>a[0]-b[0]);
+      for(const[,p]of next){path.push(p);on.add(p);if(go())return true;path.pop();on.delete(p);if(budget<0)return false}
+      return false};
+    if(go())return path;
+  }
+  return null;
+}
+const wrapWord=w=>/^[\x21-\x7e]{9,}$/.test(w)?w.slice(0,Math.ceil(w.length/2))+'-\n'+w.slice(Math.ceil(w.length/2)):w; // 太長的英文分兩行
+const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+function alike(tok,type){
+  if(type==='word'){const s=[...(LETTER[tok.toLowerCase()]||'')];return tok===tok.toUpperCase()?s.map(c=>c.toUpperCase()):s}
+  if(type==='sent'){const g=VERB.find(g=>g.some(w=>same(w,tok)));return g?g.filter(w=>!same(w,tok)):[]}
+  return[...(LIKE[tok]||[])];
+}
+function buildMaze(level,set,all,diff){
+  const T=level.tokens,L=T.length;let N=Math.max(4,Math.ceil(Math.sqrt(L*2.05))),path;
+  while(!(path=findPath(N,L)))N++;
+  const at=new Map(path.map((p,i)=>[p,i])),cells=Array(N*N);
+  path.forEach((p,i)=>cells[p]=T[i]);
+  const extra=set.t==='word'?[...'aeioulnrstaeiou']:set.t==='sent'?VERB.flat():[...'的是在有人大小天上下山水花風月日心來去我你他'];
+  const pool=[...T,...T,...all.flatMap(l=>l.tokens)];
+  const chance=[.15,.45,1][diff];
+  for(let p=0;p<N*N;p++){
+    if(at.has(p))continue;
+    const idx=near(p,N).filter(q=>at.has(q)).map(q=>at.get(q));
+    const ban=idx.map(i=>T[i+1]).filter(Boolean);           // 這裡不能放，否則會有兩個「都對」的字
+    const ok=w=>!ban.some(b=>same(b,w));
+    let c=[];
+    const target=idx.length?T[pick(idx)+1]:pick(T);
+    if(target&&Math.random()<chance)c=alike(target,set.t).filter(ok);
+    if(!c.length&&diff===2)c=T.flatMap(t=>alike(t,set.t)).filter(ok);
+    if(!c.length&&idx.length&&Math.random()<.5)c=T.slice(pick(idx)+2,pick(idx)+5).filter(ok); // 跳字陷阱
+    if(!c.length)c=pool.filter(ok);
+    if(c.length<2)c=c.concat(extra.filter(ok));
+    cells[p]=pick(c);
+  }
+  return{N,path,cells};
+}
+
+/* ===== 聲音 ===== */
+let muted=load('rm-mute',false),ac;
+function beep(f,d=.09,w='triangle',when=0){if(muted)return;try{ac??=new(window.AudioContext||webkitAudioContext);ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=w;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
+
+/* ===== 遊戲 ===== */
+let task=null; // 學生從任務連結進來時才有值
+let set,levels,lv,diff=1,M,trail,red,errs,hints,t0,secs,playing=false,fromEdit=false,tipT;
+const show=id=>['home','game','edit','tasks'].forEach(x=>$(x).hidden=x!==id);
+function popup(html,acts={}){$('popCard').innerHTML=html;$('pop').hidden=false;for(const k in acts)$(k).onclick=acts[k];$('popCard').querySelector('.main')?.focus()}
+const closePop=()=>{$('pop').hidden=true};
+function play(s,d,start=0){
+  set=s;levels=makeLevels(s);diff=d;if(!levels.length)return;
+  show('game');startLevel(start);
+}
+function startLevel(i){
+  lv=i;M=buildMaze(levels[i],set,levels,diff);trail=[M.path[0]];red=false;errs=hints=secs=0;t0=0;playing=true;closePop();
+  $('lvName').innerHTML=`<b>${esc(set.n)}</b><small>第 ${i+1} / ${levels.length} 關・${task?task.seat+' 號':DIFF[diff]}</small>`;
+  $('maze').innerHTML=M.cells.map((c,p)=>`<button data-p="${p}" tabindex="-1">${esc(wrapWord(c))}</button>`).join('');
+  if(diff===0)$('maze').children[M.path.at(-1)].classList.add('end');
+  fit();draw();
+  if(diff===0){playing=false;popup(`<h2>先背起來！</h2><div class="full">${esc(levels[i].full)}</div><div class="row"><button class="btn main" id="go">背好了，開始</button></div>`,{go(){closePop();playing=true}})}
+}
+// 格子放到螢幕能容納的最大
+function fit(){
+  if(!M||$('game').hidden)return;
+  const b=$('box'),s=Math.floor(Math.min(b.clientWidth-16,b.clientHeight-22,860)),m=$('maze'),cell=(s-8)/M.N-3;
+  m.style.cssText=`width:${s}px;height:${s}px;grid-template:repeat(${M.N},minmax(0,1fr))/repeat(${M.N},minmax(0,1fr))`;
+  [...m.children].forEach((e,i)=>{const t=wrapWord(M.cells[i]).split('\n')[0],w=/^[\x00-\x7f]+$/.test(t)?t.length*.6:t.length;e.style.fontSize=Math.max(11,Math.min(cell*.64,cell*.9/w))+'px'});
+}
+const right=()=>{let k=0;while(k<trail.length&&trail[k]===M.path[k])k++;return k};
+function draw(){
+  const k=right(),wrong=trail.length-k;
+  if(!wrong)red=false;else if(wrong>=2&&!red){red=true;errs++;beep(170,.3,'sawtooth')}
+  const pos=new Map(trail.map((p,i)=>[p,i]));
+  [...$('maze').children].forEach((e,p)=>{const i=pos.get(p);e.classList.toggle('walk',i!==undefined);e.classList.toggle('bad',red&&i>=k);e.classList.toggle('me',p===trail.at(-1));e.classList.remove('tip')});
+  clearTimeout(tipT);
+  const L=levels[lv],sep=set.t==='sent'?' ':'';
+  $('say').classList.toggle('bad',red);
+  let pills='';
+  if(L.words){let n=0;const s=L.words.map(w=>{const a=n;n+=w.letters.length;return[a,n,w]});
+    pills=s.map(([a,b,w])=>`<span class="${k>=b?'ok':k>=a?'now':''}">${esc(w.zh||'？')}</span>`).join('');
+    if(k===0)pills=pills.replace('""','"now"')}
+  else if(L.zh)pills=`<span class="now">${esc(L.zh)}</span>`;
+  $('pills').innerHTML=pills;$('pills').hidden=!pills;
+  let words=trail.map(p=>M.cells[p]).join(sep);
+  if(L.words){let out='',n=0;const ends=new Set;L.words.forEach(w=>ends.add(n+=w.letters.length));trail.forEach((p,i)=>{out+=M.cells[p];if(ends.has(i+1)&&i+1<=k)out+=' '});words=out}
+  const lead=trail.length===1&&lv&&set.t==='text'?'…'+levels[lv-1].full.replace(/\n/g,'').slice(-8):'';
+  $('walked').innerHTML=`<bdi>${red?'走錯了，沿路退回去找找看':esc(lead+words)+' ＿'}</bdi>`;
+  stat();
+  if(k===M.path.length)win();
+}
+function stat(){$('stat').innerHTML=`<div>⏱ ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}</div><div>❌ ${errs} 次</div><div>💡 ${hints} 次</div>`}
+setInterval(()=>{if(playing&&t0&&!$('game').hidden){const s=Math.floor((Date.now()-t0)/1000);if(s!==secs){secs=s;stat()}}},250);
+function step(p){ // 走到相鄰的格子 p
+  if(!playing)return;
+  if(!near(trail.at(-1),M.N).includes(p))return bump();
+  if(p===trail.at(-2)){trail.pop();beep(330)}
+  else if(trail.includes(p))return bump();
+  else{trail.push(p);beep(520)}  // 走對走錯同一個聲音，不洩漏答案
+  t0||=Date.now();draw();
+}
+function bump(){const m=$('maze');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake')}
+function move(dx,dy){
+  if(!playing)return;const p=trail.at(-1),x=p%M.N+dx,y=(p/M.N|0)+dy;
+  if(x<0||y<0||x>=M.N||y>=M.N)return bump();step(y*M.N+x);
+}
+function win(){
+  playing=false;[523,659,784,1047].forEach((f,i)=>beep(f,.2,'triangle',i*.12));
+  const bad=errs+hints,st=bad===0?3:bad<=2?2:1,last=lv===levels.length-1,at=lv;
+  if(task)queue({api:task.api,id:task.id,seat:task.seat,lv:lv+1,secs,errs,hints});
+  setTimeout(()=>{if($('game').hidden||lv!==at||playing)return;
+    popup(`<div class="stars" aria-label="${st} 顆星">${'★'.repeat(st)}<span style="color:#fff">${'★'.repeat(3-st)}</span></div><h2>${last?'全部過關！':'過關！'}</h2>
+    <div class="full">${esc(levels[lv].full)}</div><div>⏱ ${Math.floor(secs/60)} 分 ${secs%60} 秒　❌ ${errs} 次　💡 ${hints} 次</div>
+    ${task?'<div id="sent" aria-live="polite"></div>':''}<div class="row"><button class="btn" id="again">🔄 再走一次</button>${last?'<button class="btn main" id="done">🏠 完成</button>':'<button class="btn main" id="nx">下一關 ➡</button>'}</div>`,
+    {again:()=>startLevel(lv),...(last?{done:quit}:{nx:()=>startLevel(lv+1)})});sentNote()},650);
+}
+function quit(){playing=false;closePop();if(task)openTask();else if(fromEdit){fromEdit=false;show('edit')}else{home()}}
+$('hint').onclick=()=>{
+  if(!playing)return;const k=right();hints++;t0||=Date.now();
+  if(trail.length>k){if(!red){red=true;errs++}draw();return}
+  draw();const e=$('maze').children[M.path[k]];e.classList.add('tip');tipT=setTimeout(()=>e.classList.remove('tip'),2200);
+};
+$('quit').onclick=quit;$('redo').onclick=()=>startLevel(lv);
+$('mute').onclick=()=>{muted=!muted;store('rm-mute',muted);muteIcon()};
+const muteIcon=()=>$('mute').textContent=muted?'🔇':'🔊';muteIcon();
+$('maze').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.p!==trail.at(-1))step(+b.dataset.p)};
+addEventListener('keydown',e=>{
+  const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if(d&&!$('game').hidden&&$('pop').hidden){e.preventDefault();move(...d)}
+});
+new ResizeObserver(fit).observe($('box'));
+
+/* 搖桿：推一下走一格，推住不放會連續走 */
+{const s=$('stick'),k=$('knob');let dir=null,timer,id=null;
+ const DIR={L:[-1,0],R:[1,0],U:[0,-1],D:[0,1]};
+ const rep=()=>{timer=setTimeout(()=>{if(dir){move(...DIR[dir]);rep2()}},480)},rep2=()=>{timer=setTimeout(()=>{if(dir){move(...DIR[dir]);rep2()}},320)};
+ const on=e=>{const r=s.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const len=Math.hypot(x,y),c=Math.min(1,.62/(len||1));
+  k.style.transform=`translate(${x*c*R}px,${y*c*R}px)`;
+  const ax=Math.abs(x),ay=Math.abs(y);let d=dir;
+  if(len<.28)d=null;else if(ax>ay*1.25)d=x<0?'L':'R';else if(ay>ax*1.25)d=y<0?'U':'D'; // 斜角時維持原方向，避免誤走
+  if(d!==dir){dir=d;clearTimeout(timer);if(d){move(...DIR[d]);rep()}}};
+ const off=e=>{if(e.pointerId!==id)return;id=null;dir=null;clearTimeout(timer);k.style.transform=''};
+ s.onpointerdown=e=>{if(id!==null)return;id=e.pointerId;s.setPointerCapture(id);e.preventDefault();on(e)};
+ s.onpointermove=e=>{if(e.pointerId===id)on(e)};
+ s.onpointerup=s.onpointercancel=s.onlostpointercapture=off;}
+
+/* ===== 首頁 ===== */
+let tab='text',mine=load('rm-sets',[]);
+const TABS=[['text','📖 古詩'],['word','🔤 英文單字'],['sent','💬 英文句子'],['mine','⭐ 我的題庫']];
+const seg=(box,arr,cur,fn)=>{$(box).innerHTML=arr.map(([v,t])=>`<button class="btn ${v===cur?'on':''}" aria-pressed="${v===cur}" data-v="${v}">${t}</button>`).join('');$(box).onclick=e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v)}};
+function home(){
+  show('home');
+  seg('tabs',TABS,tab,v=>{tab=v;home()});
+  seg('diffs',DIFF.map((d,i)=>[i,d]),diff,v=>{diff=+v;home()});
+  const col=['blue','cream','mint','peach','aqua'];
+  $('list').innerHTML=tab!=='mine'?BANK.map((b,i)=>b.t===tab?`<button class="card set" style="background:var(--${col[i%5]})" data-i="${i}"><b>${esc(b.n)}</b><small>${esc(b.s)}</small></button>`:'').join('')
+   :mine.map((m,i)=>`<div class="mine"><button class="card set" style="background:var(--${col[i%5]})" data-m="${i}"><b>${esc(m.n)}</b><small>${TYPES[m.t].name}・${makeLevels(m).length} 關</small></button><div class="row"><button class="btn" data-e="${i}">✏️ 修改</button><button class="btn" data-q="${i}">🔗 QR</button><button class="btn dash" data-d="${i}" aria-label="刪除">🗑</button></div></div>`).join('')
+   ||'<div class="card" id="empty">這裡還沒有題庫。按右上角「📝 老師出題」，貼上課文或單字就能開始。</div>';
+}
+$('list').onclick=e=>{
+  const d=e.target.closest('button')?.dataset;if(!d)return;
+  if(d.i)play(BANK[d.i],diff);else if(d.m)play(mine[d.m],diff);
+  else if(d.e)openEdit(mine[d.e],+d.e);else if(d.q)share(mine[d.q]);
+  else if(d.d)popup(`<h2>要刪除「${esc(mine[d.d].n)}」嗎？</h2><div class="row"><button class="btn" id="no">不要</button><button class="btn main" id="yes" style="background:var(--peach)">刪除</button></div>`,{no:closePop,yes(){mine.splice(d.d,1);store('rm-sets',mine);closePop();home()}});
+};
+
+/* ===== 出題 ===== */
+let E,eIdx=-1;
+function openEdit(s,i=-1){
+  eIdx=i;E=s?{...s}:load('rm-draft',null)||{t:'text',n:'',c:'',m:28,d:1};
+  $('eTitle').value=E.n;$('eText').value=E.c;show('edit');scrollTo(0,0);drawEdit();
+}
+function drawEdit(){
+  const T=TYPES[E.t];
+  seg('types',Object.entries(TYPES).map(([k,v])=>[k,v.name]),E.t,v=>{E.t=v;drawEdit()});
+  seg('lens',LENS.map(n=>[n,n+' 字']),E.m||28,v=>{E.m=+v;drawEdit()});
+  seg('eDiffs',DIFF.map((d,i)=>[i,d]),E.d??1,v=>{E.d=+v;drawEdit()});
+  $('lenRow').hidden=E.t!=='text';$('eLabel').textContent=T.label;$('eText').placeholder=T.ph;
+  E.n=$('eTitle').value.trim();E.c=$('eText').value;
+  const ls=makeLevels(E),ns=ls.map(l=>l.tokens.length),c=$('check');
+  let msg=ls.length?`✅ 會產生 ${ls.length} 關，每關 ${Math.min(...ns)===Math.max(...ns)?ns[0]:Math.min(...ns)+'～'+Math.max(...ns)} ${T.unit}`:E.c.trim()?'⚠️ 讀不到題目，請看看題型有沒有選對':'還沒有內容';
+  if(E.t==='word'&&ls.length){const skip=E.c.split('\n').filter(l=>l.trim()&&!parseWord(l));if(skip.length)msg+=`，有 ${skip.length} 行讀不到英文，已跳過`;const nz=ls.flatMap(l=>l.words).filter(w=>!w.zh);if(nz.length)msg+=`；${nz.length} 個單字沒有中文：${nz.slice(0,3).map(w=>w.en).join('、')}`}
+  c.textContent=msg;c.classList.toggle('no',!ls.length);
+  ['tryBtn','saveBtn','qrBtn','asBtn'].forEach(b=>$(b).disabled=!ls.length);
+  if(eIdx<0)store('rm-draft',E); // 沒存也不會不見
+}
+const cur=()=>({...E,n:E.n||{text:'背課文',word:'背單字',sent:'背句子'}[E.t],d:E.d??1});
+$('eText').oninput=$('eTitle').oninput=drawEdit;
+$('newBtn').onclick=()=>openEdit();$('eBack').onclick=home;
+$('tryBtn').onclick=()=>{fromEdit=true;play(cur(),E.d??1)};
+$('saveBtn').onclick=()=>{
+  const old=structuredClone?.(mine)??mine.slice();
+  if(eIdx<0)mine.push(cur());else mine[eIdx]=cur();
+  if(!store('rm-sets',mine)){mine=old;popup('<h2>這個瀏覽器不能儲存</h2><div>可以改用「自由練習 QR」，把連結留下來當備份。</div><div class="row"><button class="btn main" id="ok">知道了</button></div>',{ok:closePop});return}
+  if(eIdx<0)store('rm-draft',null);tab='mine';home();
+};
+$('qrBtn').onclick=()=>share(cur());
+$('csvBtn').onclick=()=>$('csv').click();
+$('csv').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const buf=await f.arrayBuffer();let s;
+  try{s=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{s=new TextDecoder('big5').decode(buf)} // 台灣版 Excel 的 CSV 常是 Big5
+  $('eText').value=s.replace(/\r/g,'').trim();if(!$('eTitle').value)$('eTitle').value=f.name.replace(/\.\w+$/,'').slice(0,30);drawEdit();
+};
+
+/* ===== 連結與 QR Code：題目直接編進網址，不經過任何伺服器 ===== */
+const b64=u=>{let s='';u.forEach(b=>s+=String.fromCharCode(b));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')};
+function encode(s){
+  const txt=[s.t,s.d??1,s.m||28,s.n.replace(/\n/g,' '),s.c].join('\n'),u8=new TextEncoder().encode(txt);
+  const u16=new Uint8Array(txt.length*2);for(let i=0;i<txt.length;i++){const c=txt.charCodeAt(i);u16[i*2]=c>>8;u16[i*2+1]=c&255}
+  return u16.length<u8.length?'w'+b64(u16):'u'+b64(u8); // 中文多用 w、英文多用 u，選短的
+}
+function decode(h){
+  const bin=atob(h.slice(1).replace(/-/g,'+').replace(/_/g,'/')),u=Uint8Array.from(bin,c=>c.charCodeAt(0));let s='';
+  if(h[0]==='w')for(let i=0;i+1<u.length;i+=2)s+=String.fromCharCode(u[i]<<8|u[i+1]);else s=new TextDecoder().decode(u);
+  const[t,d,m,n,...c]=s.split('\n');if(!TYPES[t])throw 0;
+  return{t,d:Math.min(2,Math.max(0,+d||0)),m:+m||28,n,c:c.join('\n')};
+}
+const base=()=>/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)?location.origin+location.pathname:SITE;
+function links(s){
+  const url=x=>base()+'#q='+encode(x);
+  if(url(s).length<=QR_MAX)return[url(s)];
+  const j=s.t==='text'?'':'\n',groups=[];
+  for(const l of makeLevels(s)){const g=groups.at(-1);if(g&&url({...s,n:s.n+' 10',c:g+j+l.raw}).length<=QR_MAX)groups[groups.length-1]+=j+l.raw;else groups.push(l.raw)}
+  return groups.map((c,i)=>url({...s,n:s.n+(groups.length>1?' '+(i+1):''),c}));
+}
+let qrLib;
+const getQR=()=>qrLib??=new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';x.onload=ok;x.onerror=()=>{qrLib=null;no()};document.head.append(x)});
+const share=s=>qrPop(s.n,'掃描就能玩，不會記錄成績・'+DIFF[s.d??1],links(s),0);
+function qrPop(name,note,ls,i){ // note 是已處理過的安全文字
+  const n=ls.length;
+  popup(`<h2>${esc(name)}${n>1?`（第 ${i+1} / ${n} 張）`:''}</h2><div>${note}</div><div id="qrPic">準備中…</div>
+  <div class="row">${n>1?`<button class="btn" id="pv" ${i?'':'disabled'}>⬅ 上一張</button><button class="btn" id="nt" ${i<n-1?'':'disabled'}>下一張 ➡</button>`:''}<button class="btn on" id="cp">📋 複製連結</button><button class="btn main" id="cl">關閉</button></div>`,
+  {cl:closePop,...(n>1?{pv:()=>qrPop(name,note,ls,i-1),nt:()=>qrPop(name,note,ls,i+1)}:{}),
+   async cp(){try{await navigator.clipboard.writeText(ls[i]);$('cp').textContent='✅ 已複製'}catch{$('qrPic').innerHTML=`<textarea readonly style="width:100%;height:120px;font-size:16px">${esc(ls[i])}</textarea>`;$('qrPic').firstChild.select()}}});
+  const pic=$('qrPic');
+  getQR().then(()=>{const q=qrcode(0,'L');q.addData(ls[i]);q.make();pic.innerHTML=q.createSvgTag({cellSize:4,margin:12,scalable:true})}).catch(()=>pic.textContent='QR Code 載入失敗，請檢查網路，或先用「複製連結」。');
+}
+
+/* ===== 任務：資料存在老師自己的 Google 試算表 ===== */
+const inClaude=/claude/.test(location.hostname)||!/^https?:$/.test(location.protocol);
+async function api(dep,body){ // dep 是 Apps Script 的部署 ID
+  const r=await fetch(`https://script.google.com/macros/s/${dep}/exec`,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  const j=await r.json();if(j.error)throw Object.assign(new Error(j.error),{server:true});return j;
+}
+const why=e=>e.server?e.message:'連不到後台，請檢查網路或部署設定';
+let conn=load('rm-conn',null); // {dep,key}
+const teacher=b=>api(conn.dep,{...b,key:conn.key});
+
+/* 學生過關：先存在這台裝置，再送出；斷網也會自動補送 */
+let pend=load('rm-pend',[]),sending=false,sendErr='';
+function queue(x){pend.push(x);store('rm-pend',pend);flush()}
+async function flush(){
+  if(sending||!pend.length)return;sending=true;sendErr='';sentNote();
+  while(pend.length){
+    const{api:dep,...x}=pend[0];
+    try{await api(dep,{a:'done',...x})}catch(e){sendErr=why(e);if(!e.server)break}
+    pend.shift();store('rm-pend',pend);
+  }
+  sending=false;sentNote();
+}
+function sentNote(){const s=$('sent');if(s)s.textContent=sending?'正在告訴老師…':sendErr?'⚠️ '+sendErr+(pend.length?'，會自動再送一次':''):'✅ 已經告訴老師了'}
+setInterval(flush,8000);addEventListener('online',flush);
+
+/* 學生打開任務連結 */
+async function openTask(){
+  playing=false;show('home');popup('<h2>任務準備中…</h2>');
+  try{
+    await flush();const t=await api(task.api,{a:'task',id:task.id});
+    if(!t.open){popup(`<h2>「${esc(t.n)}」已經結束了</h2>`);return}
+    const go=async seat=>{
+      popup(`<h2>${esc(seat)} 號，準備開始…</h2>`);
+      try{const me=await api(task.api,{a:'me',id:task.id,seat});task.seat=seat;
+        pend.forEach(x=>x.id===task.id&&x.seat===seat&&me.done.push(x.lv));
+        const n=makeLevels(t).length;let i=0;while(me.done.includes(i+1))i++;
+        if(i>=n)popup(`<h2>${esc(seat)} 號已經完成了！</h2><div>可以再練習一次，成績不會改變。</div><div class="row"><button class="btn" id="bk">換座號</button><button class="btn main" id="re">再玩一次</button></div>`,{bk:openTask,re:()=>play(t,t.d)});
+        else play(t,t.d,i);
+      }catch(e){popup(`<h2>${esc(why(e))}</h2><div class="row"><button class="btn main" id="re">再試一次</button></div>`,{re:openTask})}};
+    if(t.cls){popup(`<h2>${esc(t.n)}</h2><div>${esc(t.cls)}・請點自己的座號</div><div id="seats">${t.seats.map(s=>`<button class="btn" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`);
+      $('seats').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.s)}}
+    else popup(`<h2>${esc(t.n)}</h2><label>請輸入自己的座號<input id="seatIn" maxlength="8" inputmode="numeric" autocomplete="off"></label><div class="row"><button class="btn main" id="ok">開始</button></div>`,{ok(){const v=$('seatIn').value.trim();if(/^[A-Za-z0-9]{1,8}$/.test(v))go(v);else $('seatIn').focus()}});
+  }catch(e){popup(`<h2>${esc(why(e))}</h2><div class="row"><button class="btn main" id="re">再試一次</button></div>`,{re:openTask})}
+}
+
+/* 老師：連線設定 */
+function setConn(next){
+  if(inClaude){popup('<h2>放到百寶箱後才能用</h2><div>派任務要連到你的 Google 試算表，這個預覽畫面連不出去。</div><div class="row"><button class="btn main" id="ok">知道了</button></div>',{ok:closePop});return}
+  popup(`<h2>連到你的試算表</h2><label>Apps Script 網址<input id="cUrl" autocomplete="off" placeholder="https://script.google.com/…/exec"></label><label>老師密碼（在「設定」分頁）<input id="cKey" autocomplete="off"></label><div id="cMsg">只要設定一次，會記在這台裝置。</div><div class="row"><button class="btn" id="no">取消</button><button class="btn main" id="ok">連線</button></div>`,{no:closePop,async ok(){
+    const m=$('cUrl').value.match(/^https:\/\/script\.google\.com\/(?:a\/)?(?:macros\/)?(?:[\w.-]+\/)*s\/([\w-]{20,})\/exec/);
+    if(!m){$('cMsg').textContent='⚠️ 網址不對，結尾應該是 /exec';return}
+    $('cMsg').textContent='連線中…';const c={dep:m[1],key:$('cKey').value.trim()};
+    try{await api(c.dep,{a:'list',key:c.key});conn=c;store('rm-conn',c);closePop();next()}catch(e){if($('cMsg'))$('cMsg').textContent='⚠️ '+why(e)}}});
+}
+$('tSet').onclick=()=>setConn(taskList);$('tBack').onclick=home;
+$('taskBtn').onclick=()=>conn&&!inClaude?taskList():setConn(taskList);
+
+/* 老師：派任務 */
+$('asBtn').onclick=()=>conn&&!inClaude?assign():setConn(assign);
+async function assign(){
+  const s=cur();popup('<h2>讀取班級…</h2>');
+  try{
+    const{classes}=await teacher({a:'list'});
+    popup(`<h2>派任務：${esc(s.n)}</h2><div>${makeLevels(s).length} 關・${DIFF[s.d]}</div><label>給哪一班<select id="cls">${classes.map(c=>`<option>${esc(c)}</option>`).join('')}<option value="">不指定（學生自己輸入座號）</option></select></label>${classes.length?'':'<div>想看到「誰還沒做」，請先在試算表的「名單」分頁填班級和座號。</div>'}<div class="row"><button class="btn" id="no">取消</button><button class="btn main" id="ok">派出去</button></div>`,{no:closePop,async ok(){
+      const cls=$('cls').value;$('ok').disabled=true;
+      try{const{id}=await teacher({a:'assign',cls,set:{t:s.t,n:s.n,m:s.m||28,d:s.d,c:s.c},levels:makeLevels(s).length});await taskList();taskQR({id,n:s.n,cls})}catch(e){fail(e)}}});
+  }catch(e){fail(e)}
+}
+const fail=e=>popup(`<h2>${esc(why(e))}</h2><div class="row"><button class="btn" id="st">⚙️ 連線設定</button><button class="btn main" id="ok">知道了</button></div>`,{ok:closePop,st:()=>setConn(taskList)});
+const taskQR=t=>qrPop(t.n,(t.cls?esc(t.cls)+'・':'')+'掃描後點座號開始',[base()+'#t='+conn.dep+'/'+t.id],0);
+
+/* 老師：任務清單、完成情形（每 10 秒自動更新） */
+let view=null,tList=[];
+async function taskList(){
+  view=null;show('tasks');scrollTo(0,0);$('tBody').innerHTML='<div class="card">讀取中…</div>';
+  try{tList=(await teacher({a:'list'})).tasks}catch(e){$('tBody').innerHTML=`<div class="card">⚠️ ${esc(why(e))}</div>`;return}
+  if(view)return;
+  $('tBody').innerHTML=tList.map((t,i)=>`<div class="card tk"><div><b>${esc(t.n)}</b><small>${esc(t.cls||'不指定班級')}・${new Date(t.at).toLocaleDateString('zh-TW',{month:'numeric',day:'numeric'})}・${t.levels} 關${t.open?'':'・已結束'}</small></div><div class="num">${t.done}${t.all?' / '+t.all:''} 人完成</div><div class="row"><button class="btn main" data-r="${i}">看完成情形</button><button class="btn" data-q="${i}">🔗 QR</button><button class="btn dash" data-o="${i}">${t.open?'結束':'重新開放'}</button></div></div>`).join('')||'<div class="card">還沒有任務。到「📝 老師出題」貼好題目，按「📮 派任務」。</div>';
+}
+$('tBody').onclick=async e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
+  if(d.back)taskList();else if(d.r){view=tList[d.r].id;$('tBody').innerHTML='<div class="card">讀取中…</div>';report()}
+  else if(d.q)taskQR(tList[d.q]);else if(d.o){try{await teacher({a:'open',id:tList[d.o].id,open:!tList[d.o].open});taskList()}catch(x){fail(x)}}};
+async function report(){
+  const id=view;let r;try{r=await teacher({a:'report',id})}catch(e){if(view===id&&!$('who'))$('tBody').innerHTML=`<div class="card">⚠️ ${esc(why(e))}</div>`;return}
+  if(view!==id||$('tasks').hidden)return;
+  const ok=r.who.filter(w=>w.done>=r.levels).length,tm=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  $('tBody').innerHTML=`<div class="card"><div class="tk"><div><b>${esc(r.n)}</b><small>${esc(r.cls||'不指定班級')}・${r.levels} 關・自動更新中</small></div><div class="num">${ok} / ${r.who.length} 人完成</div><button class="btn" data-back="1">⬅ 所有任務</button></div><br><div class="meter"><i style="width:${r.who.length?ok/r.who.length*100:0}%"></i></div></div>
+  <div id="who">${r.who.map(w=>`<div class="${w.done>=r.levels?'ok':w.done?'ing':''}"><b>${esc(w.seat)}</b> ${esc(w.name)}<small>${w.done>=r.levels?'✅ 完成':w.done?`走到 ${w.done} / ${r.levels} 關`:'還沒過關'}</small>${w.done?`<small>⏱${tm(w.secs)} ❌${w.errs} 💡${w.hints}</small>`:''}</div>`).join('')||'還沒有學生過關'}</div>`;
+}
+setInterval(()=>{if(view&&!$('tasks').hidden&&!document.hidden)report()},10000);
+
+/* ===== 開始：網址帶題目就直接進遊戲 ===== */
+function boot(){
+  const h=location.hash,tm=h.match(/^#t=([\w-]{20,})\/(\w+)$/);task=null;closePop();home();
+  if(tm){task={api:tm[1],id:tm[2]};openTask();return}
+  if(h.startsWith('#q='))try{const s=decode(h.slice(3));if(!makeLevels(s).length)throw 0;play(s,s.d)}catch{popup('<h2>這個連結不完整</h2><div>請老師重新給一次 QR Code 或連結。</div><div class="row"><button class="btn main" id="ok">回首頁</button></div>',{ok:closePop})}
+}
+addEventListener('hashchange',boot);boot();
+}
+</script>
+</body>
+</html>
