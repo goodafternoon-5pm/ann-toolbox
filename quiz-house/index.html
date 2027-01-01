@@ -239,6 +239,26 @@ select{font:inherit;color:var(--ink);min-height:50px;padding:6px 12px;border:3px
 .brick{position:relative;border:3px solid var(--ink);border-radius:20px;overflow:hidden}
 .brickC{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 @media (max-height:480px){.brTop{max-width:none;flex-wrap:nowrap;font-size:17px;white-space:nowrap}}
+
+/* 滾球 */
+.roll{position:fixed;left:50%;top:50%;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden;background:var(--bg)}
+.roTop,.roBtn{flex-wrap:nowrap;white-space:nowrap}.roTop{justify-content:space-around}
+.roBtn button{flex:0 1 220px}
+.roQ{flex:0 0 clamp(84px,18%,170px);min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 12px;border-radius:18px;box-shadow:none}
+.roQ div{max-height:100%;overflow-wrap:anywhere;white-space:pre-line;line-height:1.3}
+.roTime{flex:none;height:12px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden}
+.roTime i{display:block;height:100%;background:var(--accent-pink);transform-origin:left}
+.roField{position:relative;overflow:hidden}
+.roField canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.roP{position:absolute;pointer-events:none;border:3px solid var(--ink);border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:2px 8px}
+.roP span{overflow-wrap:anywhere;line-height:1.25}
+.roP.off{opacity:.4;text-decoration:line-through}
+.roP.yes{outline:5px solid #4FA873;outline-offset:-5px}
+.roP.no{background:#fff!important;border-style:dashed}
+.roMsg{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,92%);max-height:96%;overflow:auto;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.roMsg.low{top:auto;bottom:8px;transform:translateX(-50%)}
+.roll.wait .roBtn,.roll.wait .roQ,.roll.wait .roTime{visibility:hidden}
+.goods:has([data-k=cover]){grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -5269,6 +5289,263 @@ ARCADE.brick = (() => {
 })();
 }
 </script>
+<script>// ===== 滾球（登記在 arcade.js 的共用介面）。要調整難度，改 RULE 的數字就好 =====
+// 傾斜手機，把球滾進正確答案的洞。滾球就是作答，所以不用「能量用完才出題」。
+// 各玩各的：遊戲都在學生自己的裝置上跑，網路只傳分數。
+// Roll 是遊戲規則（不碰畫面，roll.t.js 會檢查每一種場地都走得到）；下面的 ARCADE.roll 是畫面和操作。
+const Roll = (() => {
+  const RULE = {
+    extra: 10,        // 滾球要時間，每題比題庫的作答時間多幾秒
+    dead: 1.5,        // 傾斜不到幾度，當作沒有動
+    full: 22,         // 傾斜幾度就是最大力
+    push: 120,        // 最大力時的加速度
+    drag: 1.6,        // 滾動的阻力，越大越慢、越好控制
+    dwell: 0.35,      // 球要在洞裡停幾秒才算掉進去，快速滾過去不算
+    star: 3           // 一顆星星幾金幣
+  };
+  // 休息站的道具，金幣靠答題賺。max 最多能有幾個
+  const SHOP = {
+    twice: { icon: "✨", name: "加倍球", cost: 30, max: 6, add: 3, text: "接下來 3 次答對，分數加倍" },
+    cover: { icon: "🕳️", name: "洞洞蓋", cost: 20, max: 6, add: 3, text: "接下來 3 題，先蓋住一個錯的洞" },
+    sand: { icon: "⏳", name: "大沙漏", cost: 20, max: 2, text: "每題多 8 秒" },
+    pull: { icon: "🧲", name: "吸星磁鐵", cost: 20, max: 1, text: "靠近星星就會吸過來" }
+  };
+  const R = 6, HOLE = 10, PLATE = 21; // 球、洞的半徑，答案牌的高度（場地面積固定是 120 × 120）
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // 一題的場地。n 個選項；ratio 是畫面的寬÷高；level 是已經答對幾題
+  function create(n, level, ratio, rnd = Math.random) {
+    const q = clamp(ratio, 0.6, 1.4), W = 120 * Math.sqrt(q), H = 120 / Math.sqrt(q);
+    const top = PLATE, bot = n > 2 ? H - PLATE : H, cx = W / 2, cy = n > 2 ? (top + bot) / 2 : top + (bot - top) * 0.72, ph = bot - top;
+    const b = { W, H, top, bot, R, t: 0, bars: [], bumps: [], stars: [], holes: [], ball: { x: cx, y: cy, vx: 0, vy: 0, a: 0 } };
+    for (let i = 0; i < n; i++) {
+      const up = i < 2, one = n === 3 && !up, x = one ? 0.5 : i % 2 ? 0.75 : 0.25;
+      b.holes.push({ x: W * (x + (rnd() - 0.5) * (ph < 84 ? 0.04 : 0.12)), y: up ? top + HOLE + 3 : bot - HOLE - 3, r: HOLE, t: 0, off: false, plate: { x: one ? W / 4 : i % 2 ? W / 2 : 0, y: up ? 0 : bot, w: W / 2, h: PLATE } });
+    }
+    const bar = (x, y, w, h) => b.bars.push({ x: x - w / 2, y: y - h / 2, w, h }), bump = (x, y, r, mx = 0, my = 0, p = 0) => b.bumps.push({ x, y, x0: x, y0: y, r, mx, my, p, hit: -9 });
+    const tall = ph >= 84, kinds = tall ? 6 : 4, k = b.kind = level < kinds ? level : 1 + Math.floor(rnd() * (kinds - 1)), mid = n > 2 ? cy : top + ph * 0.5;
+    if (k === 1) tall ? [-1, 1].forEach(d => { if (n > 2 || d < 0) bump(cx, cy + d * 17, 5); }) : [-1, 1].forEach(d => bump(cx + d * 14, cy, 5));
+    else if (!tall && k === 2) [-1, 1].forEach(d => bar(cx + d * 15, cy, 5, 22));
+    else if (!tall) [-1, 1].forEach(d => bump(cx + d * 15, cy, 4.5, 0, ph * 0.15, d));
+    else if (k === 2) [-1, 1].forEach(d => { if (n > 2 || d < 0) bar(cx, cy + d * 14, W * 0.4, 5); });
+    else if (k === 3) [-1, 1].forEach(d => bar(cx + d * W * 0.16, cy, 5, 26));
+    else if (k === 4) [-1, 1].forEach(d => { if (n > 2 || d < 0) bump(cx, mid + d * (n > 2 ? ph / 2 - 30 : 0), 4.5, W * 0.3, 0, d); });
+    else if (k === 5) { bar(W * 0.19, mid - (n > 2 ? 14 : 0), W * 0.38, 5); if (n > 2) bar(W * 0.81, mid + 14, W * 0.38, 5); }
+    // 兩顆星星，不放在牆、洞、球的旁邊
+    for (let i = 0, tries = 0; i < 2 && tries < 60; tries++) {
+      const x = 8 + rnd() * (W - 16), y = top + 8 + rnd() * (ph - 16);
+      if (Math.hypot(x - cx, y - cy) < 18 || b.holes.some(h => Math.hypot(x - h.x, y - h.y) < 19) || b.bars.some(a => x > a.x - 9 && x < a.x + a.w + 9 && y > a.y - 9 && y < a.y + a.h + 9) || b.bumps.some(a => Math.hypot(x - a.x, y - a.y) < 13) || b.stars.some(a => Math.hypot(x - a.x, y - a.y) < 16)) continue;
+      b.stars.push({ x, y }); i++;
+    }
+    // ax、ay 是 -1～1 的傾斜力道；回傳發生的事：[{ kind: "star"|"bump"|"wall"|"hole", i }]
+    b.step = (dt, ax, ay, pull) => { const out = []; for (let left = dt; left > 1e-6; left -= 1 / 120) if (one(Math.min(left, 1 / 120), ax, ay, pull, out)) break; return out; };
+    function one(dt, ax, ay, pull, out) {
+      const o = b.ball; b.t += dt;
+      for (const u of b.bumps) { const s = Math.sin(b.t * 1.3 + u.p); u.x = u.x0 + u.mx * s; u.y = u.y0 + u.my * s; }
+      const inside = b.holes.find(h => !h.off && Math.hypot(o.x - h.x, o.y - h.y) < h.r * 0.75), f = Math.exp(-(RULE.drag + (inside ? 3 : 0)) * dt);
+      o.vx = (o.vx + ax * RULE.push * dt) * f; o.vy = (o.vy + ay * RULE.push * dt) * f; o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.vx * dt / R;
+      const wall = v => { if (v > 25) out.push({ kind: "wall" }); };
+      const hit = (nx, ny, bounce, min) => { const v = -(o.vx * nx + o.vy * ny); if (v > 0 || min) { const to = Math.max(v * bounce, min || 0); o.vx += nx * (v + to); o.vy += ny * (v + to); } if (!min) wall(v); };
+      if (o.x < R) { o.x = R; hit(1, 0, 0.4); } if (o.x > W - R) { o.x = W - R; hit(-1, 0, 0.4); }
+      if (o.y < top + R) { o.y = top + R; hit(0, 1, 0.4); } if (o.y > bot - R) { o.y = bot - R; hit(0, -1, 0.4); }
+      for (const a of b.bars) { const px = clamp(o.x, a.x, a.x + a.w), py = clamp(o.y, a.y, a.y + a.h), dx = o.x - px, dy = o.y - py, d = Math.hypot(dx, dy); if (d < R && d > 0) { o.x = px + dx / d * R; o.y = py + dy / d * R; hit(dx / d, dy / d, 0.4); } }
+      for (const u of b.bumps) { const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || 1; if (d < R + u.r) { o.x = u.x + dx / d * (R + u.r); o.y = u.y + dy / d * (R + u.r); hit(dx / d, dy / d, 1, 38); u.hit = b.t; out.push({ kind: "bump" }); } }
+      b.stars = b.stars.filter(s => { const d = Math.hypot(o.x - s.x, o.y - s.y); if (pull && d < 30 && d > 1) { s.x += (o.x - s.x) / d * 40 * dt; s.y += (o.y - s.y) / d * 40 * dt; } if (d > R + 4) return true; out.push({ kind: "star" }); return false; });
+      for (const h of b.holes) { if (h === inside) { h.t += dt; if (h.t >= RULE.dwell) { out.push({ kind: "hole", i: b.holes.indexOf(h) }); return true; } } else h.t = Math.max(0, h.t - dt * 2); }
+      return false;
+    }
+    return b;
+  }
+  // --- 傾斜。把感應器的角度換成「往下的方向」，再和校正時的方向比，這樣躺著、站著拿都能玩 ---
+  const rad = Math.PI / 180;
+  const down = (beta, gamma) => [Math.sin(gamma * rad) * Math.cos(beta * rad), -Math.sin(beta * rad), -Math.cos(beta * rad) * Math.cos(gamma * rad)];
+  // d0 校正時的方向、d 現在的方向、angle 畫面比裝置轉了幾度；回傳畫面上的 [右, 下]，-1～1
+  function tilt(d0, d, angle = 0) {
+    const [x, y, z] = d0, c = Math.max(-0.95, -z), v = [-y, x, 0], k = (v[0] * d[0] + v[1] * d[1]) / (1 + c); // 把 d0 轉到正下方
+    const X = d[0] * c + v[1] * d[2] + v[0] * k, Y = d[1] * c - v[0] * d[2] + v[1] * k, s = Math.sin(angle * rad), o = Math.cos(angle * rad);
+    const sx = X * o - Y * s, sy = -(X * s + Y * o), len = Math.hypot(sx, sy), deg = Math.asin(Math.min(1, len)) / rad, p = clamp((deg - RULE.dead) / (RULE.full - RULE.dead), 0, 1);
+    return len < 1e-6 ? [0, 0] : [sx / len * p, sy / len * p];
+  }
+  return { RULE, SHOP, create, down, tilt };
+})();
+
+if (typeof module !== "undefined") module.exports = Roll;
+else {
+Modes.LIST.roll = { icon: "🎱", name: "滾球", rule: "📱 這款要用手機玩。傾斜手機，把球滾進正確答案的洞，分數最高的人獲勝。", unit: " 分" };
+ARCADE.roll = (() => {
+  const { RULE, SHOP } = Roll, ink = "#5A4234", FONT = 'px "jf-openhuninn","Zen Maru Gothic",sans-serif', TINT = ["#C9DDF7", "#FBE49A", "#CDEFD9", "#FDD5BE"];
+  const calm = matchMedia("(prefers-reduced-motion:reduce)").matches, touch = navigator.maxTouchPoints > 0;
+  const phone = Math.min(screen.width, screen.height) < 600;
+  const turn = () => (((screen.orientation ? screen.orientation.angle : window.orientation) || 0) + 360) % 360;
+  let me = null;
+
+  function start(box, api) {
+    const game = api.game, b = game.bag = { ...game.bag, ...players[uid].bag };
+    const root = el(box, "div", "roll"), top = el(root, "div", "bar roTop"), hudE = ["score", "rank", "coin", "left"].reduce((o, k) => (o[k] = el(top, "b", "ro_" + k), o), {});
+    const btns = el(root, "div", "bar roBtn"), cal = el(btns, "button", "small", "🎯 校正"), go = el(btns, "button", "small", "⛺ 休息站");
+    const q = el(root, "div", "card roQ"), time = el(root, "div", "roTime"), field = el(root, "div", "grow roField"), c = el(field, "canvas"), msg = el(root, "div", "card roMsg");
+    el(time, "i"); field.setAttribute("aria-hidden", "true");
+    // 手機固定用直的；平板用開始時的方向。之後畫面自動旋轉，就把遊戲轉回來
+    const s = me = { api, game, b, hudE, root, cal, go, q, qt: el(q, "div"), bar: time.firstChild, field, c, g: c.getContext("2d"), msg, plates: [], base: phone ? 0 : turn(), st: "gate", d: null, d0: null, by: "tilt", finger: null, fx: [], won: 0, last: performance.now(), score: game.arcade.score, next: game.arcade.next };
+    // 作答沿用 app.js 的 answer()，對錯、錯題、存檔都和別的遊戲一樣；休息站的題目照原本的流程
+    game.arcade.score = (c, ok) => s.st === "off" ? s.score(c, ok) : scored(s, c, ok);
+    game.arcade.next = () => s.st === "off" ? s.next() : fresh(s);
+    s.onTilt = e => { if (e.beta == null || e.gamma == null) return; const n = Roll.down(e.beta, e.gamma); s.d = s.d ? s.d.map((v, i) => v + (n[i] - v) * 0.4) : n; };
+    addEventListener("deviceorientation", s.onTilt);
+    s.awake = () => { if (document.visibilityState === "visible" && s.st !== "gate") stayOn(s); }; document.addEventListener("visibilitychange", s.awake);
+    c.onpointerdown = e => { if (s.by !== "touch") return; e.preventDefault(); c.setPointerCapture(e.pointerId); s.finger = [e.offsetX, e.offsetY]; };
+    c.onpointermove = e => { if (s.finger) s.finger = [e.offsetX, e.offsetY]; };
+    c.onpointerup = c.onpointercancel = () => s.finger = null; c.oncontextmenu = e => e.preventDefault();
+    cal.onclick = () => { if (s.st === "play" && s.by === "tilt") count(s, 2); };
+    go.onclick = () => shop(s);
+    s.timer = setInterval(() => hud(s), 250);
+    s.raf = requestAnimationFrame(function loop(t) { s.raf = requestAnimationFrame(loop); frame(s, t); });
+    api.show(); place(s); hud(s); gate(s);
+  }
+  function stop() {
+    const s = me; if (!s) return; me = null;
+    removeEventListener("deviceorientation", s.onTilt); document.removeEventListener("visibilitychange", s.awake);
+    clearInterval(s.timer); clearTimeout(s.wait); cancelAnimationFrame(s.raf); if (s.lock) s.lock.release().catch(() => {});
+  }
+  function pause() {}
+  const resize = () => { if (me) place(me); };
+
+  // ===== 開始前：允許感應器、校正 =====
+  function say(s, head, text, buttons = []) {
+    const m = s.msg; m.textContent = ""; m.hidden = !head; s.root.classList.toggle("wait", !s.board); m.classList.toggle("low", s.st === "done"); if (!head) return;
+    el(m, "b", "big", head); if (text) el(m, "span", "", text);
+    for (const [t, run, cls] of buttons) el(m, "button", cls || "main", t).onclick = run;
+  }
+  function gate(s) {
+    s.st = "gate";
+    if (!touch) return needPhone(s);
+    say(s, "📱 傾斜手機玩滾球", "用舒服的角度拿好手機，再按開始。如果手機詢問能不能使用動作感應器，請按「允許」。", [["我準備好了", () => allow(s)]]);
+  }
+  const needPhone = s => say(s, "📱 這款要用手機玩", "電腦不能傾斜。請先按「離開」，再用手機掃大螢幕的 QR code，或輸入房號 " + code + "。", [["離開，換手機", goAway]]);
+  async function allow(s) {
+    stayOn(s); let ok = "granted";
+    // iPhone 一定要在按按鈕的當下詢問
+    if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") { try { ok = await DeviceOrientationEvent.requestPermission(); } catch (e) { console.warn(e); ok = "denied"; } }
+    if (me !== s || s.st !== "gate") return;
+    const finger = ["改用手指滾球", () => { s.by = "touch"; s.cal.hidden = true; say(s); fresh(s); }, "dash"];
+    if (ok !== "granted") return say(s, "沒有允許動作感應器", "請關掉這個分頁，再掃一次 QR code。看到詢問時按「允許」，就可以傾斜手機玩。", [["再試一次", () => allow(s)], finger]);
+    say(s, "正在找感應器…");
+    for (let i = 0; i < 20 && !s.d; i++) await new Promise(r => setTimeout(r, 100));
+    if (me !== s || s.st !== "gate") return;
+    if (!s.d) return say(s, "找不到傾斜感應器", "這台裝置沒有感應器，或瀏覽器把它關掉了。可以換一支手機，或用手指按住畫面，球會滾向手指。", [["再試一次", () => allow(s)], finger]);
+    count(s, 3);
+  }
+  // 倒數後，把當時的角度當成「平放」
+  function count(s, n) {
+    s.back = s.st === "play" && s.board; s.st = "count"; const t0 = serverNow(); if (!phone && !s.back) { s.base = turn(); place(s); }
+    const tick = k => {
+      if (me !== s) return;
+      if (!k) { s.d0 = s.d; say(s); if (!s.back) return fresh(s); s.game.until += serverNow() - t0; s.st = "play"; return; }
+      say(s, "拿穩手機 " + k, "現在的角度，球會停住不動。"); sfx("tick"); s.wait = setTimeout(() => tick(k - 1), 700);
+    };
+    tick(n);
+  }
+  // 玩的時候不會點畫面，要請手機不要自動關螢幕
+  async function stayOn(s) { try { if (navigator.wakeLock && !(s.lock && !s.lock.released)) { const l = await navigator.wakeLock.request("screen"); if (me === s) s.lock = l; else l.release(); } } catch (e) { console.warn(e); } }
+
+  // ===== 出題、作答 =====
+  function fresh(s) {
+    if (me !== s || !meta || !players[uid]) return;
+    s.st = "play"; say(s); ask(); s.game.until += (RULE.extra + 8 * (s.b.sand || 0)) * 1000; s.span = s.game.until - serverNow();
+    const c = s.game.cur; s.cur = c; s.hold = 0.8; s.fx = []; s.finger = null; s.pick = -1;
+    place(s); s.board = Roll.create(c.opts.length, s.won, s.field.clientWidth / s.field.clientHeight);
+    if (s.b.cover > 0 && c.opts.length > 2) { s.b.cover--; const bad = c.opts.map((_, i) => i).filter(i => i !== c.ans); s.board.holes[bad[Math.floor(Math.random() * bad.length)]].off = true; }
+    s.plates.forEach(p => p.remove()); s.plates = c.opts.map((t, i) => { const p = el(s.field, "div", "roP"); el(p, "span", "", t); p.style.background = TINT[i]; p.classList.toggle("off", s.board.holes[i].off); return p; });
+    s.root.classList.remove("wait"); s.qt.textContent = c.q; s.go.disabled = s.cal.disabled = false; place(s); sfx("quiz"); hud(s);
+  }
+  function scored(s, c, ok) {
+    s.st = "done"; s.go.disabled = s.cal.disabled = true; s.plates[c.ans].classList.add("yes");
+    if (ok) { const n = c.score * (s.b.twice > 0 ? 2 : 1); if (s.b.twice > 0) s.b.twice--; s.won++; s.game.score += n; s.b.coin += c.score; pop(s, "＋" + n + " 分", 1); hud(s); return "＋" + n; }
+    if (s.pick >= 0) s.plates[s.pick].classList.add("no");
+    s.wait = setTimeout(() => { if (me === s && s.st === "done") say(s, s.pick < 0 ? "⏰ 時間到" : "滾錯洞了", "正確答案是「" + c.opts[c.ans] + "」", [["再答一題", goOn]]); }, 900);
+    return "";
+  }
+  function shop(s) {
+    if (s.st !== "play" || !s.game.open) return;
+    const g = s.game, left = g.until - serverNow(); s.st = "off"; g.open = false; s.finger = null;
+    // 回來時還是同一題，不能靠休息站換題目
+    s.api.shop({ title: "⛺ 休息站", items: SHOP, go: "🎱 回去滾球" }, () => {
+      if (me !== s) return; const o = $("opts"); o.textContent = ""; s.cur.opts.forEach(t => el(o, "button", "", t));
+      g.cur = s.cur; g.until = serverNow() + left; g.open = true; s.hold = 0.8; s.board.ball.vx = s.board.ball.vy = 0; s.st = "play"; s.last = performance.now(); s.api.show(); place(s); hud(s);
+    });
+  }
+  const pop = (s, t, good) => s.fx.push({ t, good, x: s.board.ball.x, y: s.board.ball.y, at: performance.now() });
+
+  // ===== 畫面 =====
+  function place(s) {
+    const turned = (turn() - s.base + 360) % 360, W = innerWidth, H = innerHeight, side = turned % 180 !== 0; s.sig = [turned, W, H].join();
+    Object.assign(s.root.style, { width: (side ? H : W) + "px", height: (side ? W : H) + "px", transform: "translate(-50%,-50%) rotate(" + -turned + "deg)" });
+    if (!s.board || !s.root.clientWidth) return;
+    const fw = s.field.clientWidth, fh = s.field.clientHeight, b = s.board, z = s.z = Math.min(fw / b.W, fh / b.H); s.ox = (fw - b.W * z) / 2; s.oy = (fh - b.H * z) / 2;
+    b.holes.forEach((h, i) => { const p = s.plates[i]; if (!p) return; const a = h.plate; Object.assign(p.style, { left: s.ox + a.x * z + 3 + "px", top: s.oy + a.y * z + 3 + "px", width: a.w * z - 6 + "px", height: a.h * z - 6 + "px" }); fitPlate(p); });
+    fitText(s.qt, s.q, 32, 15);
+  }
+  // 答案盡量大；短的答案（例如小數）不可以斷成兩行
+  function fitPlate(p) {
+    const e = p.firstChild; e.style.whiteSpace = e.textContent.length < 8 ? "nowrap" : "";
+    for (let n = Math.min(46, p.clientHeight * 0.66); n >= 12; n -= 1) { e.style.fontSize = n + "px"; if (e.offsetHeight <= p.clientHeight - 4 && p.scrollHeight <= p.clientHeight && e.offsetWidth <= p.clientWidth - 12 && p.scrollWidth <= p.clientWidth) break; }
+  }
+  const shape = (g, fill, draw, line = 0.9) => { g.beginPath(); draw(); g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = ink; g.stroke(); } };
+  function star(g, x, y, r) { shape(g, "#F9D86B", () => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.48 : r; g.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } g.closePath(); }, 0.8); }
+  function frame(s, now) {
+    const dt = Math.min(0.1, (now - s.last) / 1000); s.last = now;
+    if (s.st === "off" || !meta || !players[uid]) return;
+    if (s.sig !== [(turn() - s.base + 360) % 360, innerWidth, innerHeight].join()) place(s);
+    const b = s.board; if (!b || !s.z) return;
+    const o = b.ball, z = s.z;
+    if (s.st === "play") {
+      s.bar.style.transform = "scaleX(" + Math.max(0, Math.min(1, (s.game.until - serverNow()) / s.span)) + ")";
+      let a = [0, 0];
+      if (s.hold > 0) s.hold -= dt;
+      else if (s.by === "tilt") a = s.d && s.d0 ? Roll.tilt(s.d0, s.d, s.base) : a;
+      else if (s.finger) { const x = (s.finger[0] - s.ox) / z - o.x, y = (s.finger[1] - s.oy) / z - o.y, d = Math.hypot(x, y); if (d > 3) { const p = Math.min(1, d / 35); a = [x / d * p, y / d * p]; } }
+      for (const e of b.step(dt, a[0], a[1], s.b.pull)) {
+        if (e.kind === "star") { s.b.coin += RULE.star; pop(s, "💰＋" + RULE.star); sfx("gold"); hud(s); }
+        else if (e.kind === "bump") sfx("bonk");
+        else if (e.kind === "wall") sfx("miss");
+        else if (e.kind === "hole") { s.pick = e.i; s.fell = now; answer(e.i); if (me !== s) return; break; }
+      }
+    }
+    const g = s.g, r = Math.min(2, devicePixelRatio || 1), W = s.field.clientWidth, H = s.field.clientHeight;
+    if (s.c.width !== Math.round(W * r) || s.c.height !== Math.round(H * r)) { s.c.width = Math.round(W * r); s.c.height = Math.round(H * r); }
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(r * z, 0, 0, r * z, s.ox * r, s.oy * r);
+    shape(g, "#F3E3CF", () => g.roundRect(0.5, b.top, b.W - 1, b.bot - b.top - (b.bot === b.H ? 0.5 : 0), 4), 0);
+    g.fillStyle = "#EBD6BC"; for (let x = 0; x < b.W; x += 20) g.fillRect(x, b.top, Math.min(10, b.W - x), b.bot - b.top);
+    shape(g, "transparent", () => g.roundRect(0.5, b.top, b.W - 1, b.bot - b.top - (b.bot === b.H ? 0.5 : 0), 4));
+    b.holes.forEach((h, i) => { // 洞和答案牌同一個顏色，中間連在一起
+      const up = h.plate.y === 0, y = up ? b.top : b.bot;
+      shape(g, TINT[i], () => g.rect(h.x - 5, Math.min(y, h.y), 10, Math.abs(h.y - y)), 0);
+      shape(g, TINT[i], () => g.arc(h.x, h.y, h.r + 2.2, 0, 7));
+      if (h.off) { shape(g, "#D9B38F", () => g.arc(h.x, h.y, h.r, 0, 7)); g.beginPath(); for (const d of [-1, 1]) { g.moveTo(h.x - 4, h.y - 4 * d); g.lineTo(h.x + 4, h.y + 4 * d); } g.lineWidth = 1.6; g.stroke(); return; }
+      shape(g, "#4A372C", () => g.arc(h.x, h.y, h.r, 0, 7));
+      if (h.t > 0 && s.st === "play") { g.beginPath(); g.arc(h.x, h.y, h.r + 2.2, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, h.t / RULE.dwell)); g.lineWidth = 2.4; g.strokeStyle = "#F08CA8"; g.stroke(); }
+    });
+    b.bars.forEach(a => shape(g, "#B98A68", () => g.roundRect(a.x, a.y, a.w, a.h, 2)));
+    b.bumps.forEach(u => { const k = b.t - u.hit < 0.15 ? 1.2 : 1; shape(g, "#F9A9B8", () => { for (let i = 0; i < 8; i++) { g.moveTo(u.x, u.y); g.arc(u.x + Math.cos(i * 0.785) * u.r * 0.68 * k, u.y + Math.sin(i * 0.785) * u.r * 0.68 * k, u.r * 0.38 * k, 0, 7); } }, 0); shape(g, "#F08CA8", () => g.arc(u.x, u.y, u.r * 0.7 * k, 0, 7), 0.8); });
+    b.stars.forEach(a => star(g, a.x, a.y, 4.2));
+    // 球裡面是學生自己選的角色
+    let size = 1; if (s.st === "done" && s.pick >= 0) { const h = b.holes[s.pick], k = Math.min(1, (now - s.fell) / 300); o.x += (h.x - o.x) * 0.3; o.y += (h.y - o.y) * 0.3; size = 1 - k * 0.45; }
+    g.globalAlpha = 0.25; shape(g, ink, () => g.ellipse(o.x + 1, o.y + 2, b.R * size, b.R * 0.9 * size, 0, 0, 7), 0); g.globalAlpha = 1;
+    g.save(); g.translate(o.x, o.y); g.scale(size, size); shape(g, "#fff", () => g.arc(0, 0, b.R, 0, 7));
+    if (!calm) g.rotate(o.a); g.scale(0.1, 0.1); g.font = "84" + FONT; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink; g.fillText(ICONS[players[uid].icon], 0, 6); g.restore();
+    s.fx = s.fx.filter(f => now - f.at < 1000);
+    for (const f of s.fx) {
+      const k = (now - f.at) / 1000, n = f.good ? 9 : 6; g.save(); g.globalAlpha = Math.min(1, 2 - 2 * k); g.translate(Math.max(22, Math.min(b.W - 22, f.x)), Math.max(b.top + 8, f.y - 9 - k * 8)); g.scale(0.1, 0.1); g.font = "700 " + n * 10 + FONT; g.textAlign = "center"; g.textBaseline = "middle";
+      const w = g.measureText(f.t).width; shape(g, f.good ? "#F9D86B" : "#fff", () => g.roundRect(-w / 2 - 25, -n * 7.5, w + 50, n * 15, 40), 8); g.fillStyle = ink; g.fillText(f.t, 0, 4); g.restore();
+    }
+  }
+  function hud(s) {
+    if (!meta || !players[uid] || s.st === "off") return; const h = s.hudE;
+    h.score.textContent = ICONS[players[uid].icon] + " " + s.game.score + " 分"; h.rank.textContent = "第 " + rankOf(uid) + " 名"; h.coin.textContent = "💰 " + s.b.coin; h.left.textContent = "⏰ " + clock(meta.endsAt - serverNow());
+  }
+  return { start, pause, stop, resize, get me() { return me; } };
+})();
+}
+</script>
 <script>// ===== Firebase 設定（公開網頁本來就要有，資料由資料庫規則保護） =====
 const CONFIG = {
   apiKey: "AIzaSyAQGBnC63tGznvYPCTFpMmeceJobM25ssQ",
@@ -5935,7 +6212,7 @@ const Sound = (() => {
     party: { bpm: 132, swing: 0.12, lead: "bell", form: "AAB", A: "C|a.aaa.5. C|c.b.a-.. F|6.a.6.4. G|5.6.7-.. C|a.aaa.5. C|c.b.a-.. G|7.7.b.7. C|a-.ca-..", B: "F|6.6.a-.. C|5.5.a-.. F|d.c.a.6. G|7.b.7-.. F|6.6.a-.. C|5.a.c-.. G|b.7.5.7. C|a-.aa-.." }
   };
   const TUNE = { castle: "fort", fish: "sea" }; // 沒寫的遊戲用 play
-  const SHIFT = { snow: 3, mole: 5, tower: 2, brick: -4, boss: -2 }; // 同一首換個調，聽起來不一樣
+  const SHIFT = { roll: 4, snow: 3, mole: 5, tower: 2, brick: -4, boss: -2 }; // 同一首換個調，聽起來不一樣
   const STEP = [0, 2, 4, 5, 7, 9, 11], CHORD = { C: [0, 4, 7], Dm: [2, 5, 9], Em: [4, 7, 11], E: [4, 8, 11], F: [5, 9, 12], G: [7, 11, 14], Am: [9, 12, 16] };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
