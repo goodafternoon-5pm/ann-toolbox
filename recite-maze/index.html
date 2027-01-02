@@ -65,7 +65,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 #walked{white-space:nowrap;overflow:hidden;direction:rtl}#walked bdi{direction:ltr}
 #pills{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:center}
 #pills span{padding:0 10px;border-radius:999px;border:2px solid transparent;color:var(--soft);font-size:20px}
-#pills .now{background:var(--cream);border-color:var(--ink);color:var(--ink);font-size:24px}#pills .ok{color:var(--ink)}
+#pills .now{background:var(--cream);border-color:var(--ink);color:var(--ink);font-size:24px}#pills .ok{color:var(--ink);cursor:pointer}
 #say.bad{background:#FFE1E1}
 #box{grid-area:maze;display:grid;place-items:center;overflow:visible}
 #maze{display:grid;gap:3px;background:var(--ink);border:4px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);touch-action:none}
@@ -76,6 +76,7 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 /* 目前位置長出貓耳朵，不擋住字 */
 #maze .me::before,#maze .me::after{content:"";position:absolute;top:-19%;width:28%;height:21%;background:var(--hl);border:3px solid var(--ink);border-bottom:0;border-radius:80% 20% 0 0}
 #maze .me::before{left:2%}#maze .me::after{right:2%;border-radius:20% 80% 0 0}
+#maze .blank{background:#FFF3C4;outline:3px dashed var(--accent);outline-offset:-5px}
 #maze .end{outline:4px dashed var(--accent);outline-offset:-5px}
 #maze .tip{animation:tip .5s 4 alternate;background:var(--hl)}
 #maze.shake{animation:shake .25s}
@@ -151,6 +152,8 @@ h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
 <style>
 #pop{position:fixed;inset:0;background:#5a423480;display:grid;place-items:center;padding:14px;z-index:9}
 #popCard{padding:22px;max-width:660px;width:100%;max-height:100%;overflow:auto;text-align:center;display:grid;gap:14px}
+#pop.high{place-items:start center} /* 打字時靠上，不被鍵盤擋住 */
+#hear{display:grid;gap:9px;line-height:1.3;font-size:22px}#hear div{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}#hear .btn{font-size:22px;padding:5px 16px}
 #popCard .row{justify-content:center}
 #popCard h2{margin:0;font-size:32px;line-height:1.3}
 .full{font-size:26px;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
@@ -177,11 +180,12 @@ const GREENS=['#C9EFC4','#7FCF94','#A9E0A6','#66BF8A','#DDF3B4','#93D6B4']; // �
 const PARA=64;                     // 「整段」模式：一段放一關，超過這個字數才分開
 const LENS=[15,20,28,PARA];       // 課文每關字數選項
 const DRAW=5;                      // 英文單字「隨機抽」每次抽幾個（題庫的 m 等於這個數字就是隨機抽）
+const FILL_MAX=6;                  // 困難版每關最多幾格要自己打字
 const WORD_LETTERS=18;            // 英文單字每關大約幾個字母
 const QR_MAX=900;                 // 一張 QR Code 最多放幾個字元
-const TYPES={text:{name:'課文、古詩',unit:'字',label:'貼上課文（換行代表分段，標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
- word:{name:'英文單字',unit:'個字母',label:'一行一個：英文,中文',ph:'apple,蘋果\nbanana,香蕉\norange,柳橙'},
- sent:{name:'英文句子',unit:'個單字',label:'一行一句（要中文提示的話，後面加 | 再寫中文）',ph:'I like to read books. | 我喜歡看書。\nShe is my best friend. | 她是我最好的朋友。'}};
+const TYPES={text:{name:'課文、古詩',unit:'字',fill:'字',label:'貼上課文（換行代表分段，標點會自動去除）',ph:'床前明月光，疑是地上霜。\n舉頭望明月，低頭思故鄉。'},
+ word:{name:'英文單字',unit:'個字母',fill:'字母',label:'一行一個：英文,中文',ph:'apple,蘋果\nbanana,香蕉\norange,柳橙'},
+ sent:{name:'英文句子',unit:'個單字',fill:'單字',label:'一行一句（要中文提示的話，後面加 | 再寫中文）',ph:'I like to read books. | 我喜歡看書。\nShe is my best friend. | 她是我最好的朋友。'}};
 
 /* ===== 內建題庫：放在同資料夾的 bank.js ===== */
 const BANK=(window.MAZE_BANK||[]).map(b=>({m:PARA,...b}));
@@ -315,27 +319,48 @@ function buildMaze(level,set,all,diff){
     if(c.length<2)c=c.concat(extra.filter(ok));
     cells[p]=pick(c);
   }
-  return{N,path,cells};
+  // 困難版：挑幾格變成空白，要自己打字；路線外也放一些空白格當陷阱
+  const blank=new Set,hole=new Set;
+  if(diff===2){
+    const want=Math.min(FILL_MAX,Math.max(1,Math.round(L*(set.t==='sent'?.25:.2))));
+    for(const i of shuffle([...Array(Math.max(0,L-2)).keys()].map(i=>i+1))){ // 第一格和最後一格不挖空，也不連續挖
+      if(hole.size>=want)break;if(hole.has(i-1)||hole.has(i+1))continue;hole.add(i);blank.add(path[i])}
+    const trap=shuffle([...cells.keys()].filter(p=>!at.has(p)&&!near(p,N).some(q=>hole.has(at.get(q)+1)))); // 下一步是空白時，旁邊不放假的空白
+    trap.sort((a,b)=>near(b,N).some(q=>at.has(q))-near(a,N).some(q=>at.has(q)));
+    trap.slice(0,hole.size+1).forEach(p=>blank.add(p));
+  }
+  return{N,path,cells,blank,typed:{}};
 }
 
 /* ===== 聲音 ===== */
 let muted=load('rm-mute',false),ac;
 function beep(f,d=.09,w='triangle',when=0){if(muted)return;try{ac??=new(window.AudioContext||webkitAudioContext);ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=w;o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}}
 
+/* ===== 英文發音：用裝置內建的語音 ===== */
+let said=0,sayT;const synth=window.speechSynthesis;
+const hush=()=>{clearTimeout(sayT);try{synth?.cancel()}catch{}};
+function speak(t,wait=0){
+  if(!synth)return;hush();
+  sayT=setTimeout(()=>{try{const u=new SpeechSynthesisUtterance(t.replace(/\(.*?\)/g,' ')),v=synth.getVoices().filter(v=>/^en/i.test(v.lang));
+    u.lang='en-US';u.rate=.85;const best=v.find(v=>/en[-_]US/i.test(v.lang))||v[0];if(best)u.voice=best;synth.speak(u)}catch{}},Math.max(wait,60));
+}
+// iPad、iPhone 要先在點擊時出聲一次，之後才能自動唸
+addEventListener('pointerup',()=>{try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth?.speak(u)}catch{}},{once:true});
+
 /* ===== 遊戲 ===== */
 let task=null; // 學生從任務連結進來時才有值
 let set,levels,lv,diff=1,M,trail,red,errs,hints,t0,secs,playing=false,fromEdit=false,tipT;
 const show=id=>['home','game','edit','tasks'].forEach(x=>$(x).hidden=x!==id);
-function popup(html,acts={}){$('popCard').innerHTML=html;$('pop').hidden=false;for(const k in acts)$(k).onclick=acts[k];$('popCard').querySelector('.main')?.focus()}
-const closePop=()=>{$('pop').hidden=true};
+function popup(html,acts={}){$('pop').classList.remove('high');$('popCard').innerHTML=html;$('pop').hidden=false;for(const k in acts)$(k).onclick=acts[k];$('popCard').querySelector('.main')?.focus()}
+const closePop=()=>{$('pop').hidden=true;$('pop').classList.remove('high')};
 function play(s,d,start=0){
   set=s;levels=makeLevels(s);diff=d;if(!levels.length)return;
   show('game');startLevel(start);
 }
 function startLevel(i){
-  lv=i;M=buildMaze(levels[i],set,levels,diff);trail=[M.path[0]];red=false;errs=hints=secs=0;t0=0;playing=true;closePop();
+  lv=i;M=buildMaze(levels[i],set,levels,diff);said=0;hush();trail=[M.path[0]];red=false;errs=hints=secs=0;t0=0;playing=true;closePop();
   $('lvName').innerHTML=`<b>${esc(set.n)}</b><small>第 ${i+1} / ${levels.length} 關・${task?task.seat+' 號':DIFF[diff]}</small>`;
-  $('maze').innerHTML=M.cells.map((c,p)=>`<button data-p="${p}" tabindex="-1">${esc(wrapWord(c))}</button>`).join('');
+  $('maze').innerHTML=M.cells.map((c,p)=>`<button data-p="${p}" tabindex="-1">${M.blank.has(p)?'':esc(wrapWord(c))}</button>`).join('');
   if(diff===0)$('maze').children[M.path.at(-1)].classList.add('end');
   fit();draw();
   if(diff===0){playing=false;popup(`<h2>先背起來！</h2><div class="full">${esc(levels[i].full)}</div><div class="row"><button class="btn main" id="go">背好了，開始</button></div>`,{go(){closePop();playing=true}})}
@@ -347,28 +372,33 @@ function fit(){
   m.style.cssText=`width:${s}px;height:${s}px;grid-template:repeat(${M.N},minmax(0,1fr))/repeat(${M.N},minmax(0,1fr))`;
   [...m.children].forEach((e,i)=>{const t=wrapWord(M.cells[i]).split('\n')[0],w=/^[\x00-\x7f]+$/.test(t)?t.length*.6:t.length;e.style.fontSize=Math.max(11,Math.min(cell*.64,cell*.9/w))+'px'});
 }
-const right=()=>{let k=0;while(k<trail.length&&trail[k]===M.path[k])k++;return k};
+// 格子上顯示的字：空白格顯示學生自己打的字
+const cellText=p=>M.blank.has(p)?M.typed[p]||'':M.cells[p];
+const right=()=>{let k=0;while(k<trail.length&&trail[k]===M.path[k]&&same(cellText(trail[k]),M.cells[trail[k]]))k++;return k};
 function draw(){
   const k=right(),wrong=trail.length-k;
   if(!wrong)red=false;else if(wrong>=2&&!red){red=true;errs++;beep(170,.3,'sawtooth')}
   const pos=new Map(trail.map((p,i)=>[p,i]));
   // 整個單字都走對，才把那幾格換成綠色
   const green=[];let sum=0;(levels[lv].words||[]).forEach((w,j)=>{const a=sum;sum+=w.letters.length;if(sum<=k)for(let i=a;i<sum;i++)green[i]=GREENS[j%GREENS.length]});
-  [...$('maze').children].forEach((e,p)=>{const i=pos.get(p);e.classList.toggle('walk',i!==undefined);e.classList.toggle('bad',red&&i>=k);e.classList.toggle('me',p===trail.at(-1));e.style.background=i<k&&green[i]||'';e.classList.remove('tip')});
+  [...$('maze').children].forEach((e,p)=>{const i=pos.get(p);e.classList.toggle('walk',i!==undefined);e.classList.toggle('bad',red&&i>=k);e.classList.toggle('me',p===trail.at(-1));e.style.background=i<k&&green[i]||'';if(M.blank.has(p)){e.textContent=wrapWord(cellText(p));e.classList.toggle('blank',!cellText(p));e.ariaLabel=cellText(p)||'空白格'}e.classList.remove('tip')});
   clearTimeout(tipT);
   const L=levels[lv],sep=set.t==='sent'?' ':'';
   $('say').classList.toggle('bad',red);
   let pills='';
   if(L.words){let n=0;const s=L.words.map(w=>{const a=n;n+=w.letters.length;return[a,n,w]});
-    pills=s.map(([a,b,w])=>`<span class="${k>=b?'ok':k>=a?'now':''}" style="${k>=b?'background:'+green[a]:''}">${esc(w.zh||'？')}</span>`).join('');
+    pills=s.map(([a,b,w])=>`<span class="${k>=b?'ok':k>=a?'now':''}" ${k>=b?`role="button" data-en="${esc(w.en)}" style="background:${green[a]}"`:''}>${k>=b?'🔊 ':''}${esc(w.zh||'？')}</span>`).join('');
     if(k===0)pills=pills.replace('""','"now"')}
   else if(L.zh)pills=`<span class="now">${esc(L.zh)}</span>`;
   $('pills').innerHTML=pills;$('pills').hidden=!pills;
-  let words=trail.map(p=>M.cells[p]).join(sep);
-  if(L.words){let out='',n=0;const ends=new Set;L.words.forEach(w=>ends.add(n+=w.letters.length));trail.forEach((p,i)=>{out+=M.cells[p];if(ends.has(i+1)&&i+1<=k)out+=' '});words=out}
+  let words=trail.map(cellText).join(sep);
+  if(L.words){let out='',n=0;const ends=new Set;L.words.forEach(w=>ends.add(n+=w.letters.length));trail.forEach((p,i)=>{out+=cellText(p);if(ends.has(i+1)&&i+1<=k)out+=' '});words=out}
   const lead=trail.length===1&&lv&&set.t==='text'?'…'+levels[lv-1].full.replace(/\n/g,'').slice(-8):'';
   $('walked').innerHTML=`<bdi>${red?'走錯了，沿路退回去找找看':esc(lead+words)+' ＿'}</bdi>`;
   stat();
+  // 每完成一個英文單字就唸出來
+  if(L.words){let n=0,c=0;for(const w of L.words)if((n+=w.letters.length)<=k)c++;if(c>said&&!muted)speak(L.words[c-1].en,c===L.words.length?700:0);said=c}
+  else if(set.t==='sent'&&k===M.path.length&&!muted)speak(L.full.split('\n')[0],700);
   if(k===M.path.length)win();
 }
 function stat(){$('stat').innerHTML=`<div>⏱ ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}</div><div>❌ ${errs} 次</div><div>💡 ${hints} 次</div>`}
@@ -376,10 +406,26 @@ setInterval(()=>{if(playing&&t0&&!$('game').hidden){const s=Math.floor((Date.now
 function step(p){ // 走到相鄰的格子 p
   if(!playing)return;
   if(!near(trail.at(-1),M.N).includes(p))return bump();
-  if(p===trail.at(-2)){trail.pop();beep(330)}
+  if(p===trail.at(-2)){delete M.typed[trail.pop()];beep(330)}
   else if(trail.includes(p))return bump();
+  else if(M.blank.has(p)&&!M.typed[p])return ask(p);
   else{trail.push(p);beep(520)}  // 走對走錯同一個聲音，不洩漏答案
   t0||=Date.now();draw();
+}
+// 空白格：自己把字打進去。打錯也不提示，和走錯一格一樣
+function ask(p){
+  playing=false;const u=TYPES[set.t].fill;
+  popup(`<h2>這一格是什麼${u}？</h2><div class="full">${esc(trail.map(cellText).join(set.t==='sent'?' ':'').slice(-16))} <b style="color:var(--accent)">？</b></div>
+  <input id="fill" aria-label="輸入${u}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="24" ${set.t==='text'?'':'lang="en"'} style="text-align:center;font-size:32px"><div id="fMsg" aria-live="polite"></div>
+  <div class="row"><button class="btn" id="no">⬅ 不走這格</button><button class="btn on" id="see">💡 看答案</button><button class="btn main" id="ok">填進去</button></div>`,{
+    no(){closePop();playing=true},
+    see(){hints++;t0||=Date.now();stat();const k=right();$('fMsg').textContent=trail.length===k&&M.path[k]===p?'答案是：'+M.cells[p]:'這一格不在正確的路上喔';$('fill').focus()},
+    ok(){const v=$('fill').value.trim().replace(/’/g,"'");
+      if(!v||(set.t==='text'&&!tokText(v).length)){$('fill').focus();return}
+      if(set.t!=='sent'&&[...v].length>1&&!/^[A-Za-z0-9]+$/.test(M.cells[p]+v)||set.t==='word'&&v.length>1){$('fMsg').textContent=`一格只放一個${u}`;return}
+      M.typed[p]=v;closePop();playing=true;step(p)}});
+  $('pop').classList.add('high');$('fill').focus();
+  $('fill').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();$('ok').click()}}; // 注音選字時的 Enter 不算送出
 }
 function bump(){const m=$('maze');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake')}
 function move(dx,dy){
@@ -392,18 +438,19 @@ function win(){
   if(task)queue({api:task.api,id:task.id,seat:task.seat,lv:lv+1,secs,errs,hints});
   setTimeout(()=>{if($('game').hidden||lv!==at||playing)return;
     popup(`<div class="stars" aria-label="${st} 顆星">${'★'.repeat(st)}<span style="color:#fff">${'★'.repeat(3-st)}</span></div><h2>${last?'全部過關！':'過關！'}</h2>
-    <div class="full">${esc(levels[lv].full)}</div><div>⏱ ${Math.floor(secs/60)} 分 ${secs%60} 秒　❌ ${errs} 次　💡 ${hints} 次</div>
+    ${set.t==='text'?`<div class="full">${esc(levels[lv].full)}</div>`:`<div class="full" id="hear">${(levels[lv].words?levels[lv].words.map(w=>[w.en,w.zh]):[levels[lv].full.split('\n')]).map(([e,z])=>`<div><button class="btn" data-en="${esc(e)}">🔊 ${esc(e)}</button><span>${esc(z||'')}</span></div>`).join('')}</div>`}<div>⏱ ${Math.floor(secs/60)} 分 ${secs%60} 秒　❌ ${errs} 次　💡 ${hints} 次</div>
     ${task?'<div id="sent" aria-live="polite"></div>':''}<div class="row"><button class="btn" id="again">🔄 再走一次</button>${last?(isDraw(set)?`<button class="btn on" id="draw">🎲 再抽 ${DRAW} 個</button>`:'')+'<button class="btn main" id="done">🏠 完成</button>':'<button class="btn main" id="nx">下一關 ➡</button>'}</div>`,
-    {again:()=>startLevel(lv),...(last?{done:quit,...(isDraw(set)?{draw:()=>play(set,diff)}:{})}:{nx:()=>startLevel(lv+1)})});sentNote()},650);
+    {again:()=>startLevel(lv),...(last?{done:quit,...(isDraw(set)?{draw:()=>play(set,diff)}:{})}:{nx:()=>startLevel(lv+1)})});if($('hear'))$('hear').onclick=e=>{const b=e.target.closest('button');if(b)speak(b.dataset.en)};sentNote()},650);
 }
-function quit(){playing=false;closePop();if(task)openTask();else if(fromEdit){fromEdit=false;show('edit')}else{home()}}
+function quit(){playing=false;hush();closePop();if(task)openTask();else if(fromEdit){fromEdit=false;show('edit')}else{home()}}
 $('hint').onclick=()=>{
   if(!playing)return;const k=right();hints++;t0||=Date.now();
   if(trail.length>k){if(!red){red=true;errs++}draw();return}
   draw();const e=$('maze').children[M.path[k]];e.classList.add('tip');tipT=setTimeout(()=>e.classList.remove('tip'),2200);
 };
+$('pills').onclick=e=>{const b=e.target.closest('[data-en]');if(b)speak(b.dataset.en)}; // 點完成的單字再聽一次
 $('quit').onclick=quit;$('redo').onclick=()=>startLevel(lv);
-$('mute').onclick=()=>{muted=!muted;store('rm-mute',muted);muteIcon()};
+$('mute').onclick=()=>{muted=!muted;if(muted)hush();store('rm-mute',muted);muteIcon()};
 const muteIcon=()=>$('mute').textContent=muted?'🔇':'🔊';muteIcon();
 $('maze').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.p!==trail.at(-1))step(+b.dataset.p)};
 addEventListener('keydown',e=>{
