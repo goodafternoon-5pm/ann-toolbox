@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>背背迷宮老師教學</title>
+<meta name="claude:search" content="背背迷宮的老師教學頁：一步一步說明怎麼導入題庫、設定 Google 試算表後台、派任務給學生，以及看完成情形。附畫面圖片和可複製的程式碼。">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#5A4234;--soft:#7A6250;--accent:#F08CA8;--hl:#F9D86B;--cream:#FBE49A;--mint:#CDEFD9;--blue:#C9DDF7;--peach:#FDD5BE}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}
+body{margin:0;color:var(--ink);font:20px/1.65 "jf-openhuninn","Huninn","Zen Maru Gothic","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+background:#E3EEFB url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cdefs%3E%3Cpath id='s' d='M0-10 3-3 10-3 4.500 2 6.500 9 0 5-6.500 9-4.500 2-10-3-3-3Z'/%3E%3C/defs%3E%3Cuse href='%23s' x='50' y='70' fill='%23F7D56A'/%3E%3Cuse href='%23s' x='330' y='40' fill='%23fff'/%3E%3Cuse href='%23s' x='210' y='190' fill='%23F9C6D4'/%3E%3Cuse href='%23s' x='380' y='260' fill='%23F7D56A'/%3E%3Cuse href='%23s' x='90' y='320' fill='%23fff'/%3E%3C/svg%3E")}
+main{max-width:960px;margin:auto;padding:18px 14px 40px}
+header,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header{justify-content:space-between}
+h1{margin:0;font-size:clamp(34px,6.5vw,52px);line-height:1.2;color:var(--accent)}h1 span{background:linear-gradient(transparent 62%,var(--hl) 62%)}
+.btn{font:inherit;font-size:19px;line-height:1.3;color:inherit;text-decoration:none;cursor:pointer;min-height:48px;padding:9px 20px;border:3px solid var(--ink);border-radius:999px;background:#fff;box-shadow:0 4px 0 var(--ink);display:inline-flex;align-items:center}
+.btn:active{transform:translateY(4px);box-shadow:none}.btn:disabled{opacity:.35;cursor:default}
+.btn[aria-pressed=true]{background:var(--cream)}.btn.main{background:var(--mint)}
+:focus-visible{outline:4px solid var(--accent);outline-offset:2px}
+#tabs{margin:18px 0}
+#card{background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);padding:20px clamp(16px,3.5vw,32px)}
+#card h2{margin:0 0 8px;font-size:30px;line-height:1.35}
+#card p{margin:10px 0}#card ol,#card ul{margin:10px 0;padding-left:1.5em}#card li{margin:8px 0}
+#card img{display:block;max-width:100%;height:auto;margin:16px auto 4px;border:3px solid var(--ink);border-radius:16px}
+.k{display:inline-block;border:2px solid var(--ink);border-radius:999px;padding:0 12px;background:#FFF7DC;line-height:1.5}
+.note{background:var(--mint);border-radius:14px;padding:10px 16px}.warn{background:var(--peach);border-radius:14px;padding:10px 16px}
+table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:2px solid var(--ink);padding:7px 10px;text-align:left;vertical-align:top}th{background:var(--blue)}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#code{width:100%;height:150px;margin-top:12px;border:3px solid var(--ink);border-radius:14px;padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;color:inherit;background:#FFFDF5}
+details{border-top:2px dashed var(--ink);padding:10px 0}summary{cursor:pointer;min-height:36px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px}
+@media(max-width:520px){nav .btn{padding:9px 13px}#card table{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span>老師教學</span></h1><a class="btn" href="index.html">🏠 回背背迷宮</a></header>
+<div class="row" id="tabs"></div>
+<article id="card" aria-live="polite"></article>
+<nav><button class="btn" id="prev">⬅ 上一步</button><span id="num"></span><button class="btn main" id="next">下一步 ➡</button></nav>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const img=(n,t)=>`<img src="guide-${n}.jpg" alt="${t}">`;
+/* ===== 教學內容：每一組是 [標題, 內容]，要改文字直接改這裡 ===== */
+const G=[
+{id:'import',name:'📝 導入題庫',steps:[
+['打開「老師出題」',`<p>在背背迷宮首頁按 <span class="k">📝 老師出題</span>。不用登入，其他老師也能直接用。</p>${img('home','首頁右上角有老師出題、任務、教學三個按鈕')}<p class="note">只想讓學生練內建的古詩或單字王？首頁點一份就能玩，不用出題。</p>`],
+['選題型，貼上內容',`<p>先選題型，再照下面的格式貼上。</p>
+<table><tr><th>題型</th><th>貼上的樣子</th></tr>
+<tr><td>課文、古詩</td><td><pre>床前明月光，疑是地上霜。
+舉頭望明月，低頭思故鄉。</pre>標點會自動去除，換行代表分段</td></tr>
+<tr><td>英文單字</td><td><pre>apple,蘋果
+banana,香蕉</pre>一行一個，英文和中文用逗號隔開</td></tr>
+<tr><td>英文句子</td><td><pre>I like to read. | 我喜歡看書。</pre>一行一句，中文提示寫在 | 後面，也可以不寫</td></tr></table>`],
+['從 Excel 或檔案匯入',`<p>單字很多時，不用一個一個打：</p><ul><li><b>複製貼上</b>：在 Excel 或 Google 試算表選取「英文、中文」兩欄，複製後直接貼進輸入框。</li><li><b>匯入檔案</b>：按 <span class="k">📂 匯入 CSV／文字檔</span>。Excel 檔請先用「另存新檔」存成 CSV。</li></ul>
+<table><tr><th>英文</th><th>中文</th></tr><tr><td>apple</td><td>蘋果</td></tr><tr><td>banana</td><td>香蕉</td></tr></table><p class="note">標題列「英文、中文」一起貼進來也沒關係，會自動跳過。</p>`],
+['或從內建題庫帶入',`<p>按 <span class="k">📚 從內建題庫帶入</span>，選古詩、古文、單字王或句子，再按「帶入」。</p>${img('pick','選一份題庫的視窗')}<p>帶入後可以先修改，例如改成你們課本的用字，或只留下要背的段落。</p>`],
+['檢查關卡與難度',`${img('edit','出題畫面，綠色區塊會顯示產生幾關')}<ul><li><b>綠色區塊</b>會告訴你產生幾關；變成橘色代表讀不到題目，通常是題型選錯。</li><li><b>課文</b>可以選每關幾字，「整段」是一段一關。</li><li><b>英文單字</b>可以選全部練完，或每次隨機抽 5 個。</li></ul>
+<table><tr><th>難度</th><th>差別</th></tr><tr><td>簡單</td><td>先看答案背一下，再開始走</td></tr><tr><td>普通</td><td>直接開始，只看得到起點的字</td></tr><tr><td>困難</td><td>干擾字更像，還有空白格要自己打字</td></tr></table>`],
+['存起來，或給學生',`<table><tr><th>按鈕</th><th>用途</th></tr><tr><td>▶ 試玩</td><td>自己先走一次</td></tr><tr><td>💾 存到我的題庫</td><td>存在這台裝置，下次還能用</td></tr><tr><td>🔗 自由練習 QR</td><td>學生掃了就玩，<b>不記錄</b>誰完成，不用任何設定</td></tr><tr><td>📮 派任務</td><td><b>會記錄</b>誰完成，第一次要先設定</td></tr></table>
+<p class="warn">「我的題庫」只存在這台裝置的瀏覽器，換電腦就看不到，清除瀏覽資料也會不見。重要的題目請另外留一份。</p><p><button class="btn main" data-go="setup">要派任務：看第一次設定 ➡</button></p>`]]},
+{id:'setup',name:'⚙️ 第一次設定',steps:[
+['先了解一下',`<p>派任務需要一份<b>你自己的 Google 試算表</b>來存名單和成績。設定一次就好，建議用電腦做。</p><ul><li>學生不用登入，只會看到座號，看不到姓名。</li><li>每位老師各用自己的試算表，資料不會混在一起。</li></ul><p class="note">不需要知道誰完成的話，用「自由練習 QR」就好，不用做這段設定。</p>`],
+['新增試算表，打開 Apps Script',`<ol><li>在 Google 雲端硬碟新增一份空白試算表，取名「背背迷宮任務」。</li><li>點上方選單 <span class="k">擴充功能</span> → <span class="k">Apps Script</span>。</li></ol><p>會開啟一個寫程式的新分頁，別擔心，只要貼上就好。</p>`],
+['貼上程式碼',`<ol><li>按下面的按鈕複製程式碼。</li><li>回到 Apps Script，把原本的內容<b>全部刪掉</b>，再貼上。</li><li>按上方的 💾 存檔。</li></ol><p><button class="btn main" id="copy">📋 複製程式碼</button></p><textarea id="code" readonly aria-label="Apps Script 程式碼">讀取中…</textarea>`],
+['執行 setup',`<ol><li>在上方「偵錯」旁邊的下拉選單選 <span class="k">setup</span>，按 <span class="k">執行</span>。</li><li>跳出授權視窗時，選自己的帳號，按「允許」。</li></ol><p class="warn">如果看到「Google 尚未驗證這個應用程式」，點「進階」→「前往…（不安全）」。這是你自己帳號裡的程式，所以會出現這個提醒。</p><p>回到試算表，下方會多出四個分頁：<b>設定、名單、任務、紀錄</b>。</p>`],
+['填學生名單',`<p>打開「名單」分頁，從第 2 列開始填：</p><table><tr><th>班級</th><th>座號</th><th>姓名</th></tr><tr><td>四年級</td><td>01</td><td>（姓名）</td></tr><tr><td>四年級</td><td>02</td><td>（姓名）</td></tr><tr><td>六年級</td><td>01</td><td>（姓名）</td></tr></table><ul><li>同一班的班級名稱要寫得一模一樣。</li><li>座號可以用英文和數字，最多 8 個字。</li><li>不想填姓名可以空白，只填座號也能用。</li></ul>`],
+['部署成網頁應用程式',`<ol><li>回 Apps Script，按右上角 <span class="k">部署</span> → <span class="k">新增部署作業</span>。</li><li>按齒輪，選 <span class="k">網頁應用程式</span>。</li><li>「執行身分」選<b>我</b>。</li><li>「誰可以存取」選<b>所有人</b>。</li><li>按「部署」，複製出現的網址（結尾是 <b>/exec</b>）。</li></ol><p class="warn">學校帳號如果選不到「所有人」，請改用個人的 Google 帳號，從新增試算表重新做一次。</p>`],
+['連到背背迷宮',`<ol><li>回背背迷宮，按 <span class="k">📊 任務</span>。</li><li>貼上剛剛的網址。</li><li>貼上<b>老師密碼</b>：在試算表「設定」分頁的 B2 格。</li><li>按「連線」。</li></ol>${img('conn','連到你的試算表的視窗')}<p class="warn">老師密碼不要給學生，拿到的人看得到姓名和成績。用公用電腦的話，密碼會留在那台電腦的瀏覽器裡。</p><p><button class="btn main" data-go="assign">設定好了：看怎麼派任務 ➡</button></p>`]]},
+{id:'assign',name:'📮 派任務',steps:[
+['準備題目，按派任務',`<p>在 <span class="k">📝 老師出題</span> 準備好題目，確認綠色區塊的關卡數，再按右下角的 <span class="k">📮 派任務</span>。</p>${img('edit','出題畫面，最下面有派任務按鈕')}`],
+['選班級，派出去',`${img('assign','選擇班級的視窗')}<p>班級來自試算表的「名單」。選「不指定」的話，學生要自己輸入座號，而且只看得到「有過關的人」，看不到誰還沒做。</p>`],
+['給學生 QR Code',`${img('qr','任務的 QR Code 示意圖')}<p>投影出來讓學生掃描，或按 <span class="k">📋 複製連結</span> 貼到班級群組。之後在「📊 任務」按 🔗 QR，隨時可以再打開。</p><p class="note">圖片只是示意，請用你自己畫面上的 QR Code。</p>`],
+['學生點座號開始',`${img('seat','學生看到的座號選擇畫面')}<ul><li>學生點自己的座號就開始，不用登入。</li><li>中途離開沒關係，再掃一次會從沒完成的關卡繼續。</li><li>網路斷了會先存在平板上。請讓畫面開著，連上後會自動補送。</li></ul><p class="warn">沒有登入，所以擋不住有人點到別人的座號，請提醒學生看清楚。</p>`],
+['看誰完成了',`<p>按 <span class="k">📊 任務</span> → <span class="k">看完成情形</span>，每 10 秒自動更新。</p>${img('report','完成情形畫面，綠色是完成，白色是還沒過關')}<ul><li><b>綠色</b>：全部完成</li><li><b>黃色</b>：做到一半</li><li><b>白色</b>：還沒過關</li><li>⏱ 時間　❌ 走錯次數　💡 提示次數</li></ul><p>每一關只記第一次過關的成績，學生可以放心重複練習。</p>`],
+['結束任務',`${img('list','任務清單')}<p>按 <span class="k">結束</span> 後，學生就不能再從連結進來，成績會保留。需要補做時再按「重新開放」。</p><p>要刪除紀錄的話，到試算表的「任務」和「紀錄」分頁刪掉那幾列，第 1 列標題要留著。</p>`]]},
+{id:'faq',name:'🙋 遇到問題',steps:[
+['常見問題',`
+<details open><summary>老師密碼不正確</summary><p>到試算表「設定」分頁，重新複製 B2 格，前後不要多空白。</p></details>
+<details><summary>連不到後台</summary><p>檢查網路。再到 Apps Script 的「部署 → 管理部署作業」，確認「誰可以存取」是「所有人」，而且貼上的網址結尾是 /exec。</p></details>
+<details><summary>出現「請先執行 setup」或 getDataRange</summary><p>試算表還沒有準備好。回到「第一次設定」的第 4 步，執行 setup。</p></details>
+<details><summary>派任務時沒有班級可以選</summary><p>「名單」分頁還沒填班級和座號。填好後重新按一次「派任務」。</p></details>
+<details><summary>換了電腦，任務不見了</summary><p>任務都在試算表裡。在新電腦按「📊 任務」，再貼一次網址和老師密碼就會出現。</p></details>
+<details><summary>老師密碼被學生看到了</summary><p>重新整理試算表，按上方選單「背背迷宮 → 重新產生老師密碼」，再用新密碼連線。</p></details>
+<details><summary>英文沒有唸出來</summary><p>檢查平板音量、靜音，和遊戲右上角是不是 🔇。還是沒有的話，到平板的設定確認有沒有安裝英文語音。</p></details>
+<details><summary>修改程式碼後沒有作用</summary><p>到「部署 → 管理部署作業」，按鉛筆編輯，版本選「新版本」再部署，網址就不會變。</p></details>`]]}];
+let g=0,i=0;
+function draw(top){
+  const S=G[g].steps;
+  $('tabs').innerHTML=G.map((x,n)=>`<button class="btn" data-go="${x.id}" aria-pressed="${n===g}">${x.name}</button>`).join('');
+  $('card').innerHTML=`<h2>${S[i][0]}</h2>${S[i][1]}`;
+  $('num').textContent=`第 ${i+1} / ${S.length} 步`;
+  $('prev').disabled=!i;$('next').disabled=i===S.length-1;
+  if($('code'))code();
+  if(top&&$('card').getBoundingClientRect().top<0)$('tabs').scrollIntoView();
+}
+async function code(){
+  const c=$('code');
+  try{const r=await fetch('apps-script.txt');if(!r.ok)throw 0;c.value=await r.text()}catch{c.value='讀取失敗，請重新整理這一頁。';return}
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(c.value)}catch{c.select();document.execCommand('copy')}$('copy').textContent='✅ 已複製，去貼上吧'};
+}
+const go=id=>{const n=G.findIndex(x=>x.id===id);if(n<0)return;g=n;i=0;draw(true)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){try{history.replaceState(null,'','#'+b.dataset.go)}catch{}go(b.dataset.go)}});
+$('prev').onclick=()=>{i--;draw(true)};$('next').onclick=()=>{i++;draw(true)};
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+draw();go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>

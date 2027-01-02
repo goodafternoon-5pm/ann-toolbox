@@ -1,0 +1,137 @@
+/**
+ * 背背迷宮・任務後台（貼在 Google 試算表的 Apps Script 裡）
+ * 第一次使用：上方選 setup → 按「執行」→ 同意授權，試算表會自動長出需要的分頁。
+ * 資料都存在這份試算表，學生看不到姓名，只看得到座號。
+ */
+const HEAD = {
+  '設定': ['項目', '內容', '說明'],
+  '名單': ['班級', '座號', '姓名'],
+  '任務': ['任務ID', '班級', '標題', '題型', '每關字數', '難度', '內容', '關數', '建立時間', '狀態'],
+  '紀錄': ['任務ID', '座號', '完成關卡', '狀態', '秒數', '走錯', '提示', '最後時間']
+};
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('背背迷宮').addItem('重新產生老師密碼', 'newKey').addToUi();
+}
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(HEAD).forEach(function (n) {
+    if (ss.getSheetByName(n)) return;
+    const s = ss.insertSheet(n);
+    s.getRange('A:C').setNumberFormat('@'); // 當文字存，座號 01 才不會變成 1
+    s.appendRow(HEAD[n]);
+    s.setFrozenRows(1);
+  });
+  // 第一次使用，或這份試算表是複製來的，就換一組新密碼
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('KEY') || p.getProperty('SS') !== ss.getId()) newKey();
+}
+
+function newKey() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const key = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  PropertiesService.getScriptProperties().setProperties({ KEY: key, SS: ss.getId() });
+  ss.getSheetByName('設定').getRange(2, 1, 1, 3).setValues([['老師密碼', key, '貼到背背迷宮的「📊 任務」，不要給學生']]);
+}
+
+function doGet() {
+  return ContentService.createTextOutput('背背迷宮後台連線正常，請把這個網址貼到「📊 任務」。');
+}
+
+function doPost(e) {
+  let r;
+  try { r = handle(JSON.parse(e.postData.contents)); }
+  catch (err) { r = { error: String(err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+
+const sheet = function (n) {
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n);
+  if (!s) throw new Error('試算表還沒準備好，請老師先在 Apps Script 執行 setup');
+  return s;
+};
+const rows = function (n) { return sheet(n).getDataRange().getValues().slice(1); };
+const str = function (v) { return String(v === null || v === undefined ? '' : v).trim(); };
+// 避免內容以 = + - @ 開頭時被試算表當成公式
+const safe = function (v) { const s = str(v); return /^[=+\-@]/.test(s) ? "'" + s : s; };
+const seatsOf = function (cls) { return rows('名單').filter(function (r) { return str(r[0]) === cls && str(r[1]); }); };
+
+function findTask(id) {
+  const all = rows('任務');
+  for (let i = 0; i < all.length; i++) if (str(all[i][0]) === str(id)) return { row: i + 2, v: all[i] };
+  throw new Error('找不到這個任務');
+}
+
+function handle(q) {
+  // ----- 學生可以用的 -----
+  if (q.a === 'task') {
+    const t = findTask(q.id).v;
+    return { n: str(t[2]), t: str(t[3]), m: Number(t[4]), d: Number(t[5]), c: str(t[6]), open: str(t[9]) === '進行中',
+      cls: str(t[1]), seats: str(t[1]) ? seatsOf(str(t[1])).map(function (r) { return str(r[1]); }) : [] };
+  }
+  if (q.a === 'me' || q.a === 'done') {
+    const t = findTask(q.id).v, seat = str(q.seat), cls = str(t[1]), total = Number(t[7]);
+    if (!/^[A-Za-z0-9]{1,8}$/.test(seat)) throw new Error('座號不正確');
+    if (cls && !seatsOf(cls).some(function (r) { return str(r[1]) === seat; })) throw new Error('名單裡沒有這個座號');
+    if (q.a === 'me') {
+      const m = rows('紀錄').filter(function (r) { return str(r[0]) === str(q.id) && str(r[1]) === seat; })[0];
+      return { done: m ? levelsOf(m[2]) : [] };
+    }
+    if (str(t[9]) !== '進行中') throw new Error('任務已經結束');
+    const lv = Number(q.lv);
+    if (!(lv >= 1 && lv <= total && lv % 1 === 0)) throw new Error('關卡不正確');
+    const num = function (v) { return Math.max(0, Math.min(99999, Math.round(Number(v) || 0))); };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000); // 全班同時送出時排隊寫入
+    try {
+      const all = rows('紀錄');
+      let i = 0;
+      while (i < all.length && !(str(all[i][0]) === str(q.id) && str(all[i][1]) === seat)) i++;
+      const old = all[i] || [q.id, seat, '', '', 0, 0, 0, ''];
+      const done = levelsOf(old[2]);
+      if (done.indexOf(lv) < 0) { // 同一關只記第一次過關的成績
+        done.push(lv); done.sort(function (a, b) { return a - b; });
+        sheet('紀錄').getRange(i + 2, 1, 1, 8).setValues([[str(q.id), seat, done.join('、'), done.length >= total ? '完成' : '進行中',
+          num(old[4]) + num(q.secs), num(old[5]) + num(q.errs), num(old[6]) + num(q.hints), new Date()]]);
+        SpreadsheetApp.flush();
+      }
+      return { done: done };
+    } finally { lock.releaseLock(); }
+  }
+
+  // ----- 以下只有老師可以用 -----
+  const key = PropertiesService.getScriptProperties().getProperty('KEY');
+  if (!key || str(q.key) !== key) throw new Error('老師密碼不正確');
+  if (q.a === 'list') {
+    const rec = rows('紀錄'), roster = rows('名單');
+    const classes = roster.map(function (r) { return str(r[0]); }).filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+    return { classes: classes, tasks: rows('任務').filter(function (t) { return str(t[0]); }).map(function (t) {
+      return { id: str(t[0]), cls: str(t[1]), n: str(t[2]), levels: Number(t[7]), at: new Date(t[8]).getTime(), open: str(t[9]) === '進行中',
+        all: roster.filter(function (r) { return str(t[1]) && str(r[0]) === str(t[1]) && str(r[1]); }).length,
+        done: rec.filter(function (r) { return str(r[0]) === str(t[0]) && str(r[3]) === '完成'; }).length };
+    }).reverse() };
+  }
+  if (q.a === 'assign') {
+    const s = q.set, id = Utilities.getUuid().replace(/-/g, '').slice(0, 10);
+    if (!s || !str(s.c) || str(s.c).length > 20000) throw new Error('題目是空的，或太長了');
+    sheet('任務').appendRow(['t' + id, safe(q.cls), safe(s.n), safe(s.t), Number(s.m) || 28, Number(s.d) || 0, safe(s.c), Number(q.levels), new Date(), '進行中']);
+    return { id: 't' + id };
+  }
+  if (q.a === 'report') {
+    const t = findTask(q.id).v, cls = str(t[1]), got = {};
+    rows('紀錄').forEach(function (r) { if (str(r[0]) === str(q.id)) got[str(r[1])] = r; });
+    const who = cls ? seatsOf(cls).map(function (r) { return [str(r[1]), str(r[2])]; }) : Object.keys(got).map(function (k) { return [k, '']; });
+    return { n: str(t[2]), cls: cls, levels: Number(t[7]), open: str(t[9]) === '進行中', who: who.map(function (w) {
+      const r = got[w[0]];
+      return { seat: w[0], name: w[1], done: r ? levelsOf(r[2]).length : 0, secs: r ? Number(r[4]) : 0, errs: r ? Number(r[5]) : 0, hints: r ? Number(r[6]) : 0 };
+    }) };
+  }
+  if (q.a === 'open') {
+    sheet('任務').getRange(findTask(q.id).row, 10).setValue(q.open ? '進行中' : '已結束');
+    return { ok: true };
+  }
+  throw new Error('不認得的指令');
+}
+
+function levelsOf(v) { return str(v) ? str(v).split('、').map(Number) : []; }
